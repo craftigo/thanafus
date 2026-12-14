@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   Award,
   BarChart3,
@@ -35,6 +36,7 @@ import {
 import { useFestStore } from '@/store/useFestStore'
 import type { DemoRole } from '@/types'
 import { Modal } from '@/components/ui/Modal'
+import { ThanafusLogo } from '@/components/ThanafusLogo'
 import { cn } from '@/utils/cn'
 
 interface NavItem {
@@ -144,33 +146,27 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
     <div
       className={cn(
         'min-h-screen flex transition-colors',
-        light ? 'bg-[#F5F2EA] text-[#0D0D0D]' : 'bg-[#0D0D0D] text-[#F5F2EA]'
+        light ? 'bg-[#F4F7FC] text-[#0F172A]' : 'bg-[#070D1F] text-[#F1F5F9]'
       )}
     >
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden lg:flex flex-col border-r-2 shrink-0 transition-all duration-200',
+          'hidden lg:flex flex-col border-r shrink-0 transition-all duration-300',
           collapsed ? 'w-[76px]' : 'w-64',
-          light ? 'bg-white border-[#0D0D0D]' : 'bg-[#161616] border-[#2E2E2B]'
+          light ? 'bg-white border-slate-200' : 'bg-[#091229]/95 border-white/10 backdrop-blur-xl'
         )}
       >
-        <div className="p-4 flex items-center justify-between border-b-2 border-current/15">
+        <div className="p-4 flex items-center justify-between border-b border-current/10">
           {!collapsed && (
             <Link to="/" className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#D9FF3F] border-2 border-[#0D0D0D] flex items-center justify-center text-[#0D0D0D] font-display font-extrabold">
-                T
-              </div>
-              <div>
-                <p className="font-display font-extrabold text-sm tracking-widest">THANAFUS</p>
-                <p className="text-[10px] font-mono opacity-65 uppercase">{ROLE_LABELS[role].title}</p>
-              </div>
+              <ThanafusLogo size="sm" />
             </Link>
           )}
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="rounded-lg p-1.5 hover:bg-current/10 cursor-pointer"
+            className="rounded-xl p-1.5 hover:bg-[#1D9FD8]/15 text-[#38BDF8] cursor-pointer transition"
             aria-label="Toggle sidebar"
           >
             {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
@@ -181,22 +177,30 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
           {navItems.map((item) => {
             const active = pathname === item.to
             return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-mono font-semibold transition',
-                  active
-                    ? 'bg-[#D9FF3F] text-[#0D0D0D] border-2 border-[#0D0D0D] shadow-[2px_2px_0px_#0D0D0D]'
-                    : light
-                      ? 'text-[#0D0D0D]/80 hover:bg-[#F5F2EA]'
-                      : 'text-[#F5F2EA]/80 hover:bg-[#202020]'
-                )}
-                title={collapsed ? item.label : undefined}
-              >
-                <item.icon className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </Link>
+              <motion.div key={item.to} whileHover={{ x: 3 }} transition={{ duration: 0.15 }}>
+                <Link
+                  to={item.to}
+                  className={cn(
+                    'relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all',
+                    active
+                      ? 'text-white shadow-[0_8px_20px_-6px_rgba(29,159,216,0.5)]'
+                      : light
+                        ? 'text-slate-600 hover:bg-slate-100 hover:text-[#1E2A78]'
+                        : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  )}
+                  title={collapsed ? item.label : undefined}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="dashNavPill"
+                      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#1E2A78] via-[#1D9FD8] to-[#1E2A78]"
+                    />
+                  )}
+                  <item.icon className={cn('w-4 h-4 shrink-0 relative z-10', active ? 'text-[#F5A623]' : '')} />
+                  {!collapsed && <span className="truncate relative z-10">{item.label}</span>}
+                </Link>
+              </motion.div>
             )
           })}
         </nav>
@@ -225,8 +229,8 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
         {/* Top Bar */}
         <header
           className={cn(
-            'sticky top-0 z-30 border-b-2 px-4 sm:px-6 py-3 flex items-center justify-between gap-3',
-            light ? 'bg-[#F5F2EA]/95 border-[#0D0D0D] backdrop-blur-md' : 'bg-[#0D0D0D]/95 border-[#2E2E2B] backdrop-blur-md'
+            'sticky top-0 z-30 border-b px-4 sm:px-6 py-3 flex items-center justify-between gap-3 backdrop-blur-xl',
+            light ? 'bg-white/90 border-slate-200' : 'bg-[#091229]/90 border-white/10'
           )}
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -238,10 +242,10 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="hidden sm:flex items-center gap-2 text-xs opacity-70">
-              <span>Phase 01 Demo</span>
-              <span>/</span>
-              <span className="font-semibold opacity-100">{ROLE_LABELS[role].title}</span>
+            <div className="hidden sm:flex items-center gap-2 text-xs">
+              <span className="px-2 py-0.5 rounded-full bg-[#E85432]/15 text-[#E85432] font-bold">THANAFUS 7.0</span>
+              <span className="opacity-50">/</span>
+              <span className="font-semibold text-[#1D9FD8]">{ROLE_LABELS[role].title}</span>
             </div>
           </div>
 
@@ -267,8 +271,8 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
               }}
               aria-label="Switch Demo Role"
               className={cn(
-                'rounded-lg border-2 px-3 py-1.5 text-xs font-mono font-bold outline-none cursor-pointer',
-                light ? 'bg-white border-[#0D0D0D] text-[#0D0D0D]' : 'bg-[#161616] border-[#D9FF3F] text-[#D9FF3F]'
+                'rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer',
+                light ? 'bg-white border-slate-300 text-[#1E2A78]' : 'bg-[#131B3A] border-[#1D9FD8]/40 text-[#38BDF8]'
               )}
             >
               {Object.entries(ROLE_LABELS).map(([k, v]) => (
@@ -299,7 +303,17 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          <Outlet context={{ light }} />
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22 }}
+            >
+              <Outlet context={{ light }} />
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 

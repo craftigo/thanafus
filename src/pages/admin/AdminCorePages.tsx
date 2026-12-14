@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
+import { motion } from 'motion/react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { AlertTriangle, Building2, CheckCircle2, ClipboardList, Lock, Trophy, Unlock, Users } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
@@ -27,22 +28,22 @@ export const AdminDashboardPage: React.FC = () => {
   )
 
   const cardClass = cn(
-    'rounded-2xl border p-5',
-    light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18'
+    'rounded-2xl border p-5 transition-all',
+    light ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B1430]/90 border-white/10 backdrop-blur-xl shadow-lg'
   )
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.22em] text-[#D9FF3F]">Super Admin Control Center</p>
-          <h1 className="font-heading text-2xl sm:text-3xl font-bold mt-1">Festival Operations Overview</h1>
+          <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#38BDF8]">THANAFUS 7.0 Control Center</p>
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">Festival Operations Overview</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/admin/registrations" className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-4 py-2 text-xs font-semibold">
+          <Link to="/admin/registrations" className="rounded-xl bg-gradient-to-r from-[#E85432] to-[#F5A623] text-[#090D1F] px-4 py-2 text-xs font-extrabold shadow">
             Review Pending ({pendingRegs})
           </Link>
-          <Link to="/admin/results" className="rounded-xl border border-current/20 px-4 py-2 text-xs font-semibold">
+          <Link to="/admin/results" className="rounded-xl border border-[#1D9FD8]/40 text-[#38BDF8] hover:bg-[#1D9FD8]/10 px-4 py-2 text-xs font-bold">
             Publish Results
           </Link>
         </div>
@@ -51,19 +52,26 @@ export const AdminDashboardPage: React.FC = () => {
       {/* KPI Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Affiliated Colleges', val: colleges.length, sub: '50 Demo Campuses', icon: Building2 },
-          { label: 'Registered Artists', val: participants.length, sub: 'Active Roster', icon: Users },
-          { label: 'Pending Approvals', val: pendingRegs, sub: 'Awaiting Review', icon: ClipboardList },
-          { label: 'Published Results', val: `${publishedEvents}/${events.length}`, sub: 'Events Declared', icon: Trophy },
-        ].map((kpi) => (
-          <div key={kpi.label} className={cardClass}>
-            <div className="flex items-center justify-between opacity-70 text-xs">
+          { label: 'Affiliated Colleges', val: colleges.length, sub: 'Active Campuses', icon: Building2, color: '#38BDF8' },
+          { label: 'Registered Artists', val: participants.length, sub: 'Active Roster', icon: Users, color: '#F5A623' },
+          { label: 'Pending Approvals', val: pendingRegs, sub: 'Awaiting Review', icon: ClipboardList, color: '#E85432' },
+          { label: 'Published Results', val: `${publishedEvents}/${events.length}`, sub: 'Events Declared', icon: Trophy, color: '#34D399' },
+        ].map((kpi, idx) => (
+          <motion.div
+            key={kpi.label}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: idx * 0.06 }}
+            whileHover={{ y: -4, scale: 1.015 }}
+            className={cardClass}
+          >
+            <div className="flex items-center justify-between opacity-75 text-xs">
               <span>{kpi.label}</span>
-              <kpi.icon className="w-4 h-4 text-[#D9FF3F]" />
+              <kpi.icon className="w-4 h-4" style={{ color: kpi.color }} />
             </div>
-            <p className="font-display text-3xl font-bold mt-2 text-[#D9FF3F]">{kpi.val}</p>
+            <p className="font-display text-3xl font-extrabold mt-2" style={{ color: kpi.color }}>{kpi.val}</p>
             <p className="text-xs opacity-60 mt-1">{kpi.sub}</p>
-          </div>
+          </motion.div>
         ))}
       </div>
 

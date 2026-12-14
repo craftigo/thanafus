@@ -90,8 +90,16 @@ export const HomePage: React.FC = () => {
     <div className="min-h-screen bg-[#070D1F] text-white overflow-hidden">
       {/* ── HERO: SLEEK DARK BENTO SHOWCASE ── */}
       <section className="relative pt-14 pb-20 sm:pt-20 sm:pb-28 px-4 sm:px-6">
-        <div className="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full bg-[#1D9FD8]/20 blur-[110px]" />
-        <div className="pointer-events-none absolute top-16 right-1/5 w-96 h-96 rounded-full bg-[#E85432]/20 blur-[110px]" />
+        <motion.div
+          animate={{ y: [0, -18, 0], scale: [1, 1.08, 1] }}
+          transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full bg-[#1D9FD8]/25 blur-[110px]"
+        />
+        <motion.div
+          animate={{ y: [0, 20, 0], x: [0, -15, 0] }}
+          transition={{ duration: 8.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute top-16 right-1/5 w-96 h-96 rounded-full bg-[#E85432]/20 blur-[110px]"
+        />
         <div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-[38rem] h-48 rounded-full bg-[#F5A623]/10 blur-[100px]" />
 
         <div className="max-w-[1220px] mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
@@ -149,6 +157,7 @@ export const HomePage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
+            whileHover={{ y: -6 }}
             transition={{ duration: 0.55, delay: 0.1 }}
             className="lg:col-span-5"
           >
@@ -254,13 +263,19 @@ export const HomePage: React.FC = () => {
             const Icon = item.icon
             const active = activeThemeIdx === idx
             return (
-              <div
+              <motion.div
                 key={item.num}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.35, delay: idx * 0.08 }}
+                whileHover={{ y: -8, scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={() => setActiveThemeIdx(idx)}
-                className={`cursor-pointer rounded-3xl p-6 border transition-all duration-300 flex flex-col justify-between gap-4 ${
+                className={`cursor-pointer rounded-3xl p-6 border transition-colors duration-300 flex flex-col justify-between gap-4 ${
                   active
-                    ? 'bg-white/10 border-[#F5A623] -translate-y-2 shadow-[0_20px_40px_-15px_rgba(29,159,216,0.35)]'
-                    : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08] hover:-translate-y-1'
+                    ? 'bg-white/10 border-[#F5A623] shadow-[0_20px_40px_-15px_rgba(29,159,216,0.35)]'
+                    : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -279,7 +294,7 @@ export const HomePage: React.FC = () => {
                   <h3 className="text-lg font-extrabold text-white">{item.title}</h3>
                   <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
                 </div>
-              </div>
+              </motion.div>
             )
           })}
         </div>
