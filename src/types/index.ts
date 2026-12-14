@@ -1,0 +1,330 @@
+export type DemoRole =
+  | 'super_admin'
+  | 'college_leader'
+  | 'judge'
+  | 'media_team'
+  | 'coordinator'
+  | 'participant'
+
+export type EventCategoryId =
+  | 'music'
+  | 'literature'
+  | 'theatre'
+  | 'dance'
+  | 'visual_arts'
+  | 'digital_arts'
+  | 'cultural'
+  | 'general'
+
+export type AgeCategory = 'kids' | 'sub_junior' | 'junior' | 'senior' | 'general'
+
+export type EventStatus = 'upcoming' | 'ongoing' | 'completed' | 'pending_results'
+
+export interface College {
+  id: string
+  code: string
+  name: string
+  shortName: string
+  city: string
+  district: string
+  principal: string
+  leaderName: string
+  leaderEmail: string
+  status: 'approved' | 'pending' | 'suspended'
+  crestColor: string
+  accentColor: string
+  earnedPoints: number
+  penaltyPoints: number
+  totalPoints: number
+  rank: number
+  previousRank: number
+  goldMedals: number
+  silverMedals: number
+  bronzeMedals: number
+  entryLimit: number
+  deadlineExtendedUntil?: string
+}
+
+export interface Participant {
+  id: string
+  chestNumber: string
+  fullName: string
+  gender: 'Male' | 'Female' | 'Other'
+  dob: string
+  phone: string
+  email: string
+  collegeId: string
+  course: string
+  academicYear: string
+  ageCategory: AgeCategory
+  verified: boolean
+  idCardUploaded: boolean
+  bonafideUploaded: boolean
+  checkedIn: boolean
+  avatarSeed: string
+  individualPoints: number
+}
+
+export interface ScoringCriterion {
+  id: string
+  name: string
+  maxScore: number
+}
+
+export interface EventItem {
+  id: string
+  code: string
+  title: string
+  category: EventCategoryId
+  stageType: 'stage' | 'off_stage'
+  participationType: 'individual' | 'group' | 'general'
+  ageCategories: AgeCategory[]
+  genderRestriction: 'any' | 'male' | 'female'
+  minMembers: number
+  maxMembers: number
+  maxEntriesPerCollege: number
+  durationMinutes: number
+  status: EventStatus
+  resultsPublished: boolean
+  anonymousJudging: boolean
+  fileRequirements: string[]
+  rules: string[]
+  criteria: ScoringCriterion[]
+  pointsConfig: {
+    first: number
+    second: number
+    third: number
+    gradeA: number
+    gradeB: number
+    participation: number
+  }
+  venueId: string
+  day: number
+  timeSlot: string
+  assignedJudgeIds: string[]
+}
+
+export interface Registration {
+  id: string
+  eventId: string
+  collegeId: string
+  participantIds: string[]
+  teamName?: string
+  captainId?: string
+  accompanistsCount: number
+  codeLetter: string
+  status: 'pending' | 'approved' | 'rejected'
+  submittedAt: string
+  adminRemarks?: string
+  uploadedFiles: string[]
+}
+
+export interface Venue {
+  id: string
+  name: string
+  code: string
+  capacity: number
+  location: string
+  type: 'main_stage' | 'auditorium' | 'gallery_hall' | 'studio'
+}
+
+export interface ScheduleSlot {
+  id: string
+  eventId: string
+  venueId: string
+  day: 1 | 2 | 3 | 4
+  startTime: string // e.g. '09:30'
+  endTime: string // e.g. '11:00'
+  judgeIds: string[]
+  status: 'scheduled' | 'ongoing' | 'completed' | 'delayed'
+  stageCallMessage?: string
+}
+
+export interface Judge {
+  id: string
+  name: string
+  specialty: EventCategoryId
+  affiliation: string
+  conflictCollegeId?: string
+  available: boolean
+  assignedEventIds: string[]
+  bio: string
+}
+
+export interface ScoreEntry {
+  id: string
+  eventId: string
+  registrationId: string
+  collegeId: string
+  codeLetter: string
+  judgeId: string
+  criteriaScores: Record<string, number>
+  totalScore: number
+  position?: 1 | 2 | 3
+  grade?: 'A' | 'B' | 'C'
+  pointsAwarded: number
+  remarks: string
+  status: 'draft' | 'submitted' | 'locked' | 'published'
+  updatedAt: string
+}
+
+export interface ResultVersion {
+  id: string
+  eventId: string
+  versionNumber: number
+  source: 'judge_submission' | 'ai_scanner_import' | 'manual_correction' | 'rollback'
+  changedBy: string
+  reason: string
+  timestamp: string
+  summary: string
+  snapshotScores: ScoreEntry[]
+  pointsImpact: string
+}
+
+export interface Penalty {
+  id: string
+  collegeId: string
+  eventId?: string
+  points: number
+  reason: string
+  notes: string
+  incidentDate: string
+  officerName: string
+  officerRole: string
+  status: 'active' | 'revoked'
+}
+
+export interface Appeal {
+  id: string
+  collegeId: string
+  eventId: string
+  title: string
+  description: string
+  documentName: string
+  status: 'pending' | 'under_review' | 'approved' | 'rejected'
+  adminDecision?: string
+  submittedAt: string
+}
+
+export interface ReplacementRequest {
+  id: string
+  collegeId: string
+  eventId: string
+  registrationId: string
+  previousParticipantId: string
+  newParticipantId: string
+  reason: string
+  status: 'pending' | 'approved' | 'rejected'
+  submittedAt: string
+}
+
+export interface Committee {
+  id: string
+  name: string
+  leadName: string
+  memberCount: number
+  shift: string
+  description: string
+}
+
+export interface TaskItem {
+  id: string
+  title: string
+  committeeId: string
+  assignee: string
+  priority: 'low' | 'medium' | 'high' | 'urgent'
+  status: 'todo' | 'in_progress' | 'done'
+  deadline: string
+  commentsCount: number
+}
+
+export interface MediaAlbum {
+  id: string
+  title: string
+  category: EventCategoryId
+  eventId?: string
+  date: string
+  coverTone: string
+  itemCount: number
+  status: 'published' | 'draft'
+  photos: {
+    id: string
+    title: string
+    caption: string
+    photographer: string
+    aspect: 'portrait' | 'landscape' | 'square'
+    palette: [string, string]
+  }[]
+}
+
+export interface NewsUpdate {
+  id: string
+  title: string
+  category: 'Highlight' | 'Notice' | 'Press Release' | 'Schedule Alert'
+  date: string
+  author: string
+  summary: string
+  content: string
+  featured?: boolean
+  status: 'published' | 'draft'
+}
+
+export interface CertificateRecord {
+  id: string
+  verificationCode: string
+  type: 'winner' | 'participation' | 'volunteer'
+  recipientName: string
+  collegeName: string
+  eventTitle: string
+  positionOrRole: string
+  issuedDate: string
+}
+
+export interface AuditLog {
+  id: string
+  actor: string
+  role: DemoRole
+  action: string
+  target: string
+  timestamp: string
+  severity: 'info' | 'warning' | 'critical'
+}
+
+export interface Announcement {
+  id: string
+  title: string
+  message: string
+  audience: 'all' | 'leaders' | 'judges' | 'coordinators'
+  createdAt: string
+  urgent?: boolean
+}
+
+export interface DemoUserAccount {
+  id: string
+  name: string
+  email: string
+  role: DemoRole
+  collegeOrUnit: string
+  status: 'active' | 'disabled'
+  lastActive: string
+}
+
+export interface SupportTicket {
+  id: string
+  subject: string
+  fromName: string
+  role: DemoRole
+  priority: 'low' | 'medium' | 'high'
+  status: 'open' | 'resolved'
+  createdAt: string
+}
+
+export interface IncidentReport {
+  id: string
+  venueName: string
+  title: string
+  severity: 'low' | 'medium' | 'high'
+  status: 'open' | 'resolved'
+  reportedBy: string
+  timestamp: string
+}

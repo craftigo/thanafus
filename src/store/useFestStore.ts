@@ -1,0 +1,754 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { INITIAL_COLLEGES } from '@/data/mock/colleges'
+import { INITIAL_EVENTS } from '@/data/mock/events'
+import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
+import {
+  INITIAL_ALBUMS,
+  INITIAL_ANNOUNCEMENTS,
+  INITIAL_APPEALS,
+  INITIAL_AUDIT_LOGS,
+  INITIAL_CERTIFICATES,
+  INITIAL_COMMITTEES,
+  INITIAL_JUDGES,
+  INITIAL_NEWS,
+  INITIAL_PENALTIES,
+  INITIAL_REGISTRATIONS,
+  INITIAL_REPLACEMENTS,
+  INITIAL_RESULT_VERSIONS,
+  INITIAL_SCHEDULE,
+  INITIAL_SCORES,
+  INITIAL_TASKS,
+  INITIAL_VENUES,
+} from '@/data/mock/operations'
+import type {
+  Announcement,
+  Appeal,
+  AuditLog,
+  CertificateRecord,
+  College,
+  Committee,
+  DemoRole,
+  DemoUserAccount,
+  EventItem,
+  IncidentReport,
+  Judge,
+  MediaAlbum,
+  NewsUpdate,
+  Participant,
+  Penalty,
+  Registration,
+  ReplacementRequest,
+  ResultVersion,
+  ScheduleSlot,
+  ScoreEntry,
+  SupportTicket,
+  TaskItem,
+  Venue,
+} from '@/types'
+
+export interface ScheduleConflict {
+  slotId: string
+  type: 'stage_overlap' | 'judge_double_booking'
+  message: string
+}
+
+interface FestState {
+  // Demo session state
+  currentRole: DemoRole
+  currentCollegeId: string
+  currentJudgeId: string
+  currentParticipantId: string
+  dashboardTheme: 'dark' | 'light'
+  registrationOpen: boolean
+  registrationDeadline: string
+  toastMessage: string | null
+
+  // Domain entities
+  colleges: College[]
+  participants: Participant[]
+  events: EventItem[]
+  registrations: Registration[]
+  venues: Venue[]
+  schedule: ScheduleSlot[]
+  judges: Judge[]
+  scores: ScoreEntry[]
+  resultVersions: ResultVersion[]
+  penalties: Penalty[]
+  appeals: Appeal[]
+  replacements: ReplacementRequest[]
+  committees: Committee[]
+  tasks: TaskItem[]
+  albums: MediaAlbum[]
+  news: NewsUpdate[]
+  certificates: CertificateRecord[]
+  auditLogs: AuditLog[]
+  announcements: Announcement[]
+  users: DemoUserAccount[]
+  tickets: SupportTicket[]
+  incidents: IncidentReport[]
+
+  // Actions
+  setRole: (role: DemoRole) => void
+  setCurrentCollege: (collegeId: string) => void
+  setCurrentJudge: (judgeId: string) => void
+  setDashboardTheme: (theme: 'dark' | 'light') => void
+  toggleRegistrationOpen: () => void
+  showToast: (msg: string) => void
+  clearToast: () => void
+
+  // Participants & Colleges
+  addParticipant: (input: Omit<Participant, 'id' | 'chestNumber' | 'individualPoints' | 'avatarSeed'>) => Participant
+  updateParticipant: (id: string, patch: Partial<Participant>) => void
+  deleteParticipant: (id: string) => void
+  toggleCheckIn: (chestOrId: string) => Participant | null
+  updateCollegeStatus: (collegeId: string, status: College['status']) => void
+  addCollege: (input: { name: string; shortName: string; city: string; district: string; principal: string; leaderName: string }) => void
+  extendCollegeDeadline: (collegeId: string, untilDate: string) => void
+
+  // Users, Tickets, Incidents & Stage Calls
+  addUser: (user: Omit<DemoUserAccount, 'id' | 'lastActive'>) => void
+  toggleUserStatus: (userId: string) => void
+  addTicket: (ticket: Omit<SupportTicket, 'id' | 'status' | 'createdAt'>) => void
+  resolveTicket: (ticketId: string) => void
+  addIncident: (incident: Omit<IncidentReport, 'id' | 'status' | 'timestamp'>) => void
+  resolveIncident: (incidentId: string) => void
+  updateStageCall: (slotId: string, message: string) => void
+  requestReplacement: (req: Omit<ReplacementRequest, 'id' | 'status' | 'submittedAt'>) => void
+  publishNewsItem: (newsId: string) => void
+
+  // Registrations
+  submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
+  reviewRegistration: (regId: string, status: 'approved' | 'rejected', remarks?: string) => void
+
+  // Scheduling & Conflict Detection
+  updateScheduleSlot: (slotId: string, patch: Partial<ScheduleSlot>) => void
+  getScheduleConflicts: () => ScheduleConflict[]
+
+  // Judging & Scoring
+  saveScore: (entry: Omit<ScoreEntry, 'id' | 'updatedAt'>) => void
+  lockEventScores: (eventId: string) => void
+  unlockEventScores: (eventId: string) => void
+  publishEventResults: (eventId: string, publish: boolean) => void
+  rollbackResultVersion: (versionId: string) => void
+
+  // Penalties, Appeals, Replacements
+  addPenalty: (penalty: Omit<Penalty, 'id' | 'status'>) => void
+  revokePenalty: (penaltyId: string) => void
+  resolveAppeal: (appealId: string, status: Appeal['status'], decision: string) => void
+  submitAppeal: (appeal: Omit<Appeal, 'id' | 'status' | 'submittedAt'>) => void
+  resolveReplacement: (repId: string, status: 'approved' | 'rejected') => void
+
+  // Coordination, Media & Announcements
+  moveTask: (taskId: string, status: TaskItem['status']) => void
+  addTask: (task: Omit<TaskItem, 'id' | 'commentsCount'>) => void
+  addNewsUpdate: (item: Omit<NewsUpdate, 'id' | 'date'>) => void
+  addAnnouncement: (ann: Omit<Announcement, 'id' | 'createdAt'>) => void
+  issueCertificate: (cert: Omit<CertificateRecord, 'id' | 'verificationCode' | 'issuedDate'>) => void
+
+  // Reset
+  resetDemoData: () => void
+}
+
+function recalculateColleges(colleges: College[], scores: ScoreEntry[], penalties: Penalty[], events: EventItem[]): College[] {
+  const publishedEventIds = new Set(events.filter((e) => e.resultsPublished).map((e) => e.id))
+
+  // Base baseline points from initial colleges so 50 colleges keep rich standings, plus live delta from published scores
+  const updated = colleges.map((col) => {
+    const colScores = scores.filter((s) => s.collegeId === col.id && publishedEventIds.has(s.eventId))
+    const initialCol = INITIAL_COLLEGES.find((c) => c.id === col.id)
+    const initialEarned = initialCol ? initialCol.earnedPoints : col.earnedPoints
+
+    const initialScoreSum = INITIAL_SCORES.filter((s) => s.collegeId === col.id).reduce((acc, s) => acc + s.pointsAwarded, 0)
+    const currentScoreSum = colScores.reduce((acc, s) => acc + s.pointsAwarded, 0)
+    const earnedPoints = Math.max(0, initialEarned - initialScoreSum + currentScoreSum)
+
+    const activePenalty = penalties
+      .filter((p) => p.collegeId === col.id && p.status === 'active')
+      .reduce((acc, p) => acc + p.points, 0)
+
+    return {
+      ...col,
+      earnedPoints,
+      penaltyPoints: activePenalty,
+      totalPoints: Math.max(0, earnedPoints - activePenalty),
+    }
+  })
+
+  return updated
+    .sort((a, b) => b.totalPoints - a.totalPoints)
+    .map((col, idx) => ({
+      ...col,
+      previousRank: col.rank,
+      rank: idx + 1,
+    }))
+}
+
+const getInitialState = () => ({
+  currentRole: 'super_admin' as DemoRole,
+  currentCollegeId: 'col-1',
+  currentJudgeId: 'jdg-1',
+  currentParticipantId: 'part-1',
+  dashboardTheme: 'dark' as const,
+  registrationOpen: true,
+  registrationDeadline: '2026-12-18',
+  toastMessage: null,
+  colleges: INITIAL_COLLEGES,
+  participants: INITIAL_PARTICIPANTS,
+  events: INITIAL_EVENTS,
+  registrations: INITIAL_REGISTRATIONS,
+  venues: INITIAL_VENUES,
+  schedule: INITIAL_SCHEDULE,
+  judges: INITIAL_JUDGES,
+  scores: INITIAL_SCORES,
+  resultVersions: INITIAL_RESULT_VERSIONS,
+  penalties: INITIAL_PENALTIES,
+  appeals: INITIAL_APPEALS,
+  replacements: INITIAL_REPLACEMENTS,
+  committees: INITIAL_COMMITTEES,
+  tasks: INITIAL_TASKS,
+  albums: INITIAL_ALBUMS,
+  news: INITIAL_NEWS,
+  certificates: INITIAL_CERTIFICATES,
+  auditLogs: INITIAL_AUDIT_LOGS,
+  announcements: INITIAL_ANNOUNCEMENTS,
+  users: [
+    { id: 'usr-1', name: 'Controller Imtiaz Ali', email: 'admin@demo.thanafus.edu', role: 'super_admin' as DemoRole, collegeOrUnit: 'University Secretariat', status: 'active' as const, lastActive: 'Just now' },
+    { id: 'usr-2', name: 'Zaid K.', email: 'leader.alqalam@demo.thanafus.edu', role: 'college_leader' as DemoRole, collegeOrUnit: 'Al-Qalam College', status: 'active' as const, lastActive: '12m ago' },
+    { id: 'usr-3', name: 'Ustad Farhan Nizami', email: 'judge.farhan@demo.thanafus.edu', role: 'judge' as DemoRole, collegeOrUnit: 'Classical Music Panel', status: 'active' as const, lastActive: '18m ago' },
+    { id: 'usr-4', name: 'Nihaara S.', email: 'media.nihaara@demo.thanafus.edu', role: 'media_team' as DemoRole, collegeOrUnit: 'Media & Press Desk', status: 'active' as const, lastActive: '25m ago' },
+    { id: 'usr-5', name: 'Arjun Menon', email: 'coord.arjun@demo.thanafus.edu', role: 'coordinator' as DemoRole, collegeOrUnit: 'Stage Committee', status: 'active' as const, lastActive: '5m ago' },
+  ],
+  tickets: [
+    { id: 'tkt-1', subject: 'Requesting extra 10 mins for Amphitheatre soundcheck', fromName: 'Zaid K. (Al-Qalam)', role: 'college_leader' as DemoRole, priority: 'high' as const, status: 'open' as const, createdAt: '11:40 AM' },
+    { id: 'tkt-2', subject: 'Audio track upload format clarification (WAV vs MP3)', fromName: 'Hana M. (Darul Hikma)', role: 'college_leader' as DemoRole, priority: 'medium' as const, status: 'resolved' as const, createdAt: '10:15 AM' },
+  ],
+  incidents: [
+    { id: 'inc-1', venueName: 'Main Stage — Amphitheatre Noor', title: 'Wireless mic battery swap needed for Q12', severity: 'medium' as const, status: 'open' as const, reportedBy: 'Arjun Menon', timestamp: '12:45 PM' },
+    { id: 'inc-2', venueName: 'Atelier Gallery Studio', title: 'Extra A2 cotton sheets delivered', severity: 'low' as const, status: 'resolved' as const, reportedBy: 'Shabnam K.', timestamp: '10:30 AM' },
+  ],
+})
+
+export const useFestStore = create<FestState>()(
+  persist(
+    (set, get) => ({
+      ...getInitialState(),
+
+      setRole: (role) => set({ currentRole: role }),
+      setCurrentCollege: (collegeId) => set({ currentCollegeId: collegeId }),
+      setCurrentJudge: (judgeId) => set({ currentJudgeId: judgeId }),
+      setDashboardTheme: (dashboardTheme) => set({ dashboardTheme }),
+      toggleRegistrationOpen: () =>
+        set((state) => ({
+          registrationOpen: !state.registrationOpen,
+          toastMessage: !state.registrationOpen ? 'Registration window opened (Demo)' : 'Registration window closed (Demo)',
+        })),
+      showToast: (toastMessage) => set({ toastMessage }),
+      clearToast: () => set({ toastMessage: null }),
+
+      addParticipant: (input) => {
+        const state = get()
+        const nextNum = 101 + state.participants.length
+        const parts = input.fullName.trim().split(/\s+/)
+        const avatarSeed = `${parts[0]?.[0] ?? 'T'}${parts[1]?.[0] ?? 'H'}`.toUpperCase()
+        const created: Participant = {
+          ...input,
+          id: `part-${Date.now()}`,
+          chestNumber: `TH-${nextNum}`,
+          avatarSeed,
+          individualPoints: 0,
+        }
+        set({
+          participants: [created, ...state.participants],
+          toastMessage: `Added ${created.fullName} (${created.chestNumber})`,
+        })
+        return created
+      },
+
+      updateParticipant: (id, patch) =>
+        set((state) => ({
+          participants: state.participants.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+          toastMessage: 'Participant profile updated',
+        })),
+
+      deleteParticipant: (id) =>
+        set((state) => ({
+          participants: state.participants.filter((p) => p.id !== id),
+          toastMessage: 'Participant removed from demo roster',
+        })),
+
+      toggleCheckIn: (chestOrId) => {
+        const state = get()
+        const target = state.participants.find(
+          (p) => p.id === chestOrId || p.chestNumber.toLowerCase() === chestOrId.trim().toLowerCase()
+        )
+        if (!target) return null
+        const updated = { ...target, checkedIn: !target.checkedIn }
+        set({
+          participants: state.participants.map((p) => (p.id === target.id ? updated : p)),
+          toastMessage: `${updated.fullName} (${updated.chestNumber}) ${updated.checkedIn ? 'checked in' : 'check-in cleared'}`,
+        })
+        return updated
+      },
+
+      updateCollegeStatus: (collegeId, status) =>
+        set((state) => ({
+          colleges: state.colleges.map((c) => (c.id === collegeId ? { ...c, status } : c)),
+          toastMessage: `College status updated to ${status}`,
+        })),
+
+      submitRegistration: (reg) => {
+        const state = get()
+        const event = state.events.find((e) => e.id === reg.eventId)
+        if (!event) return { ok: false, error: 'Event not found.' }
+        if (!state.registrationOpen) return { ok: false, error: 'Registration window is currently closed by Super Admin.' }
+
+        const existingCollegeEntries = state.registrations.filter(
+          (r) => r.eventId === reg.eventId && r.collegeId === reg.collegeId && r.status !== 'rejected'
+        )
+        if (existingCollegeEntries.length >= event.maxEntriesPerCollege) {
+          return {
+            ok: false,
+            error: `College limit reached: maximum ${event.maxEntriesPerCollege} entr${event.maxEntriesPerCollege === 1 ? 'y' : 'ies'} allowed for ${event.title}.`,
+          }
+        }
+        if (reg.participantIds.length < event.minMembers || reg.participantIds.length > event.maxMembers) {
+          return {
+            ok: false,
+            error: `Requires between ${event.minMembers} and ${event.maxMembers} participant(s).`,
+          }
+        }
+
+        const codeLetter = `${event.code.slice(0, 1)}${String(state.registrations.length + 11).padStart(2, '0')}`
+        const newReg: Registration = {
+          ...reg,
+          id: `reg-${Date.now()}`,
+          codeLetter,
+          status: 'pending',
+          submittedAt: new Date().toLocaleString(),
+        }
+        set({
+          registrations: [newReg, ...state.registrations],
+          toastMessage: `Registration submitted for ${event.title} (Code ${codeLetter})`,
+        })
+        return { ok: true }
+      },
+
+      reviewRegistration: (regId, status, remarks) =>
+        set((state) => ({
+          registrations: state.registrations.map((r) =>
+            r.id === regId ? { ...r, status, adminRemarks: remarks ?? r.adminRemarks } : r
+          ),
+          auditLogs: [
+            {
+              id: `aud-${Date.now()}`,
+              actor: 'Super Admin (Demo)',
+              role: 'super_admin',
+              action: status === 'approved' ? 'APPROVED_REGISTRATION' : 'REJECTED_REGISTRATION',
+              target: regId,
+              timestamp: new Date().toLocaleTimeString(),
+              severity: status === 'approved' ? 'info' : 'warning',
+            },
+            ...state.auditLogs,
+          ],
+          toastMessage: `Registration ${status}`,
+        })),
+
+      updateScheduleSlot: (slotId, patch) =>
+        set((state) => ({
+          schedule: state.schedule.map((s) => (s.id === slotId ? { ...s, ...patch } : s)),
+          toastMessage: 'Schedule slot updated — conflict check refreshed',
+        })),
+
+      getScheduleConflicts: () => {
+        const { schedule, venues, judges } = get()
+        const conflicts: ScheduleConflict[] = []
+        const toMins = (t: string) => {
+          const [h, m] = t.split(':').map(Number)
+          return (h || 0) * 60 + (m || 0)
+        }
+
+        for (let i = 0; i < schedule.length; i++) {
+          for (let j = i + 1; j < schedule.length; j++) {
+            const a = schedule[i]
+            const b = schedule[j]
+            if (a.day !== b.day) continue
+            const overlap = toMins(a.startTime) < toMins(b.endTime) && toMins(b.startTime) < toMins(a.endTime)
+            if (!overlap) continue
+
+            if (a.venueId === b.venueId) {
+              const vName = venues.find((v) => v.id === a.venueId)?.name ?? a.venueId
+              conflicts.push({
+                slotId: a.id,
+                type: 'stage_overlap',
+                message: `Stage overlap at ${vName} on Day ${a.day} (${a.startTime}-${a.endTime} vs ${b.startTime}-${b.endTime})`,
+              })
+            }
+            const sharedJudge = a.judgeIds.find((id) => b.judgeIds.includes(id))
+            if (sharedJudge) {
+              const jName = judges.find((jg) => jg.id === sharedJudge)?.name ?? sharedJudge
+              conflicts.push({
+                slotId: a.id,
+                type: 'judge_double_booking',
+                message: `Judge double-booked: ${jName} on Day ${a.day}`,
+              })
+            }
+          }
+        }
+        return conflicts
+      },
+
+      saveScore: (entry) =>
+        set((state) => {
+          const existing = state.scores.find(
+            (s) => s.eventId === entry.eventId && s.registrationId === entry.registrationId
+          )
+          const now = new Date().toLocaleTimeString()
+          const nextScores = existing
+            ? state.scores.map((s) =>
+                s.id === existing.id ? { ...s, ...entry, updatedAt: now } : s
+              )
+            : [{ ...entry, id: `scr-${Date.now()}`, updatedAt: now }, ...state.scores]
+
+          return {
+            scores: nextScores,
+            toastMessage: `Score saved for Code ${entry.codeLetter} (${entry.status})`,
+          }
+        }),
+
+      lockEventScores: (eventId) =>
+        set((state) => ({
+          scores: state.scores.map((s) => (s.eventId === eventId ? { ...s, status: 'locked' } : s)),
+          toastMessage: 'Scores locked for final admin review',
+        })),
+
+      unlockEventScores: (eventId) =>
+        set((state) => ({
+          scores: state.scores.map((s) => (s.eventId === eventId ? { ...s, status: 'submitted' } : s)),
+          toastMessage: 'Scores unlocked by Super Admin',
+        })),
+
+      publishEventResults: (eventId, publish) =>
+        set((state) => {
+          const eventScores = state.scores
+            .filter((s) => s.eventId === eventId)
+            .sort((a, b) => b.totalScore - a.totalScore)
+          const event = state.events.find((e) => e.id === eventId)
+
+          const rankedScores = state.scores.map((s) => {
+            if (s.eventId !== eventId) return s
+            const idx = eventScores.findIndex((es) => es.id === s.id)
+            const pos = idx === 0 ? 1 : idx === 1 ? 2 : idx === 2 ? 3 : undefined
+            const grade: ScoreEntry['grade'] = s.totalScore >= 85 ? 'A' : s.totalScore >= 70 ? 'B' : 'C'
+            const pts = event
+              ? (pos === 1
+                  ? event.pointsConfig.first
+                  : pos === 2
+                    ? event.pointsConfig.second
+                    : pos === 3
+                      ? event.pointsConfig.third
+                      : 0) +
+                (grade === 'A'
+                  ? event.pointsConfig.gradeA
+                  : grade === 'B'
+                    ? event.pointsConfig.gradeB
+                    : event.pointsConfig.participation)
+              : s.pointsAwarded
+
+            return {
+              ...s,
+              position: pos as 1 | 2 | 3 | undefined,
+              grade,
+              pointsAwarded: pts,
+              status: (publish ? 'published' : 'locked') as ScoreEntry['status'],
+            }
+          })
+
+          const nextEvents = state.events.map((e) =>
+            e.id === eventId
+              ? { ...e, resultsPublished: publish, status: publish ? ('completed' as const) : ('pending_results' as const) }
+              : e
+          )
+
+          const nextVersionNum =
+            state.resultVersions.filter((rv) => rv.eventId === eventId).length + 1
+          const newVersion: ResultVersion = {
+            id: `rv-${Date.now()}`,
+            eventId,
+            versionNumber: nextVersionNum,
+            source: 'manual_correction',
+            changedBy: 'Super Admin (Demo)',
+            reason: publish ? 'Published official demo results' : 'Unpublished results for review',
+            timestamp: new Date().toLocaleTimeString(),
+            summary: `${event?.title ?? eventId} — ${eventScores.length} entries`,
+            snapshotScores: rankedScores.filter((s) => s.eventId === eventId),
+            pointsImpact: 'Leaderboard recalculated automatically',
+          }
+
+          return {
+            events: nextEvents,
+            scores: rankedScores,
+            resultVersions: [newVersion, ...state.resultVersions],
+            colleges: recalculateColleges(state.colleges, rankedScores, state.penalties, nextEvents),
+            toastMessage: publish
+              ? `Results published for ${event?.title ?? eventId} — Leaderboard updated!`
+              : `Results unpublished for ${event?.title ?? eventId}`,
+          }
+        }),
+
+      rollbackResultVersion: (versionId) =>
+        set((state) => {
+          const target = state.resultVersions.find((rv) => rv.id === versionId)
+          if (!target) return state
+          const otherScores = state.scores.filter((s) => s.eventId !== target.eventId)
+          const restoredScores = [...target.snapshotScores, ...otherScores]
+          return {
+            scores: restoredScores,
+            colleges: recalculateColleges(state.colleges, restoredScores, state.penalties, state.events),
+            resultVersions: [
+              {
+                id: `rv-${Date.now()}`,
+                eventId: target.eventId,
+                versionNumber: state.resultVersions.filter((r) => r.eventId === target.eventId).length + 1,
+                source: 'rollback',
+                changedBy: 'Super Admin (Demo)',
+                reason: `Restored from v${target.versionNumber}`,
+                timestamp: new Date().toLocaleTimeString(),
+                summary: target.summary,
+                snapshotScores: target.snapshotScores,
+                pointsImpact: 'Rolled back to snapshot points',
+              },
+              ...state.resultVersions,
+            ],
+            toastMessage: `Rolled back results to Version ${target.versionNumber}`,
+          }
+        }),
+
+      addPenalty: (penalty) =>
+        set((state) => {
+          const nextPenalties: Penalty[] = [
+            { ...penalty, id: `pen-${Date.now()}`, status: 'active' },
+            ...state.penalties,
+          ]
+          return {
+            penalties: nextPenalties,
+            colleges: recalculateColleges(state.colleges, state.scores, nextPenalties, state.events),
+            toastMessage: `Applied -${penalty.points} pts penalty`,
+          }
+        }),
+
+      revokePenalty: (penaltyId) =>
+        set((state) => {
+          const nextPenalties = state.penalties.map((p) =>
+            p.id === penaltyId ? { ...p, status: 'revoked' as const } : p
+          )
+          return {
+            penalties: nextPenalties,
+            colleges: recalculateColleges(state.colleges, state.scores, nextPenalties, state.events),
+            toastMessage: 'Penalty revoked and college points restored',
+          }
+        }),
+
+      resolveAppeal: (appealId, status, adminDecision) =>
+        set((state) => ({
+          appeals: state.appeals.map((a) =>
+            a.id === appealId ? { ...a, status, adminDecision } : a
+          ),
+          toastMessage: `Appeal marked as ${status}`,
+        })),
+
+      submitAppeal: (appeal) =>
+        set((state) => ({
+          appeals: [
+            {
+              ...appeal,
+              id: `apl-${Date.now()}`,
+              status: 'pending',
+              submittedAt: new Date().toLocaleTimeString(),
+            },
+            ...state.appeals,
+          ],
+          toastMessage: 'Appeal submitted to Festival Jury Desk',
+        })),
+
+      resolveReplacement: (repId, status) =>
+        set((state) => ({
+          replacements: state.replacements.map((r) => (r.id === repId ? { ...r, status } : r)),
+          toastMessage: `Replacement request ${status}`,
+        })),
+
+      moveTask: (taskId, status) =>
+        set((state) => ({
+          tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, status } : t)),
+          toastMessage: `Task moved to ${status.replace('_', ' ')}`,
+        })),
+
+      addTask: (task) =>
+        set((state) => ({
+          tasks: [{ ...task, id: `tsk-${Date.now()}`, commentsCount: 0 }, ...state.tasks],
+          toastMessage: `Task "${task.title}" added`,
+        })),
+
+      addNewsUpdate: (item) =>
+        set((state) => ({
+          news: [
+            { ...item, id: `nws-${Date.now()}`, date: 'Dec 13, 2026' },
+            ...state.news,
+          ],
+          toastMessage: `Update "${item.title}" saved (${item.status})`,
+        })),
+
+      addAnnouncement: (ann) =>
+        set((state) => ({
+          announcements: [
+            { ...ann, id: `ann-${Date.now()}`, createdAt: 'Just now' },
+            ...state.announcements,
+          ],
+          toastMessage: 'Announcement broadcast to demo panels',
+        })),
+
+      issueCertificate: (cert) =>
+        set((state) => ({
+          certificates: [
+            {
+              ...cert,
+              id: `crt-${Date.now()}`,
+              verificationCode: `THF-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+              issuedDate: '2026-12-13',
+            },
+            ...state.certificates,
+          ],
+          toastMessage: `Issued certificate for ${cert.recipientName}`,
+        })),
+
+      addCollege: (input) =>
+        set((state) => {
+          const num = state.colleges.length + 1
+          const created: College = {
+            id: `col-${Date.now()}`,
+            code: `COL-${String(num).padStart(2, '0')}`,
+            name: input.name,
+            shortName: input.shortName,
+            city: input.city,
+            district: input.district,
+            principal: input.principal,
+            leaderName: input.leaderName,
+            leaderEmail: `leader.${input.shortName.toLowerCase().replace(/[^a-z]/g, '')}@demo.thanafus.edu`,
+            status: 'approved',
+            crestColor: '#2E4DFF',
+            accentColor: '#D9FF3F',
+            earnedPoints: 0,
+            penaltyPoints: 0,
+            totalPoints: 0,
+            rank: num,
+            previousRank: num,
+            goldMedals: 0,
+            silverMedals: 0,
+            bronzeMedals: 0,
+            entryLimit: 45,
+          }
+          return {
+            colleges: [...state.colleges, created],
+            toastMessage: `Added college ${created.name}`,
+          }
+        }),
+
+      extendCollegeDeadline: (collegeId, untilDate) =>
+        set((state) => ({
+          colleges: state.colleges.map((c) => (c.id === collegeId ? { ...c, deadlineExtendedUntil: untilDate } : c)),
+          toastMessage: `Extended registration deadline to ${untilDate}`,
+        })),
+
+      addUser: (user) =>
+        set((state) => ({
+          users: [{ ...user, id: `usr-${Date.now()}`, lastActive: 'Just created' }, ...state.users],
+          toastMessage: `Created demo user ${user.name}`,
+        })),
+
+      toggleUserStatus: (userId) =>
+        set((state) => ({
+          users: state.users.map((u) =>
+            u.id === userId ? { ...u, status: u.status === 'active' ? 'disabled' : 'active' } : u
+          ),
+          toastMessage: 'User account status updated',
+        })),
+
+      addTicket: (ticket) =>
+        set((state) => ({
+          tickets: [{ ...ticket, id: `tkt-${Date.now()}`, status: 'open', createdAt: 'Just now' }, ...state.tickets],
+          toastMessage: 'Support ticket submitted',
+        })),
+
+      resolveTicket: (ticketId) =>
+        set((state) => ({
+          tickets: state.tickets.map((t) => (t.id === ticketId ? { ...t, status: 'resolved' } : t)),
+          toastMessage: 'Support ticket marked resolved',
+        })),
+
+      addIncident: (incident) =>
+        set((state) => ({
+          incidents: [{ ...incident, id: `inc-${Date.now()}`, status: 'open', timestamp: 'Just now' }, ...state.incidents],
+          toastMessage: 'Stage incident logged',
+        })),
+
+      resolveIncident: (incidentId) =>
+        set((state) => ({
+          incidents: state.incidents.map((i) => (i.id === incidentId ? { ...i, status: 'resolved' } : i)),
+          toastMessage: 'Incident marked resolved',
+        })),
+
+      updateStageCall: (slotId, message) =>
+        set((state) => ({
+          schedule: state.schedule.map((s) => (s.id === slotId ? { ...s, stageCallMessage: message } : s)),
+          toastMessage: 'Live stage call updated',
+        })),
+
+      requestReplacement: (req) =>
+        set((state) => ({
+          replacements: [
+            { ...req, id: `rep-${Date.now()}`, status: 'pending', submittedAt: new Date().toLocaleTimeString() },
+            ...state.replacements,
+          ],
+          toastMessage: 'Replacement request sent to Super Admin',
+        })),
+
+      publishNewsItem: (newsId) =>
+        set((state) => ({
+          news: state.news.map((n) => (n.id === newsId ? { ...n, status: 'published' } : n)),
+          toastMessage: 'Dispatch published',
+        })),
+
+      resetDemoData: () => {
+        localStorage.removeItem('thanafus-demo-store-v1')
+        set({ ...getInitialState(), toastMessage: 'All demonstration data reset to defaults' })
+      },
+    }),
+    {
+      name: 'thanafus-demo-store-v1',
+      partialize: (state) => ({
+        currentRole: state.currentRole,
+        currentCollegeId: state.currentCollegeId,
+        currentJudgeId: state.currentJudgeId,
+        dashboardTheme: state.dashboardTheme,
+        registrationOpen: state.registrationOpen,
+        colleges: state.colleges,
+        participants: state.participants,
+        events: state.events,
+        registrations: state.registrations,
+        schedule: state.schedule,
+        scores: state.scores,
+        resultVersions: state.resultVersions,
+        penalties: state.penalties,
+        appeals: state.appeals,
+        replacements: state.replacements,
+        tasks: state.tasks,
+        news: state.news,
+        certificates: state.certificates,
+        announcements: state.announcements,
+        users: state.users,
+        tickets: state.tickets,
+        incidents: state.incidents,
+      }),
+    }
+  )
+)

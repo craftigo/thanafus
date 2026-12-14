@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+:root {
+  --tf-primary-bg: #0d0d0d;
+  --tf-secondary-bg: #181818;
+  --tf-primary-accent: #d9ff3f;
+  --tf-light-bg: #f5f2ea;
+  --tf-artistic-accent: #ff4d2e;
+  --tf-cobalt-accent: #2e4dff;
+  --tf-dark-text: #0d0d0d;
+  --tf-light-text: #f5f2ea;
+  --tf-muted-text: #8e8e86;
+  --tf-surface-dark: #161616;
+  --tf-surface-elevated: #202020;
+  --tf-surface-light: #ffffff;
+  --tf-border-dark: #2e2e2b;
+  --tf-border-light: #0d0d0d;
+
+  --tf-font-display: 'Syne', 'Space Grotesk', sans-serif;
+  --tf-font-heading: 'Space Grotesk', sans-serif;
+  --tf-font-editorial: 'Cormorant Garamond', Georgia, serif;
+  --tf-font-body: 'Manrope', sans-serif;
+  --tf-font-ml: 'Noto Sans Malayalam', 'Manrope', sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--tf-font-body);
+    scroll-behavior: smooth;
+    background-color: var(--tf-primary-bg);
+    color: var(--tf-light-text);
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    margin: 0;
+  }
+
+  h1, h2, h3, .font-heading {
+    font-family: var(--tf-font-heading);
+  }
+
+  .font-display {
+    font-family: var(--tf-font-display);
+  }
+
+  .font-editorial {
+    font-family: var(--tf-font-editorial);
+  }
+
+  .font-ml {
+    font-family: var(--tf-font-ml);
+  }
+}
+
+/* Neo-Brutalist Kinetic Poster Utilities */
+.tf-glass-dark {
+  background: rgba(13, 13, 13, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 2px solid #2e2e2b;
+}
+
+.tf-glass-light {
+  background: rgba(245, 242, 234, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 2px solid #0d0d0d;
+}
+
+.tf-poster-shadow-dark {
+  box-shadow: 5px 5px 0px #d9ff3f;
+}
+
+.tf-poster-shadow-light {
+  box-shadow: 5px 5px 0px #0d0d0d;
+}
+
+.tf-poster-hover {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tf-poster-hover:hover {
+  transform: translate(-2px, -2px);
+}
+
+.tf-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(245, 242, 234, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 242, 234, 0.06) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.tf-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(13, 13, 13, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(13, 13, 13, 0.07) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.tf-outline-text {
+  -webkit-text-stroke: 2px #d9ff3f;
+  color: transparent;
+  transition: color 0.35s cubic-bezier(0.22, 1, 0.36, 1), -webkit-text-stroke 0.35s ease;
+}
+
+.tf-outline-text:hover {
+  color: #d9ff3f;
+}
+
+/* Marquee animation */
+@keyframes tf-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.tf-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: tf-marquee 30s linear infinite;
+}
+
+.tf-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .tf-marquee-track {
+    animation: none;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
