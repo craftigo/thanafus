@@ -180,7 +180,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto sidebar-scroll">
           {navItems.map((item) => {
             const active = pathname === item.to
             return (
@@ -347,7 +347,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="flex-1 py-4 space-y-1 overflow-y-auto">
+            <div className="flex-1 py-4 space-y-1 overflow-y-auto sidebar-scroll">
               {navItems.map((item) => (
                 <Link
                   key={item.to}

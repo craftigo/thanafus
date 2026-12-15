@@ -35,6 +35,7 @@ export const AdminDashboardPage: React.FC = () => {
   const participants = useFestStore((s) => s.participants)
   const events = useFestStore((s) => s.events)
   const registrations = useFestStore((s) => s.registrations)
+  const appeals = useFestStore((s) => s.appeals)
   const getScheduleConflicts = useFestStore((s) => s.getScheduleConflicts)
   const showToast = useFestStore((s) => s.showToast)
   const conflicts = getScheduleConflicts()
@@ -137,6 +138,8 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
+      {activeTab === 'overview' && (
+        <>
       {/* BENTO GRID ROW 1 & 2 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left 8 cols: 3 KPIs + Area Line Chart + Segmented Comparison */}
@@ -369,6 +372,132 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+        </>
+      )}
+
+      {activeTab === 'reports' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            {
+              title: 'College Standings & Points',
+              desc: `${colleges.length} affiliated colleges with earned points, penalties & ranks.`,
+              to: '/admin/reports',
+              action: 'Open Reports Center →',
+              accent: 'text-[#38BDF8]',
+            },
+            {
+              title: 'Published Results & Audit',
+              desc: `${publishedEvents} of ${events.length} official programs published.`,
+              to: '/admin/results',
+              action: 'Manage Results →',
+              accent: 'text-[#F4A629]',
+            },
+            {
+              title: 'Certificates & ID Studio',
+              desc: 'Generate verified merit certificates, QR passes & official ID cards.',
+              to: '/admin/certificates',
+              action: 'Open Certificates →',
+              accent: 'text-[#E85432]',
+            },
+          ].map((item) => (
+            <div key={item.title} className={cn(cardClass, 'flex flex-col justify-between gap-4')}>
+              <div className="space-y-2">
+                <h3 className={cn('text-sm font-bold', item.accent)}>{item.title}</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
+              </div>
+              <Link
+                to={item.to}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-white hover:text-[#38BDF8] transition"
+              >
+                <span>{item.action}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activeTab === 'optimization' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className={cn(cardClass, 'space-y-3')}>
+            <h3 className="text-sm font-bold text-[#38BDF8]">Schedule &amp; Venue Optimization</h3>
+            <p className="text-xs text-slate-300">
+              {conflicts.length === 0
+                ? 'Zero stage or judge double-booking conflicts detected across all active slots.'
+                : `${conflicts.length} conflict(s) require resolution in the Schedule Builder.`}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link
+                to="/admin/schedule"
+                className="rounded-xl bg-[#1D9FD8] text-white px-4 py-2 text-xs font-bold hover:brightness-110 transition"
+              >
+                Open Schedule Builder →
+              </Link>
+              <Link
+                to="/admin/judges"
+                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition"
+              >
+                Jury Assignments
+              </Link>
+            </div>
+          </div>
+
+          <div className={cn(cardClass, 'space-y-3')}>
+            <h3 className="text-sm font-bold text-[#F4A629]">Registration &amp; Queue Health</h3>
+            <p className="text-xs text-slate-300">
+              {registrations.length} total entries ({pendingRegs} pending approval) across {participants.length} registered participants.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link
+                to="/admin/registrations"
+                className="rounded-xl bg-[#E85432] text-white px-4 py-2 text-xs font-bold hover:brightness-110 transition"
+              >
+                Review Pending Entries →
+              </Link>
+              <Link
+                to="/admin/scanner"
+                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition"
+              >
+                AI Sheet Scanner
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'insights' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            { name: 'Gateway 1 · Azhiyur', colleges: gw1 },
+            { name: 'Gateway 2 · Athinhal', colleges: gw2 },
+            { name: 'Gateway 3 · Alakkode', colleges: gw3 },
+          ].map((g) => (
+            <div key={g.name} className={cn(cardClass, 'space-y-2')}>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
+                {g.name}
+              </span>
+              <div className="text-3xl font-black text-white">{g.colleges} Colleges</div>
+              <p className="text-xs text-slate-400">
+                Stage items: <strong className="text-white">{stageCount}</strong> • Off-stage: <strong className="text-white">{offStageCount}</strong>
+              </p>
+            </div>
+          ))}
+          <div className={cn(cardClass, 'md:col-span-3 flex flex-wrap items-center justify-between gap-4')}>
+            <div>
+              <h3 className="text-sm font-bold text-white">Fest Intelligence &amp; Appeals</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {appeals.length} appeal(s) on record • System Readiness at {readinessPct}%
+              </p>
+            </div>
+            <Link
+              to="/admin/intelligence"
+              className="rounded-xl bg-[#1D9FD8] text-white px-4 py-2 text-xs font-bold hover:brightness-110 transition"
+            >
+              Open Intelligence Hub →
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
