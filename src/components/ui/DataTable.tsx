@@ -85,7 +85,7 @@ export function DataTable<TData extends Record<string, any>>({
               'w-full rounded-xl border pl-9 pr-3 py-2 text-sm outline-none transition',
               light
                 ? 'bg-white border-[#0D0D0D] text-[#0D0D0D] focus:ring-2 focus:ring-[#0D0D0D]'
-                : 'bg-[#0D0D0D] border-[#2E2E2B] text-[#F5F2EA] focus:border-[#D9FF3F]'
+                : 'bg-[#0D0D0D] border-[#2E2E2B] text-[#F5F2EA] focus:border-[#F4A629]'
             )}
           />
         </div>
@@ -106,7 +106,7 @@ export function DataTable<TData extends Record<string, any>>({
               'text-xs font-mono uppercase tracking-wider border-b-2',
               light
                 ? 'bg-[#F5F2EA] text-[#0D0D0D] border-[#0D0D0D]'
-                : 'bg-[#0D0D0D] text-[#D9FF3F] border-[#2E2E2B]'
+                : 'bg-[#0D0D0D] text-[#F4A629] border-[#2E2E2B]'
             )}
           >
             <tr>
@@ -141,7 +141,7 @@ export function DataTable<TData extends Record<string, any>>({
                   key={String(row.id ?? rIdx)}
                   className={cn(
                     'transition-colors',
-                    light ? 'hover:bg-[#D9FF3F]/30' : 'hover:bg-[#202020]'
+                    light ? 'hover:bg-[#F4A629]/30' : 'hover:bg-[#202020]'
                   )}
                 >
                   {columns.map((col, cIdx) => (

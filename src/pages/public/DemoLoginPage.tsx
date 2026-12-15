@@ -1,16 +1,22 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Camera,
   ClipboardCheck,
   Crown,
+  Eye,
+  EyeOff,
   Gavel,
+  KeyRound,
+  Lock,
+  LogIn,
   RotateCcw,
   ShieldAlert,
   UserCheck,
   Users,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import type { DemoRole } from '@/types'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 
@@ -82,8 +88,45 @@ const ROLE_CARDS: Array<{
 export const DemoLoginPage: React.FC = () => {
   const navigate = useNavigate()
   const setRole = useFestStore((s) => s.setRole)
+  const loginCollegeSession = useFestStore((s) => s.loginCollegeSession)
+  const logoutCollegeSession = useFestStore((s) => s.logoutCollegeSession)
+  const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
+  const showToast = useFestStore((s) => s.showToast)
+  const colleges = useFestStore((s) => s.colleges)
   const resetDemoData = useFestStore((s) => s.resetDemoData)
   const currentRole = useFestStore((s) => s.currentRole)
+
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPwd, setShowPwd] = useState(false)
+  const [loginError, setLoginError] = useState<string | null>(null)
+
+  const activeLockedCollege = lockedCollegeSession
+    ? (colleges.find((c) => c.id === lockedCollegeSession) ??
+      INITIAL_COLLEGES.find((c) => c.id === lockedCollegeSession))
+    : undefined
+
+  const handleCollegeLogin = (e: React.FormEvent) => {
+    e.preventDefault()
+    const cleanUser = username.trim().toUpperCase()
+    const cleanPass = password.trim()
+    if (!cleanUser || !cleanPass) {
+      setLoginError('Please enter both username and password.')
+      return
+    }
+    const pool = colleges.some((c) => c.username) ? colleges : INITIAL_COLLEGES
+    const matched = pool.find(
+      (c) => c.username?.toUpperCase() === cleanUser && c.password === cleanPass
+    )
+    if (!matched) {
+      setLoginError('Invalid college username or password.')
+      return
+    }
+    setLoginError(null)
+    loginCollegeSession(matched.id)
+    showToast(`Logged in as ${matched.shortName} (${matched.username})`)
+    navigate('/leader')
+  }
 
   const handleSelectRole = (role: DemoRole, route: string) => {
     setRole(role)
@@ -109,6 +152,104 @@ export const DemoLoginPage: React.FC = () => {
         >
           <RotateCcw className="w-4 h-4" /> Reset Demo Data
         </button>
+      </div>
+
+      {activeLockedCollege ? (
+        <div className="rounded-3xl border border-[#1D9FD8]/30 bg-[#0B1430] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+          <div className="space-y-1.5">
+            <StatusBadge label={`Signed In: ${activeLockedCollege.username || activeLockedCollege.code}`} variant="gold" />
+            <h2 className="font-heading text-2xl font-extrabold text-white">
+              {activeLockedCollege.name}
+            </h2>
+            <p className="text-xs text-slate-400">
+              You are logged in as College Leader. Only the College Leader Dashboard is accessible for this account.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/leader')}
+              className="rounded-xl bg-[#1D9FD8] hover:bg-[#1688ba] text-white font-bold text-xs px-5 py-3 cursor-pointer transition"
+            >
+              Open Leader Dashboard →
+            </button>
+            <button
+              type="button"
+              onClick={() => logoutCollegeSession()}
+              className="rounded-xl border border-[#E45231]/50 text-[#FF6B4A] hover:bg-[#E45231]/15 font-bold text-xs px-4 py-3 cursor-pointer transition"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="rounded-3xl border border-[#1D9FD8]/30 bg-[#0B1430] p-6 sm:p-8 shadow-xl">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-5 space-y-3">
+            <StatusBadge label="Official College Portal" variant="gold" />
+            <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
+              College Leader Login
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+              Sign in with your college&apos;s assigned <span className="font-mono text-[#38BDF8]">DSAHFZ</span> username and unique password to manage your roster, register events, and download ID cards.
+            </p>
+          </div>
+
+          <form onSubmit={handleCollegeLogin} className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="relative">
+              <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value.toUpperCase())
+                  if (loginError) setLoginError(null)
+                }}
+                placeholder="Username (e.g. DSAHFZ...)"
+                className="w-full rounded-xl border border-white/15 bg-[#121D3A] pl-10 pr-4 py-3 text-sm font-mono font-semibold text-white placeholder:text-slate-400 focus:outline-none focus:border-[#38BDF8]"
+              />
+            </div>
+
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type={showPwd ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  if (loginError) setLoginError(null)
+                }}
+                placeholder="Password"
+                className="w-full rounded-xl border border-white/15 bg-[#121D3A] pl-10 pr-10 py-3 text-sm font-mono text-white placeholder:text-slate-400 focus:outline-none focus:border-[#38BDF8]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Toggle password visibility"
+              >
+                {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+
+            {loginError && (
+              <p className="sm:col-span-2 text-xs font-medium text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3.5 py-2">
+                {loginError}
+              </p>
+            )}
+
+            <div className="sm:col-span-2 flex justify-end">
+              <button
+                type="submit"
+                className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-[#1D9FD8] to-[#2563EB] hover:brightness-110 text-white font-bold text-xs px-6 py-3 flex items-center justify-center gap-2 shadow cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign In to College Dashboard</span>
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
 
       <div className="rounded-2xl border border-[#38BDF8]/25 bg-[#0B1430] p-4 flex items-start gap-3 text-xs text-[#8E8E86]">
@@ -152,6 +293,8 @@ export const DemoLoginPage: React.FC = () => {
           )
         })}
       </div>
+        </>
+      )}
     </section>
   )
 }

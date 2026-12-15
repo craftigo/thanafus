@@ -4,7 +4,7 @@ import { cn } from '@/utils/cn'
 type Variant = 'gold' | 'green' | 'terracotta' | 'muted' | 'danger'
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  gold: 'bg-[#D9FF3F] text-[#0D0D0D] border-[#0D0D0D] font-bold',
+  gold: 'bg-[#F4A629] text-[#0D0D0D] border-[#0D0D0D] font-bold',
   green: 'bg-emerald-400 text-[#0D0D0D] border-[#0D0D0D] font-bold',
   terracotta: 'bg-[#FF4D2E] text-[#FFFFFF] border-[#0D0D0D] font-bold',
   muted: 'bg-[#202020] text-[#A1A19A] border-[#3A3A36]',

@@ -64,7 +64,7 @@ export const TextReveal: React.FC<TextRevealProps> = ({
       <div
         ref={scrollFillRef}
         className={cn(
-          'bg-[length:200%_100%] bg-clip-text text-transparent bg-gradient-to-r from-[#F5F2EA] via-[#D9FF3F] to-[#F5F2EA]/25',
+          'bg-[length:200%_100%] bg-clip-text text-transparent bg-gradient-to-r from-[#F5F2EA] via-[#F4A629] to-[#F5F2EA]/25',
           className
         )}
       >

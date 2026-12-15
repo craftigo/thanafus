@@ -34,6 +34,7 @@ const UpdatesPage = lazy(() => import('@/pages/public/CollegesGalleryNewsPages')
 const NewsDetailPage = lazy(() => import('@/pages/public/CollegesGalleryNewsPages').then((m) => ({ default: m.NewsDetailPage })))
 
 const DemoLoginPage = lazy(() => import('@/pages/public/DemoLoginPage').then((m) => ({ default: m.DemoLoginPage })))
+const CandidatePage = lazy(() => import('@/pages/public/CandidatePage').then((m) => ({ default: m.CandidatePage })))
 const TvDisplayPage = lazy(() => import('@/pages/public/TvAndKioskPages').then((m) => ({ default: m.TvDisplayPage })))
 const KioskModePage = lazy(() => import('@/pages/public/TvAndKioskPages').then((m) => ({ default: m.KioskModePage })))
 
@@ -132,6 +133,8 @@ export function App() {
             <Route path="/live" element={<LiveCenterPage />} />
             <Route path="/results" element={<ResultsListPage />} />
             <Route path="/results/:eventId" element={<EventResultDetailPage />} />
+            <Route path="/candidate" element={<CandidatePage />} />
+            <Route path="/candidate/:chestNo" element={<CandidatePage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/leaderboard/analytics" element={<LeaderboardAnalyticsPage />} />
             <Route path="/colleges" element={<CollegesDirectoryPage />} />

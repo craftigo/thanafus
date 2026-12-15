@@ -14,6 +14,7 @@ export const LeaderDashboardPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
   const setCurrentCollege = useFestStore((s) => s.setCurrentCollege)
+  const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const participants = useFestStore((s) => s.participants)
   const registrations = useFestStore((s) => s.registrations)
 
@@ -36,17 +37,19 @@ export const LeaderDashboardPage: React.FC = () => {
           <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#38BDF8]">THANAFUS 7.0 Leader Command</p>
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">{college.name}</h1>
         </div>
-        <CustomSelect
-          value={college.id}
-          onChange={setCurrentCollege}
-          ariaLabel="Switch college"
-          className="w-60"
-          options={colleges.map((c) => ({
-            value: c.id,
-            label: `${c.shortName} (${c.code})`,
-            group: c.district,
-          }))}
-        />
+        {!lockedCollegeSession && (
+          <CustomSelect
+            value={college.id}
+            onChange={setCurrentCollege}
+            ariaLabel="Switch college"
+            className="w-60"
+            options={colleges.map((c) => ({
+              value: c.id,
+              label: `${c.shortName} (${c.code})`,
+              group: c.district,
+            }))}
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

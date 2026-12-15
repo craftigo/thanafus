@@ -45,7 +45,7 @@ export const Modal: React.FC<ModalProps> = ({
               maxWidth,
               light
                 ? 'bg-[#F5F2EA] text-[#0D0D0D] border-[#0D0D0D] shadow-[6px_6px_0px_#0D0D0D]'
-                : 'bg-[#161616] text-[#F5F2EA] border-[#D9FF3F] shadow-[6px_6px_0px_#D9FF3F]'
+                : 'bg-[#161616] text-[#F5F2EA] border-[#F4A629] shadow-[6px_6px_0px_#F4A629]'
             )}
           >
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-current/10">

@@ -3,7 +3,7 @@
 :root {
   --tf-primary-bg: #0d0d0d;
   --tf-secondary-bg: #181818;
-  --tf-primary-accent: #d9ff3f;
+  --tf-primary-accent: #F4A629;
   --tf-light-bg: #f5f2ea;
   --tf-artistic-accent: #ff4d2e;
   --tf-cobalt-accent: #2e4dff;
@@ -72,7 +72,7 @@
 }
 
 .tf-poster-shadow-dark {
-  box-shadow: 5px 5px 0px #d9ff3f;
+  box-shadow: 5px 5px 0px #F4A629;
 }
 
 .tf-poster-shadow-light {
@@ -102,13 +102,13 @@
 }
 
 .tf-outline-text {
-  -webkit-text-stroke: 2px #d9ff3f;
+  -webkit-text-stroke: 2px #F4A629;
   color: transparent;
   transition: color 0.35s cubic-bezier(0.22, 1, 0.36, 1), -webkit-text-stroke 0.35s ease;
 }
 
 .tf-outline-text:hover {
-  color: #d9ff3f;
+  color: #F4A629;
 }
 
 /* Marquee animation */

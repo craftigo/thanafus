@@ -24,13 +24,13 @@ export const OpeningCurtain: React.FC = () => {
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ y: '-100%', transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } }}
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0D0D0D] text-[#F5F2EA] pointer-events-none border-b-4 border-[#D9FF3F]"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0D0D0D] text-[#F5F2EA] pointer-events-none border-b-4 border-[#F4A629]"
         >
           <motion.div
             initial={{ opacity: 0, letterSpacing: '0.5em', filter: 'blur(8px)' }}
             animate={{ opacity: 1, letterSpacing: '0.18em', filter: 'blur(0px)' }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="font-display text-4xl sm:text-6xl font-extrabold tracking-[0.18em] text-[#D9FF3F]"
+            className="font-display text-4xl sm:text-6xl font-extrabold tracking-[0.18em] text-[#F4A629]"
           >
             THANAFUS
           </motion.div>

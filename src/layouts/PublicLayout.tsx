@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { LenisProvider, ScrollProgressBar } from '@/components/motion/MotionPrimitives'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
+import { useFestStore } from '@/store/useFestStore'
 import { cn } from '@/utils/cn'
 
 const PUBLIC_NAV = [
@@ -24,7 +25,7 @@ const PUBLIC_NAV = [
   { label: 'Teams', to: '/colleges', icon: Users },
   { label: 'Scoreboard', to: '/leaderboard', icon: ListOrdered },
   { label: 'Results', to: '/results', icon: BarChart2 },
-  { label: 'Candidate', to: '/participant', icon: User },
+  { label: 'Candidate', to: '/candidate', icon: User },
   { label: 'Downloads', to: '/downloads', icon: Download },
   { label: 'Gallery', to: '/gallery', icon: ImageIcon },
   { label: 'About', to: '/about', icon: BookOpen },
@@ -34,6 +35,7 @@ const PUBLIC_NAV = [
 export const PublicLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { pathname } = useLocation()
+  const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
 
   return (
     <LenisProvider>
@@ -74,7 +76,7 @@ export const PublicLayout: React.FC = () => {
 
             <div className="flex items-center gap-2 shrink-0">
               <Link
-                to="/admin"
+                to={lockedCollegeSession ? '/leader' : '/admin'}
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 px-3.5 py-2 text-xs font-semibold text-white transition"
               >
                 <User className="w-3.5 h-3.5 text-[#38BDF8]" />

@@ -30,6 +30,8 @@ export interface College {
   principal: string
   leaderName: string
   leaderEmail: string
+  username?: string
+  password?: string
   status: 'approved' | 'pending' | 'suspended'
   crestColor: string
   accentColor: string

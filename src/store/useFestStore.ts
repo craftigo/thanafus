@@ -57,6 +57,7 @@ interface FestState {
   // Demo session state
   currentRole: DemoRole
   currentCollegeId: string
+  lockedCollegeSession: string | null
   currentJudgeId: string
   currentParticipantId: string
   dashboardTheme: 'dark' | 'light'
@@ -91,6 +92,8 @@ interface FestState {
   // Actions
   setRole: (role: DemoRole) => void
   setCurrentCollege: (collegeId: string) => void
+  loginCollegeSession: (collegeId: string) => void
+  logoutCollegeSession: () => void
   setCurrentJudge: (judgeId: string) => void
   setDashboardTheme: (theme: 'dark' | 'light') => void
   toggleRegistrationOpen: () => void
@@ -187,6 +190,7 @@ function recalculateColleges(colleges: College[], scores: ScoreEntry[], penaltie
 const getInitialState = () => ({
   currentRole: 'super_admin' as DemoRole,
   currentCollegeId: 'col-1',
+  lockedCollegeSession: null as string | null,
   currentJudgeId: 'jdg-1',
   currentParticipantId: 'part-1',
   dashboardTheme: 'dark' as const,
@@ -234,8 +238,25 @@ export const useFestStore = create<FestState>()(
     (set, get) => ({
       ...getInitialState(),
 
-      setRole: (role) => set({ currentRole: role }),
-      setCurrentCollege: (collegeId) => set({ currentCollegeId: collegeId }),
+      setRole: (role) =>
+        set((state) => ({
+          currentRole: state.lockedCollegeSession ? 'college_leader' : role,
+        })),
+      setCurrentCollege: (collegeId) =>
+        set((state) => ({
+          currentCollegeId: state.lockedCollegeSession ?? collegeId,
+        })),
+      loginCollegeSession: (collegeId) =>
+        set({
+          lockedCollegeSession: collegeId,
+          currentCollegeId: collegeId,
+          currentRole: 'college_leader',
+        }),
+      logoutCollegeSession: () =>
+        set({
+          lockedCollegeSession: null,
+          toastMessage: 'Signed out of College Leader session',
+        }),
       setCurrentJudge: (judgeId) => set({ currentJudgeId: judgeId }),
       setDashboardTheme: (dashboardTheme) => set({ dashboardTheme }),
       toggleRegistrationOpen: () =>

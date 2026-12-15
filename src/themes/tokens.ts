@@ -15,7 +15,7 @@ export const temporaryThemeTokens = {
   colors: {
     primaryBg: '#0D0D0D',
     secondaryBg: '#181818',
-    primaryAccent: '#D9FF3F', // Acid Chartreuse
+    primaryAccent: '#F4A629', // Acid Chartreuse
     lightBg: '#F5F2EA', // Poster Paper Cream
     artisticAccent: '#FF4D2E', // Vermilion
     cobaltAccent: '#2E4DFF', // Electric Cobalt
@@ -29,7 +29,7 @@ export const temporaryThemeTokens = {
     borderLight: '#0D0D0D',
     status: {
       success: '#16A34A',
-      warning: '#D9FF3F',
+      warning: '#F4A629',
       danger: '#FF4D2E',
       info: '#2E4DFF',
     },
@@ -62,7 +62,7 @@ export const temporaryThemeTokens = {
     pill: '9999px',
   },
   shadows: {
-    posterDark: '5px 5px 0px #D9FF3F',
+    posterDark: '5px 5px 0px #F4A629',
     posterLight: '5px 5px 0px #0D0D0D',
     posterVermilion: '5px 5px 0px #FF4D2E',
   },
