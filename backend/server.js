@@ -61,6 +61,10 @@ app.get('/api/fest/overview', async (req, res) => {
   });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`THANAFUS 7.0 Express backend running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`THANAFUS 7.0 Express backend running on port ${PORT}`);
+  });
+}
+
+module.exports = app;
