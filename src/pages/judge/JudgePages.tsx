@@ -1,244 +1,439 @@
-import React, { useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
-import { EyeOff, Gavel, Lock } from 'lucide-react'
+import React, { useMemo, useState } from 'react'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
+import { motion } from 'motion/react'
+import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Save, Search } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
-import { StatusBadge } from '@/components/ui/StatusBadge'
+import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
 
-export const JudgeDashboardPage: React.FC = () => {
+type GradeVal = '' | 'A' | 'B' | 'C'
+
+const GRADE_POINTS: Record<GradeVal, number> = { '': 0, A: 5, B: 3, C: 1 }
+
+const JudgeCommandCenter: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
-  const judges = useFestStore((s) => s.judges)
-  const currentJudgeId = useFestStore((s) => s.currentJudgeId)
-  const setCurrentJudge = useFestStore((s) => s.setCurrentJudge)
-  const events = useFestStore((s) => s.events)
-
-  const judge = judges.find((j) => j.id === currentJudgeId) ?? judges[0]
-  const assignedEvents = events.filter((e) => judge.assignedEventIds.includes(e.id))
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.22em] text-[#D9FF3F]">Judge Adjudication Panel</p>
-          <h1 className="font-heading text-2xl sm:text-3xl font-bold mt-1">{judge.name}</h1>
-          <p className="text-xs opacity-70">{judge.affiliation}</p>
-        </div>
-        <select
-          value={judge.id}
-          onChange={(e) => setCurrentJudge(e.target.value)}
-          aria-label="Switch demo judge"
-          className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs"
-        >
-          {judges.map((j) => <option key={j.id} value={j.id} className="text-black">{j.name}</option>)}
-        </select>
-      </div>
-
-      <div className="rounded-2xl border border-[#D9FF3F]/30 bg-[#D9FF3F]/10 p-4 flex items-center gap-3 text-xs">
-        <EyeOff className="w-4 h-4 text-[#D9FF3F] shrink-0" />
-        <span><strong>Anonymous Judging Active:</strong> College names, participant names, logos, and IDs are hidden during scoring.</span>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {assignedEvents.map((ev) => (
-          <div key={ev.id} className={cn('rounded-2xl border p-5 space-y-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-[#D9FF3F]">{ev.code}</span>
-              <StatusBadge label={ev.status.replace('_', ' ')} variant="gold" />
-            </div>
-            <h2 className="font-heading text-xl font-bold">{ev.title}</h2>
-            <p className="text-xs opacity-70">Day {ev.day} • {ev.timeSlot}</p>
-            <Link to="/judge/scoring" className="inline-flex items-center gap-1.5 rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-4 py-2 text-xs font-semibold">
-              <Gavel className="w-3.5 h-3.5" /> Open Scoring Sheet
-            </Link>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-export const JudgeScoringPage: React.FC = () => {
-  const { light } = useOutletContext<{ light: boolean }>()
+  const [searchParams] = useSearchParams()
   const judges = useFestStore((s) => s.judges)
   const currentJudgeId = useFestStore((s) => s.currentJudgeId)
   const events = useFestStore((s) => s.events)
   const registrations = useFestStore((s) => s.registrations)
   const scores = useFestStore((s) => s.scores)
+  const venues = useFestStore((s) => s.venues)
   const saveScore = useFestStore((s) => s.saveScore)
   const lockEventScores = useFestStore((s) => s.lockEventScores)
-
-  const judge = judges.find((j) => j.id === currentJudgeId) ?? judges[0]
-  const assignedEvents = events.filter((e) => judge.assignedEventIds.includes(e.id))
-  const [eventId, setEventId] = useState(assignedEvents[0]?.id ?? events[0].id)
-
-  const event = events.find((e) => e.id === eventId) ?? events[0]
-  const entries = registrations.filter((r) => r.eventId === event.id)
-  const [drafts, setDrafts] = useState<Record<string, Record<string, number>>>({})
-  const [remarksMap, setRemarksMap] = useState<Record<string, string>>({})
-  const [showRules, setShowRules] = useState(false)
-  const [adminNote, setAdminNote] = useState('')
   const showToast = useFestStore((s) => s.showToast)
 
-  const isLocked = scores.some((s) => s.eventId === event.id && (s.status === 'locked' || s.status === 'published'))
+  const judge = judges.find((j) => j.id === currentJudgeId) ?? judges[0]
+
+  const [query, setQuery] = useState('')
+  const [catFilter, setCatFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
+  const [typeFilter, setTypeFilter] = useState<'all' | 'stage' | 'off_stage' | 'individual' | 'group'>('all')
+  const [selectedEventId, setSelectedEventId] = useState<string>(searchParams.get('event') || events[0]?.id || '')
+
+  const [gradeDraft, setGradeDraft] = useState<Record<string, GradeVal>>({})
+  const [posDraft, setPosDraft] = useState<Record<string, '' | '1' | '2' | '3'>>({})
+  const [feedback, setFeedback] = useState('')
+
+  const filteredEvents = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return events.filter((ev) => {
+      if (q && !ev.title.toLowerCase().includes(q) && !ev.code.toLowerCase().includes(q)) return false
+      if (catFilter !== 'all' && !ev.ageCategories.includes(catFilter)) return false
+      if (typeFilter === 'stage' && ev.stageType !== 'stage') return false
+      if (typeFilter === 'off_stage' && ev.stageType !== 'off_stage') return false
+      if (typeFilter === 'individual' && ev.participationType !== 'individual') return false
+      if (typeFilter === 'group' && ev.participationType !== 'group') return false
+      return true
+    })
+  }, [events, query, catFilter, typeFilter])
+
+  const event = events.find((e) => e.id === selectedEventId) ?? filteredEvents[0] ?? events[0]
+  if (!event) {
+    return <div className="p-8 text-sm text-slate-400">No programs loaded yet.</div>
+  }
+
+  const venue = venues.find((v) => v.id === event.venueId)
+  const entries = registrations.filter((r) => r.eventId === event.id)
+  const isLocked =
+    event.resultsPublished ||
+    scores.some((s) => s.eventId === event.id && (s.status === 'locked' || s.status === 'published'))
+
+  const calcPoints = (grade: GradeVal, pos: '' | '1' | '2' | '3') => {
+    const gp = GRADE_POINTS[grade] || 0
+    const pMap =
+      event.participationType === 'group'
+        ? { '': 0, '1': 10, '2': 5, '3': 3 }
+        : { '': 0, '1': 5, '2': 3, '3': 1 }
+    return gp + (pMap[pos] || 0)
+  }
+
+  const handleSaveAll = () => {
+    entries.forEach((entry) => {
+      const existing = scores.find((s) => s.eventId === event.id && s.registrationId === entry.id)
+      const grade = gradeDraft[entry.id] ?? ((existing?.grade as GradeVal) || '')
+      const posStr = posDraft[entry.id] ?? (existing?.position ? (String(existing.position) as '1' | '2' | '3') : '')
+      const pts = calcPoints(grade, posStr)
+      saveScore({
+        eventId: event.id,
+        registrationId: entry.id,
+        collegeId: entry.collegeId,
+        codeLetter: entry.codeLetter,
+        judgeId: judge?.id ?? 'jdg-1',
+        criteriaScores: existing?.criteriaScores ?? { total: pts },
+        totalScore: pts,
+        grade: grade || undefined,
+        position: posStr ? (Number(posStr) as 1 | 2 | 3) : undefined,
+        pointsAwarded: pts,
+        remarks: feedback || existing?.remarks || '',
+        status: 'submitted',
+      })
+    })
+    showToast(`Saved scores for ${event.code} — ${event.title}`)
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-bold">Anonymous Scoring Sheet</h1>
-          <p className="text-xs opacity-70 mt-1">Evaluating by Code Letter only — participant &amp; college identities concealed.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowRules((v) => !v)}
-            className="rounded-xl border border-current/20 px-3 py-2 text-xs cursor-pointer"
-          >
-            {showRules ? 'Hide Rules' : 'Event Rules & Instructions'}
-          </button>
-          <select value={event.id} onChange={(e) => setEventId(e.target.value)} className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs">
-            {assignedEvents.map((ev) => <option key={ev.id} value={ev.id} className="text-black">{ev.code} — {ev.title}</option>)}
-          </select>
-        </div>
-      </div>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      {/* ── LEFT PROGRAM SIDEBAR (matching screenshot) ── */}
+      <aside
+        className={cn(
+          'lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 rounded-2xl border overflow-hidden flex flex-col max-h-[82vh]',
+          light ? 'bg-white border-slate-200' : 'bg-[#091229] border-white/10 shadow-2xl'
+        )}
+      >
+        <div className="p-4 border-b border-white/10 space-y-3">
+          <div className="flex items-center justify-between">
+            <Link to="/" className="inline-flex items-center gap-2 text-xs font-bold text-slate-300 hover:text-white">
+              <ArrowLeft className="w-4 h-4" />
+              <div>
+                <div className="text-[11px] font-black tracking-wider text-white">THANAFUS 7.0</div>
+                <div className="text-[9px] uppercase tracking-widest text-[#38BDF8]">Judge Command Center</div>
+              </div>
+            </Link>
+          </div>
 
-      {showRules && (
-        <div className="rounded-xl border border-[#D9FF3F]/30 bg-[#D9FF3F]/10 p-4 text-xs space-y-1.5">
-          <p className="font-bold uppercase tracking-wider text-[#D9FF3F]">Judging Instructions — {event.title}</p>
-          {event.rules.map((r, i) => <p key={i}>• {r}</p>)}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search programs..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[#1D9FD8]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-[9px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                Category
+              </label>
+              <CustomSelect
+                value={catFilter}
+                onChange={(v) => setCatFilter(v as typeof catFilter)}
+                options={[
+                  { value: 'all', label: 'All Categories' },
+                  { value: 'junior', label: 'Junior' },
+                  { value: 'senior', label: 'Senior' },
+                  { value: 'general', label: 'General' },
+                ]}
+              />
+            </div>
+            <div>
+              <label className="text-[9px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Type</label>
+              <CustomSelect
+                value={typeFilter}
+                onChange={(v) => setTypeFilter(v as typeof typeFilter)}
+                options={[
+                  { value: 'all', label: 'All Types' },
+                  { value: 'stage', label: 'Stage' },
+                  { value: 'off_stage', label: 'Off-Stage' },
+                  { value: 'individual', label: 'Individual' },
+                  { value: 'group', label: 'Group' },
+                ]}
+              />
+            </div>
+          </div>
         </div>
-      )}
 
-      {isLocked && (
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex items-center gap-2 text-xs text-emerald-400">
-          <Lock className="w-4 h-4" /> Scores for this event are locked. Super Admin must unlock to edit.
-        </div>
-      )}
-
-      <div className="space-y-4">
-        {entries.map((reg) => {
-          const existing = scores.find((s) => s.eventId === event.id && s.registrationId === reg.id)
-          const critScores = drafts[reg.id] ?? existing?.criteriaScores ?? {}
-          const total = event.criteria.reduce((sum, c) => sum + (critScores[c.id] ?? 0), 0)
-
-          return (
-            <div key={reg.id} className={cn('rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] font-mono font-bold px-3 py-1.5 text-sm">
-                    Code {reg.codeLetter}
+        {/* Scrollable Program List */}
+        <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06]">
+          {filteredEvents.map((ev) => {
+            const active = ev.id === event.id
+            const count = registrations.filter((r) => r.eventId === ev.id).length
+            return (
+              <button
+                key={ev.id}
+                type="button"
+                onClick={() => setSelectedEventId(ev.id)}
+                className={cn(
+                  'w-full text-left px-4 py-3 transition-all cursor-pointer',
+                  active
+                    ? 'bg-[#1D9FD8]/20 border-l-4 border-[#1D9FD8]'
+                    : 'hover:bg-white/[0.04]'
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-white truncate">{ev.title}</span>
+                  <span
+                    className={cn(
+                      'px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0',
+                      ev.resultsPublished
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-[#F5A623]/15 text-[#F5A623] border border-[#F5A623]/30'
+                    )}
+                  >
+                    {ev.resultsPublished ? 'Published' : ev.status}
                   </span>
-                  <span className="text-xs opacity-65">Anonymous Entry</span>
                 </div>
-                <span className="font-display text-2xl font-bold text-[#D9FF3F]">{total} / 100</span>
-              </div>
+                <div className="text-[10px] text-slate-400 mt-1">
+                  {ev.code} • {ev.ageCategories.join(', ')} • {ev.stageType === 'stage' ? 'Stage' : 'Off-Stage'} •{' '}
+                  {count} entries
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </aside>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {event.criteria.map((c) => (
-                  <div key={c.id} className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="opacity-75">{c.name}</span>
-                      <span className="font-mono">{critScores[c.id] ?? 0}/{c.maxScore}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={c.maxScore}
-                      disabled={isLocked}
-                      value={critScores[c.id] ?? 0}
-                      onChange={(e) =>
-                        setDrafts((prev) => ({
-                          ...prev,
-                          [reg.id]: { ...critScores, [c.id]: Number(e.target.value) },
-                        }))
-                      }
-                      className="w-full accent-[#D9FF3F]"
-                    />
-                  </div>
-                ))}
-              </div>
+      {/* ── RIGHT SCORING WORKSPACE (matching screenshot) ── */}
+      <div className="lg:col-span-8 xl:col-span-9 space-y-5">
+        {/* Event Header Card */}
+        <motion.div
+          key={event.id}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={cn(
+            'rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4',
+            light ? 'bg-white border-slate-200' : 'bg-[#0C101D] border-white/10 shadow-xl'
+          )}
+        >
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-heading text-xl sm:text-2xl font-black uppercase tracking-tight text-white">
+                {event.title}
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#1E2A78] text-[#38BDF8] text-[10px] font-extrabold uppercase">
+                {event.participationType}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#F5A623]/20 text-[#F5A623] text-[10px] font-extrabold">
+                {entries.length} Entries
+              </span>
+              <span
+                className={cn(
+                  'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase',
+                  event.resultsPublished ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'
+                )}
+              >
+                {event.resultsPublished ? 'Published' : event.status}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400">
+              Code: {event.code} | Category Level: {event.ageCategories.join(', ')} | Venue:{' '}
+              {venue?.name ?? 'Main Stage'} | Duration: {event.timeSlot}
+            </p>
+          </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <input
-                  type="text"
-                  disabled={isLocked}
-                  value={remarksMap[reg.id] ?? existing?.remarks ?? ''}
-                  onChange={(e) => setRemarksMap((prev) => ({ ...prev, [reg.id]: e.target.value }))}
-                  placeholder="Jury remarks..."
-                  className="flex-1 rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs"
-                />
+          <div className="flex flex-wrap items-center gap-2">
+            {isLocked ? (
+              <span className="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4" /> Published &amp; live! Read-only for judges.
+              </span>
+            ) : (
+              <>
                 <button
                   type="button"
-                  disabled={isLocked}
-                  onClick={() =>
-                    saveScore({
-                      eventId: event.id,
-                      registrationId: reg.id,
-                      collegeId: reg.collegeId,
-                      codeLetter: reg.codeLetter,
-                      judgeId: judge.id,
-                      criteriaScores: critScores,
-                      totalScore: total,
-                      pointsAwarded: existing?.pointsAwarded ?? 0,
-                      remarks: remarksMap[reg.id] ?? existing?.remarks ?? 'Evaluated in demo',
-                      status: 'submitted',
-                    })
-                  }
-                  className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-4 py-2 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                  disabled={entries.length === 0}
+                  onClick={handleSaveAll}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40"
                 >
-                  Save Score
+                  <Save className="w-3.5 h-3.5" /> Save Scores
                 </button>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+                <button
+                  type="button"
+                  disabled={entries.length === 0}
+                  onClick={() => lockEventScores(event.id)}
+                  className="px-4 py-2 rounded-xl bg-[#E85432] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40"
+                >
+                  <Lock className="w-3.5 h-3.5" /> Lock Event
+                </button>
+              </>
+            )}
+          </div>
+        </motion.div>
 
-      {!isLocked && entries.length > 0 && (
-        <button
-          type="button"
-          onClick={() => lockEventScores(event.id)}
-          className="rounded-xl bg-[#1F1F1D] text-[#F5F2EA] border border-[#D9FF3F]/30 px-6 py-2.5 text-xs font-semibold cursor-pointer"
+        {/* Participants Scoring Sheet Table */}
+        <div
+          className={cn(
+            'rounded-2xl border overflow-hidden',
+            light ? 'bg-white border-slate-200' : 'bg-[#0C101D] border-white/10 shadow-xl'
+          )}
         >
-          Final Lock &amp; Submit Event Sheet
-        </button>
-      )}
+          <div className="px-5 py-3.5 border-b border-white/10 flex items-center gap-2.5">
+            <h2 className="text-sm font-bold text-white">Participants Scoring Sheet</h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#1D9FD8]/20 text-[#38BDF8] text-[10px] font-bold">
+              {entries.length} Assigned Entries
+            </span>
+          </div>
 
-      <div className={cn('rounded-xl border p-4 space-y-2', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#161616] border-[#2E2E2B]')}>
-        <label className="text-xs font-semibold block">Confidential Notes to Super Admin</label>
-        <div className="flex gap-2">
-          <input type="text" value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="Report tie, stage disturbance, or time-bell note..." className="flex-1 rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs" />
-          <button
-            type="button"
-            onClick={() => {
-              if (!adminNote.trim()) return
-              showToast('Note sent to Super Admin jury desk (Demo)')
-              setAdminNote('')
-            }}
-            className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-4 py-2 text-xs font-bold cursor-pointer"
-          >
-            Send Note
-          </button>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#091229] text-[10px] uppercase tracking-wider text-slate-400 border-b border-white/10">
+                <tr>
+                  <th className="px-4 py-3">#</th>
+                  <th className="px-4 py-3">Code Letter</th>
+                  <th className="px-4 py-3">Member ID / Candidate</th>
+                  <th className="px-4 py-3">Grade</th>
+                  <th className="px-4 py-3">Position / Place</th>
+                  <th className="px-4 py-3 text-right">Calculated Score</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {entries.map((entry, idx) => {
+                  const existing = scores.find((s) => s.eventId === event.id && s.registrationId === entry.id)
+                  const grade = gradeDraft[entry.id] ?? ((existing?.grade as GradeVal) || '')
+                  const pos =
+                    posDraft[entry.id] ?? (existing?.position ? (String(existing.position) as '1' | '2' | '3') : '')
+                  const calc = calcPoints(grade, pos)
+                  return (
+                    <tr key={entry.id} className="hover:bg-white/[0.03] transition">
+                      <td className="px-4 py-3 text-slate-400 font-semibold">{idx + 1}</td>
+                      <td className="px-4 py-3">
+                        <span className="inline-flex items-center justify-center min-w-[36px] px-2.5 py-1 rounded-lg bg-[#1E2A78] border border-[#1D9FD8]/40 text-[#38BDF8] font-extrabold">
+                          {entry.codeLetter}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-[#F5A623]/15 border border-[#F5A623]/30 text-[#F5A623] font-mono font-bold text-[11px]">
+                            {entry.id.toUpperCase()}
+                          </span>
+                          <span className="font-bold text-slate-200">
+                            Anonymous Entry ({entry.participantIds.length} pax)
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <CustomSelect
+                          disabled={isLocked}
+                          value={grade}
+                          onChange={(val) => setGradeDraft((p) => ({ ...p, [entry.id]: val as GradeVal }))}
+                          className="w-36"
+                          options={[
+                            { value: '', label: 'No Grade' },
+                            { value: 'A', label: 'Grade A (+5)' },
+                            { value: 'B', label: 'Grade B (+3)' },
+                            { value: 'C', label: 'Grade C (+1)' },
+                          ]}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <CustomSelect
+                          disabled={isLocked}
+                          value={pos}
+                          onChange={(val) => setPosDraft((p) => ({ ...p, [entry.id]: val as '' | '1' | '2' | '3' }))}
+                          className="w-36"
+                          options={[
+                            { value: '', label: 'No Position' },
+                            { value: '1', label: '🥇 1st Place' },
+                            { value: '2', label: '🥈 2nd Place' },
+                            { value: '3', label: '🥉 3rd Place' },
+                          ]}
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <span className="inline-flex items-center justify-center min-w-[44px] px-3 py-1 rounded-lg bg-[#091229] border border-[#1D9FD8]/30 font-display font-black text-sm text-[#F5A623]">
+                          {calc}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
+                {entries.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                      No participants registered for <strong>{event.title}</strong> yet. Entries added by Team Leaders will appear here by Code Letter.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Judge Feedback & Performance Remarks */}
+        <div
+          className={cn(
+            'rounded-2xl border p-5 space-y-3',
+            light ? 'bg-white border-slate-200' : 'bg-[#0C101D] border-white/10 shadow-xl'
+          )}
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-extrabold text-[#38BDF8] flex items-center gap-2">
+              <MessageSquare className="w-4 h-4" /> Judge Feedback &amp; Performance Remarks
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                if (!feedback.trim()) return
+                showToast(`Feedback saved for ${event.code}`)
+              }}
+              className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white cursor-pointer"
+            >
+              Save Remarks
+            </button>
+          </div>
+          <textarea
+            rows={2}
+            value={feedback}
+            onChange={(e) => setFeedback(e.target.value)}
+            placeholder="Provide constructive feedback, notes on tajweed, rhythm, expression, or evaluation remarks..."
+            className="w-full rounded-xl bg-[#091229] border border-white/10 p-3 text-xs text-white placeholder:text-slate-500 outline-none focus:border-[#1D9FD8]"
+          />
         </div>
       </div>
     </div>
   )
 }
 
+export const JudgeDashboardPage: React.FC = () => <JudgeCommandCenter />
+export const JudgeScoringPage: React.FC = () => <JudgeCommandCenter />
+
 export const JudgeHistoryPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const scores = useFestStore((s) => s.scores)
+  const events = useFestStore((s) => s.events)
+
   return (
-    <div className="space-y-4">
-      <h1 className="font-heading text-2xl font-bold">Own Scoring History</h1>
-      <div className="space-y-2">
-        {scores.map((s) => (
-          <div key={s.id} className={cn('rounded-xl border p-4 flex justify-between text-xs', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
-            <span>Code <strong>{s.codeLetter}</strong> • Score {s.totalScore} • {s.remarks}</span>
-            <StatusBadge label={s.status} variant={s.status === 'published' ? 'green' : 'gold'} />
-          </div>
-        ))}
-      </div>
+    <div className="space-y-6">
+      <h1 className="font-heading text-2xl font-extrabold">Scoring History</h1>
+      {scores.length === 0 ? (
+        <div className="rounded-2xl border border-white/10 bg-[#0C101D] p-8 text-center text-xs text-slate-400">
+          No scores submitted yet.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {scores.map((s) => {
+            const ev = events.find((e) => e.id === s.eventId)
+            return (
+              <div
+                key={s.id}
+                className={cn(
+                  'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3',
+                  light ? 'bg-white border-slate-200' : 'bg-[#0C101D] border-white/10'
+                )}
+              >
+                <div>
+                  <p className="font-bold text-sm">
+                    {ev?.title ?? s.eventId} • Code {s.codeLetter}
+                  </p>
+                  <p className="text-xs opacity-65">Updated {s.updatedAt}</p>
+                </div>
+                <span className="font-display font-extrabold text-lg text-[#F5A623]">{s.totalScore} pts</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

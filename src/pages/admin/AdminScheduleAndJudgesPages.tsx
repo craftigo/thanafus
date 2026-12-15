@@ -28,7 +28,7 @@ const SortableSlotRow: React.FC<{
       style={style}
       className={cn(
         'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4',
-        light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18'
+        light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
       )}
     >
       <div className="flex items-center gap-3 min-w-0">
@@ -142,11 +142,11 @@ export const AdminJudgesPage: React.FC = () => {
               key={j.id}
               className={cn(
                 'rounded-2xl border p-5 space-y-2',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18'
+                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
               )}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider text-[#D9FF3F]">{j.specialty.replace('_', ' ')}</span>
+                <span className="text-xs uppercase tracking-wider text-[#38BDF8]">{j.specialty.replace('_', ' ')}</span>
                 <StatusBadge label={j.available ? 'Available' : 'Unavailable'} variant={j.available ? 'green' : 'muted'} />
               </div>
               <h3 className="font-heading text-lg font-bold">{j.name}</h3>

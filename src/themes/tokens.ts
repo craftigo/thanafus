@@ -35,7 +35,7 @@ export const temporaryThemeTokens = {
     },
   },
   typography: {
-    display: "'Syne', 'Space Grotesk', sans-serif",
+    display: "'Space Grotesk', 'Manrope', sans-serif",
     heading: "'Space Grotesk', sans-serif",
     editorial: "'Cormorant Garamond', Georgia, serif",
     body: "'Manrope', sans-serif",

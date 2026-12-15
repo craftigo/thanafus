@@ -16,7 +16,7 @@
   --tf-border-dark: #2e2e2b;
   --tf-border-light: #0d0d0d;
 
-  --tf-font-display: 'Syne', 'Space Grotesk', sans-serif;
+  --tf-font-display: 'Space Grotesk', 'Manrope', system-ui, sans-serif;
   --tf-font-heading: 'Space Grotesk', sans-serif;
   --tf-font-editorial: 'Cormorant Garamond', Georgia, serif;
   --tf-font-body: 'Manrope', sans-serif;
@@ -43,6 +43,8 @@
 
   .font-display {
     font-family: var(--tf-font-display);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
   }
 
   .font-editorial {

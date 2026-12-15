@@ -111,8 +111,8 @@ export const DemoLoginPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="rounded-2xl border border-[#D9FF3F]/25 bg-[#161616] p-4 flex items-start gap-3 text-xs text-[#8E8E86]">
-        <ShieldAlert className="w-4 h-4 text-[#D9FF3F] shrink-0 mt-0.5" />
+      <div className="rounded-2xl border border-[#38BDF8]/25 bg-[#0B1430] p-4 flex items-start gap-3 text-xs text-[#8E8E86]">
+        <ShieldAlert className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
         <p>
           <strong className="text-[#F5F2EA]">Architecture Note:</strong> This frontend role switcher is strictly for Phase 01 UI/UX demonstration. In Phase 03, authentication and role-based data isolation will be enforced server-side via Supabase Auth &amp; PostgreSQL RLS.
         </p>
@@ -124,11 +124,11 @@ export const DemoLoginPage: React.FC = () => {
           return (
             <div
               key={card.role}
-              className="rounded-3xl border border-[#D9FF3F]/20 bg-[#161616] p-6 flex flex-col justify-between hover:border-[#D9FF3F] transition"
+              className="rounded-3xl border border-[#38BDF8]/20 bg-[#0B1430] p-6 flex flex-col justify-between hover:border-[#38BDF8] transition"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <div className="w-11 h-11 rounded-2xl bg-[#D9FF3F]/15 text-[#D9FF3F] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-2xl bg-[#38BDF8]/15 text-[#38BDF8] flex items-center justify-center">
                     <card.icon className="w-5 h-5" />
                   </div>
                   <StatusBadge label={active ? 'Active Role' : card.badge} variant={active ? 'green' : 'gold'} />
@@ -144,7 +144,7 @@ export const DemoLoginPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleSelectRole(card.role, card.route)}
-                className="mt-6 w-full rounded-full bg-[#D9FF3F] text-[#0D0D0D] py-2.5 text-xs font-semibold hover:bg-[#e1bf87] transition cursor-pointer"
+                className="mt-6 w-full rounded-full bg-[#38BDF8] text-[#090D1F] py-2.5 text-xs font-semibold hover:bg-[#e1bf87] transition cursor-pointer"
               >
                 Enter {card.title.split(' ')[0]} Panel →
               </button>

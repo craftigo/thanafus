@@ -1,9 +1,25 @@
 import React, { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Award, BarChart3, Minus, Trophy } from 'lucide-react'
+import { motion } from 'motion/react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Award,
+  BarChart3,
+  Crown,
+  Medal,
+  Minus,
+  Search,
+  Star,
+  Table2,
+  Trophy,
+  Zap,
+} from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { CustomSelect } from '@/components/ui/CustomSelect'
 
 export const ResultsListPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
@@ -12,48 +28,67 @@ export const ResultsListPage: React.FC = () => {
   const published = events.filter((e) => e.resultsPublished)
 
   return (
-    <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-14 space-y-8">
+    <section className="mx-auto max-w-[1400px] px-4 sm:px-8 py-14 space-y-8">
       <div>
-        <p className="text-xs uppercase tracking-[0.25em] text-[#D9FF3F]">Published Outcomes (Demo)</p>
-        <h1 className="font-heading text-3xl sm:text-5xl font-bold mt-1">Festival Results</h1>
+        <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#38BDF8]">THANAFUS 7.0 Official Outcomes</p>
+        <h1 className="font-heading text-3xl sm:text-5xl font-black mt-1">Festival Results</h1>
       </div>
 
+      {published.length === 0 ? (
+        <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-10 text-center space-y-2">
+          <Trophy className="w-10 h-10 mx-auto text-[#F5A623]" />
+          <h2 className="font-heading text-xl font-bold">No Results Published Yet</h2>
+          <p className="text-xs text-slate-400">
+            Official event outcomes will appear here as soon as judges submit scores and admins publish results.
+          </p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {published.map((ev) => {
+        {published.map((ev, idx) => {
           const evScores = scores
             .filter((s) => s.eventId === ev.id)
             .sort((a, b) => (a.position ?? 99) - (b.position ?? 99))
           return (
-            <Link
+            <motion.div
               key={ev.id}
-              to={`/results/${ev.id}`}
-              className="rounded-3xl border border-[#D9FF3F]/20 bg-[#161616] p-6 space-y-4 hover:border-[#D9FF3F] transition"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05 }}
+              whileHover={{ y: -4 }}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-[#D9FF3F]">{ev.code}</span>
-                <StatusBadge label="Published" variant="green" />
-              </div>
-              <h2 className="font-heading text-2xl font-bold">{ev.title}</h2>
-              <div className="space-y-2 pt-2">
-                {evScores.slice(0, 3).map((s) => {
-                  const col = colleges.find((c) => c.id === s.collegeId)
-                  return (
-                    <div key={s.id} className="flex items-center justify-between rounded-xl bg-[#0D0D0D] px-4 py-2.5 text-sm">
-                      <span className="flex items-center gap-2">
-                        <span className="font-display font-bold text-[#D9FF3F]">#{s.position ?? '-'}</span>
-                        <span>{col?.shortName ?? s.collegeId}</span>
-                      </span>
-                      <span className="text-xs text-[#8E8E86]">
-                        Code {s.codeLetter} • {s.totalScore} pts • Grade {s.grade}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </Link>
+              <Link
+                to={`/results/${ev.id}`}
+                className="block rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6 space-y-4 hover:border-[#F5A623] transition shadow-lg"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-[#1E2A78] text-[#F5A623] text-xs font-mono font-bold">
+                    {ev.code}
+                  </span>
+                  <StatusBadge label="Published" variant="green" />
+                </div>
+                <h2 className="font-heading text-2xl font-extrabold text-white">{ev.title}</h2>
+                <div className="space-y-2 pt-2">
+                  {evScores.slice(0, 3).map((s) => {
+                    const col = colleges.find((c) => c.id === s.collegeId)
+                    return (
+                      <div key={s.id} className="flex items-center justify-between rounded-xl bg-[#070D1F] px-4 py-2.5 text-sm">
+                        <span className="flex items-center gap-2">
+                          <span className="font-display font-black text-[#F5A623]">#{s.position ?? '-'}</span>
+                          <span className="font-semibold">{col?.shortName ?? s.collegeId}</span>
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          Code {s.codeLetter} • {s.totalScore} pts • Grade {s.grade ?? '-'}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </Link>
+            </motion.div>
           )
         })}
       </div>
+      )}
     </section>
   )
 }
@@ -64,36 +99,47 @@ export const EventResultDetailPage: React.FC = () => {
   const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
   const event = events.find((e) => e.id === eventId) ?? events[0]
-  const evScores = scores
-    .filter((s) => s.eventId === event.id)
-    .sort((a, b) => b.totalScore - a.totalScore)
+  if (!event) {
+    return (
+      <section className="mx-auto max-w-[1100px] px-4 sm:px-8 py-14 text-sm text-slate-400">
+        No event results available yet.
+      </section>
+    )
+  }
+  const evScores = scores.filter((s) => s.eventId === event.id).sort((a, b) => b.totalScore - a.totalScore)
 
   return (
     <section className="mx-auto max-w-[1100px] px-4 sm:px-8 py-14 space-y-8">
-      <Link to="/results" className="text-xs text-[#D9FF3F] hover:underline">← Back to Results</Link>
-      <div className="rounded-3xl border border-[#D9FF3F]/20 bg-[#161616] p-6 sm:p-10 space-y-6">
+      <Link to="/results" className="text-xs font-bold text-[#38BDF8] hover:underline">
+        ← Back to Results
+      </Link>
+      <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6 sm:p-10 space-y-6 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs font-mono text-[#D9FF3F]">{event.code}</span>
-          <StatusBadge label={event.resultsPublished ? 'Official Demo Result' : 'Pending Publication'} variant={event.resultsPublished ? 'green' : 'gold'} />
+          <span className="px-3 py-1 rounded-lg bg-[#1E2A78] text-[#F5A623] text-xs font-mono font-bold">{event.code}</span>
+          <StatusBadge label={event.resultsPublished ? 'Official Result' : 'Pending Publication'} variant={event.resultsPublished ? 'green' : 'gold'} />
         </div>
-        <h1 className="font-heading text-3xl sm:text-4xl font-bold">{event.title}</h1>
+        <h1 className="font-heading text-3xl sm:text-4xl font-black">{event.title}</h1>
         <div className="space-y-3">
           {evScores.map((s) => {
             const col = colleges.find((c) => c.id === s.collegeId)
             return (
-              <div key={s.id} className="rounded-2xl bg-[#0D0D0D] border border-[#D9FF3F]/15 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div key={s.id} className="rounded-2xl bg-[#070D1F] border border-white/10 p-5 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-full bg-[#D9FF3F]/15 text-[#D9FF3F] flex items-center justify-center font-display font-bold">
+                  <div className="w-10 h-10 rounded-full bg-[#1E2A78] text-[#F5A623] flex items-center justify-center font-display font-black">
                     {s.position ? `#${s.position}` : <Award className="w-4 h-4" />}
                   </div>
                   <div>
-                    <p className="font-heading font-semibold text-lg">{col?.name ?? s.collegeId}</p>
-                    <p className="text-xs text-[#8E8E86]">Code {s.codeLetter} • {s.remarks}</p>
+                    <p className="font-heading font-bold text-lg">{col?.name ?? s.collegeId}</p>
+                    <p className="text-xs text-slate-400">
+                      Code {s.codeLetter} • {s.remarks}
+                    </p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="font-display text-2xl font-bold text-[#D9FF3F]">{s.totalScore} / 100</p>
-                  <p className="text-xs text-[#8E8E86]">Grade {s.grade} • +{s.pointsAwarded} College Pts</p>
+                  <p className="font-display text-2xl font-black text-[#38BDF8]">{s.totalScore} / 100</p>
+                  <p className="text-xs text-slate-400">
+                    Grade {s.grade ?? '-'} • +{s.pointsAwarded} College Pts
+                  </p>
                 </div>
               </div>
             )
@@ -106,81 +152,221 @@ export const EventResultDetailPage: React.FC = () => {
 
 export const LeaderboardPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
-  const [district, setDistrict] = useState('all')
-  const filtered = useMemo(
-    () => (district === 'all' ? colleges : colleges.filter((c) => c.district === district)),
-    [colleges, district]
+  const [zone, setZone] = useState('all')
+  const [query, setQuery] = useState('')
+  const [viewMode, setViewMode] = useState<'table' | 'chart'>('table')
+  const [sortBy, setSortBy] = useState<'rank' | 'totalPoints' | 'goldMedals'>('rank')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+
+  const zones = useMemo(() => Array.from(new Set(colleges.map((c) => c.district))), [colleges])
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = colleges.filter((c) => {
+      if (zone !== 'all' && c.district !== zone) return false
+      if (q && !c.name.toLowerCase().includes(q) && !c.city.toLowerCase().includes(q)) return false
+      return true
+    })
+    return [...list].sort((a, b) => {
+      const mul = sortDir === 'asc' ? 1 : -1
+      return (a[sortBy] - b[sortBy]) * mul
+    })
+  }, [colleges, zone, query, sortBy, sortDir])
+
+  const topThree = useMemo(() => colleges.slice(0, 3), [colleges])
+  const chartData = useMemo(
+    () => colleges.slice(0, 10).map((c) => ({ name: c.shortName, total: c.totalPoints, earned: c.earnedPoints })),
+    [colleges]
   )
-  const districts = useMemo(() => Array.from(new Set(colleges.map((c) => c.district))), [colleges])
+
+  const toggleSort = (col: typeof sortBy) => {
+    if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortBy(col)
+      setSortDir(col === 'rank' ? 'asc' : 'desc')
+    }
+  }
 
   return (
-    <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-14 space-y-8">
+    <section className="mx-auto max-w-[1400px] px-4 sm:px-8 py-12 space-y-8">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-[#D9FF3F]">50-College Championship</p>
-          <h1 className="font-heading text-3xl sm:text-5xl font-bold mt-1">Overall Leaderboard</h1>
+          <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#38BDF8]">
+            THANAFUS 7.0 • Live Standings
+          </p>
+          <h1 className="font-heading text-3xl sm:text-5xl font-black mt-1">Championship Leaderboard</h1>
         </div>
-        <div className="flex items-center gap-3">
-          <select
-            value={district}
-            onChange={(e) => setDistrict(e.target.value)}
-            aria-label="Filter by zone"
-            className="rounded-full border border-[#D9FF3F]/25 bg-[#161616] px-4 py-2 text-xs outline-none"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode('table')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition ${
+              viewMode === 'table' ? 'bg-[#1D9FD8] text-white' : 'bg-white/5 border border-white/10 text-slate-300'
+            }`}
           >
-            <option value="all">All Zones</option>
-            {districts.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
-          <Link to="/leaderboard/analytics" className="rounded-full bg-[#D9FF3F] text-[#0D0D0D] px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5">
-            <BarChart3 className="w-3.5 h-3.5" /> Analytics
+            <Table2 className="w-3.5 h-3.5" /> Table
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('chart')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition ${
+              viewMode === 'chart' ? 'bg-[#E85432] text-white' : 'bg-white/5 border border-white/10 text-slate-300'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" /> Charts
+          </button>
+          <Link
+            to="/leaderboard/analytics"
+            className="rounded-xl bg-[#F5A623] text-[#090D1F] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5"
+          >
+            <Trophy className="w-3.5 h-3.5" /> Deep Analytics
           </Link>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#D9FF3F]/20 bg-[#161616] overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-[#0D0D0D] text-xs uppercase tracking-wider text-[#8E8E86] border-b border-[#D9FF3F]/15">
-            <tr>
-              <th className="px-4 py-3.5">Rank</th>
-              <th className="px-4 py-3.5">Move</th>
-              <th className="px-4 py-3.5">College</th>
-              <th className="px-4 py-3.5">Zone</th>
-              <th className="px-4 py-3.5">Medals (G/S/B)</th>
-              <th className="px-4 py-3.5">Earned</th>
-              <th className="px-4 py-3.5">Penalty</th>
-              <th className="px-4 py-3.5 text-right">Total Points</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#D9FF3F]/10">
-            {filtered.map((c) => {
-              const delta = c.previousRank - c.rank
-              return (
-                <tr key={c.id} className="hover:bg-[#1F1F1D]/35 transition">
-                  <td className="px-4 py-3 font-display font-bold text-[#D9FF3F]">#{c.rank}</td>
-                  <td className="px-4 py-3">
-                    {delta > 0 ? (
-                      <span className="inline-flex items-center text-emerald-400 text-xs"><ArrowUp className="w-3.5 h-3.5" />{delta}</span>
-                    ) : delta < 0 ? (
-                      <span className="inline-flex items-center text-rose-400 text-xs"><ArrowDown className="w-3.5 h-3.5" />{Math.abs(delta)}</span>
-                    ) : (
-                      <Minus className="w-3.5 h-3.5 text-[#8E8E86]" />
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link to={`/colleges/${c.id}`} className="font-medium hover:text-[#D9FF3F]">
-                      {c.name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-[#8E8E86]">{c.district}</td>
-                  <td className="px-4 py-3 text-xs">{c.goldMedals} / {c.silverMedals} / {c.bronzeMedals}</td>
-                  <td className="px-4 py-3">{c.earnedPoints}</td>
-                  <td className="px-4 py-3 text-rose-400">{c.penaltyPoints > 0 ? `-${c.penaltyPoints}` : '0'}</td>
-                  <td className="px-4 py-3 text-right font-display font-bold text-lg text-[#D9FF3F]">{c.totalPoints}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+      {/* Top 3 Podium Cards (like tharqium-fest-main Scoreboard) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {topThree.map((c, idx) => {
+          const accents = [
+            { border: 'border-[#F5A623]', badge: 'bg-[#F5A623] text-[#090D1F]', icon: Crown, label: '1st Place' },
+            { border: 'border-[#1D9FD8]', badge: 'bg-[#1D9FD8] text-white', icon: Medal, label: '2nd Place' },
+            { border: 'border-[#E85432]', badge: 'bg-[#E85432] text-white', icon: Star, label: '3rd Place' },
+          ][idx]
+          const Icon = accents.icon
+          return (
+            <motion.div
+              key={c.id}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.08 }}
+              whileHover={{ y: -6 }}
+              className={`rounded-3xl bg-[#0B1430]/90 border-2 ${accents.border} p-6 space-y-4 shadow-xl`}
+            >
+              <div className="flex items-center justify-between">
+                <span className={`px-3 py-1 rounded-full text-xs font-black inline-flex items-center gap-1.5 ${accents.badge}`}>
+                  <Icon className="w-3.5 h-3.5" /> {accents.label}
+                </span>
+                <span className="text-xs font-mono text-slate-400">{c.district}</span>
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-white leading-snug">{c.name}</h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  🥇 {c.goldMedals} • 🥈 {c.silverMedals} • 🥉 {c.bronzeMedals}
+                </p>
+              </div>
+              <div className="flex items-end justify-between pt-2 border-t border-white/10">
+                <span className="text-xs text-slate-400">Net Total</span>
+                <span className="text-3xl font-black text-[#F5A623]">{c.totalPoints}</span>
+              </div>
+            </motion.div>
+          )
+        })}
       </div>
+
+      {/* Search + Gateway Filter */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search college or city..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0B1430] border border-white/15 text-xs text-white outline-none"
+          />
+        </div>
+        <CustomSelect
+          value={zone}
+          onChange={setZone}
+          ariaLabel="Filter by Gateway"
+          className="w-60"
+          options={[
+            { value: 'all', label: `All Gateways (${colleges.length})` },
+            ...zones.map((z) => ({ value: z, label: z })),
+          ]}
+        />
+      </div>
+
+      {viewMode === 'chart' ? (
+        <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6">
+          <h2 className="font-heading text-lg font-bold mb-4 flex items-center gap-2 text-[#38BDF8]">
+            <Zap className="w-4 h-4 text-[#F5A623]" /> Top 10 Colleges — Live Points Comparison
+          </h2>
+          <div className="h-80 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
+                <YAxis stroke="#94a3b8" fontSize={11} />
+                <Tooltip contentStyle={{ backgroundColor: '#091229', borderColor: '#1D9FD8', borderRadius: 12 }} />
+                <Bar dataKey="earned" name="Earned" fill="#1D9FD8" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="total" name="Net Total" fill="#F5A623" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-white/10 bg-[#0B1430]/90 overflow-x-auto shadow-xl">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#091229] text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
+              <tr>
+                <th className="px-4 py-3.5 cursor-pointer" onClick={() => toggleSort('rank')}>
+                  <span className="inline-flex items-center gap-1">Rank <ArrowUpDown className="w-3 h-3" /></span>
+                </th>
+                <th className="px-4 py-3.5">Move</th>
+                <th className="px-4 py-3.5">College</th>
+                <th className="px-4 py-3.5">Gateway</th>
+                <th className="px-4 py-3.5 cursor-pointer" onClick={() => toggleSort('goldMedals')}>
+                  <span className="inline-flex items-center gap-1">Medals <ArrowUpDown className="w-3 h-3" /></span>
+                </th>
+                <th className="px-4 py-3.5">Earned</th>
+                <th className="px-4 py-3.5">Penalty</th>
+                <th className="px-4 py-3.5 text-right cursor-pointer" onClick={() => toggleSort('totalPoints')}>
+                  <span className="inline-flex items-center gap-1 justify-end">Total <ArrowUpDown className="w-3 h-3" /></span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {filtered.map((c) => {
+                const delta = c.previousRank - c.rank
+                return (
+                  <tr key={c.id} className="hover:bg-white/[0.04] transition">
+                    <td className="px-4 py-3 font-display font-black text-[#F5A623]">#{c.rank}</td>
+                    <td className="px-4 py-3">
+                      {delta > 0 ? (
+                        <span className="inline-flex items-center text-emerald-400 text-xs">
+                          <ArrowUp className="w-3.5 h-3.5" />
+                          {delta}
+                        </span>
+                      ) : delta < 0 ? (
+                        <span className="inline-flex items-center text-rose-400 text-xs">
+                          <ArrowDown className="w-3.5 h-3.5" />
+                          {Math.abs(delta)}
+                        </span>
+                      ) : (
+                        <Minus className="w-3.5 h-3.5 text-slate-500" />
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link to={`/colleges/${c.id}`} className="font-semibold hover:text-[#38BDF8]">
+                        {c.name}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-400">{c.district}</td>
+                    <td className="px-4 py-3 text-xs">
+                      🥇{c.goldMedals} 🥈{c.silverMedals} 🥉{c.bronzeMedals}
+                    </td>
+                    <td className="px-4 py-3">{c.earnedPoints}</td>
+                    <td className="px-4 py-3 text-[#E85432]">{c.penaltyPoints > 0 ? `-${c.penaltyPoints}` : '0'}</td>
+                    <td className="px-4 py-3 text-right font-display font-black text-lg text-[#38BDF8]">{c.totalPoints}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }
@@ -195,28 +381,30 @@ export const LeaderboardAnalyticsPage: React.FC = () => {
   }))
 
   return (
-    <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-14 space-y-8">
+    <section className="mx-auto max-w-[1400px] px-4 sm:px-8 py-14 space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-[#D9FF3F]">Data Visualization</p>
-          <h1 className="font-heading text-3xl sm:text-5xl font-bold mt-1">Leaderboard Analytics</h1>
+          <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#38BDF8]">Data Visualization</p>
+          <h1 className="font-heading text-3xl sm:text-5xl font-black mt-1">Leaderboard Analytics</h1>
         </div>
-        <Link to="/leaderboard" className="text-sm text-[#D9FF3F] hover:underline">← Back to Standings</Link>
+        <Link to="/leaderboard" className="text-sm font-bold text-[#F5A623] hover:underline">
+          ← Back to Standings
+        </Link>
       </div>
 
-      <div className="rounded-3xl border border-[#D9FF3F]/20 bg-[#161616] p-6 sm:p-8">
-        <h2 className="font-heading text-xl font-semibold mb-6 flex items-center gap-2">
-          <Trophy className="w-5 h-5 text-[#D9FF3F]" /> Top 10 Colleges — Earned vs Net Points
+      <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6 sm:p-8 shadow-xl">
+        <h2 className="font-heading text-xl font-bold mb-6 flex items-center gap-2">
+          <Trophy className="w-5 h-5 text-[#F5A623]" /> Top 10 Colleges — Earned vs Net Points
         </h2>
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={topTen}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(211,174,114,0.12)" />
-              <XAxis dataKey="name" stroke="#8E8E86" fontSize={12} />
-              <YAxis stroke="#8E8E86" fontSize={12} />
-              <Tooltip contentStyle={{ backgroundColor: '#0D0D0D', borderColor: '#D9FF3F', borderRadius: 12 }} />
-              <Bar dataKey="earned" name="Earned Points" fill="#D9FF3F" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="total" name="Net Points" fill="#3E8E6E" radius={[6, 6, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+              <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} />
+              <YAxis stroke="#94a3b8" fontSize={12} />
+              <Tooltip contentStyle={{ backgroundColor: '#091229', borderColor: '#1D9FD8', borderRadius: 12 }} />
+              <Bar dataKey="earned" name="Earned Points" fill="#1D9FD8" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="total" name="Net Points" fill="#F5A623" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

@@ -51,7 +51,7 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setOpenAdd(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#D9FF3F] text-[#0D0D0D] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
         >
           <Plus className="w-4 h-4" /> Create User
         </button>
@@ -85,7 +85,7 @@ export const AdminUsersPage: React.FC = () => {
 
       <div className="space-y-3">
         {filtered.map((u) => (
-          <div key={u.id} className={cn('rounded-xl border-2 p-4 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#161616] border-[#2E2E2B]')}>
+          <div key={u.id} className={cn('rounded-xl border-2 p-4 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-heading font-bold text-sm">{u.name}</span>
@@ -128,7 +128,7 @@ export const AdminUsersPage: React.FC = () => {
             </select>
             <input type="text" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="College / Unit" className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
           </div>
-          <button type="submit" className="w-full rounded-xl bg-[#D9FF3F] text-[#0D0D0D] border-2 border-[#0D0D0D] py-2.5 text-xs font-mono font-bold uppercase cursor-pointer">
+          <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#090D1F] border-2 border-[#0D0D0D] py-2.5 text-xs font-mono font-bold uppercase cursor-pointer">
             Create Account
           </button>
         </form>
@@ -170,7 +170,7 @@ export const AdminIntelligencePage: React.FC = () => {
     )
   })
 
-  const card = cn('rounded-xl border-2 p-5', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#161616] border-[#2E2E2B]')
+  const card = cn('rounded-xl border-2 p-5', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')
 
   return (
     <div className="space-y-6">
@@ -188,9 +188,9 @@ export const AdminIntelligencePage: React.FC = () => {
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(217,255,63,0.12)" />
                 <XAxis dataKey="cat" stroke="#8E8E86" fontSize={11} />
                 <YAxis stroke="#8E8E86" fontSize={11} />
-                <Tooltip contentStyle={{ backgroundColor: '#0D0D0D', borderColor: '#D9FF3F', borderRadius: 8 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#0D0D0D', borderColor: '#38BDF8', borderRadius: 8 }} />
                 <Bar dataKey="total" name="Total Events" fill="#2E4DFF" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="published" name="Published" fill="#D9FF3F" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="published" name="Published" fill="#38BDF8" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -201,7 +201,7 @@ export const AdminIntelligencePage: React.FC = () => {
           {topIndividuals.map((p, i) => (
             <div key={p.id} className="flex items-center justify-between rounded-lg border border-current/15 px-3 py-2 text-xs">
               <div>
-                <span className="font-mono font-bold text-[#D9FF3F] mr-2">#{i + 1}</span>
+                <span className="font-mono font-bold text-[#38BDF8] mr-2">#{i + 1}</span>
                 <span className="font-semibold">{p.fullName}</span>
                 <span className="opacity-65 ml-1">({p.chestNumber})</span>
               </div>
@@ -273,13 +273,13 @@ export const AdminCertificatesPage: React.FC = () => {
         <button
           type="button"
           onClick={() => showToast(`Simulated bulk generation for ${certificates.length} certificates`)}
-          className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
+          className="rounded-xl bg-[#38BDF8] text-[#090D1F] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
         >
           Bulk Generate (Simulated)
         </button>
       </div>
 
-      <form onSubmit={handleIssue} className={cn('rounded-xl border-2 p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#161616] border-[#2E2E2B]')}>
+      <form onSubmit={handleIssue} className={cn('rounded-xl border-2 p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}>
         <input type="text" required value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="Recipient Name" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
         <input type="text" value={collegeName} onChange={(e) => setCollegeName(e.target.value)} placeholder="College" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
         <input type="text" value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="Event / Committee" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
@@ -293,17 +293,17 @@ export const AdminCertificatesPage: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {certificates.map((c) => (
-          <div key={c.id} className="rounded-xl border-2 border-[#D9FF3F] bg-[#0D0D0D] text-[#F5F2EA] p-5 flex items-center justify-between gap-4">
+          <div key={c.id} className="rounded-xl border-2 border-[#38BDF8] bg-[#070D1F] text-[#F5F2EA] p-5 flex items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-[#D9FF3F]" />
-                <span className="font-mono text-xs text-[#D9FF3F]">{c.verificationCode}</span>
+                <Award className="w-4 h-4 text-[#38BDF8]" />
+                <span className="font-mono text-xs text-[#38BDF8]">{c.verificationCode}</span>
                 <StatusBadge label={c.type} variant="gold" />
               </div>
               <h3 className="font-heading font-bold text-lg mt-1">{c.recipientName}</h3>
               <p className="text-xs text-[#8E8E86]">{c.collegeName} • {c.eventTitle} ({c.positionOrRole})</p>
             </div>
-            <button type="button" onClick={() => showToast(`Simulated PDF preview: ${c.verificationCode}`)} className="rounded-lg border border-[#D9FF3F] text-[#D9FF3F] px-3 py-1.5 text-xs font-mono cursor-pointer">
+            <button type="button" onClick={() => showToast(`Simulated PDF preview: ${c.verificationCode}`)} className="rounded-lg border border-[#38BDF8] text-[#38BDF8] px-3 py-1.5 text-xs font-mono cursor-pointer">
               Preview
             </button>
           </div>
@@ -318,7 +318,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
   const committees = useFestStore((s) => s.committees)
   const tickets = useFestStore((s) => s.tickets)
   const resolveTicket = useFestStore((s) => s.resolveTicket)
-  const card = cn('rounded-xl border-2 p-5', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#161616] border-[#2E2E2B]')
+  const card = cn('rounded-xl border-2 p-5', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')
 
   return (
     <div className="space-y-8">
@@ -330,7 +330,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {committees.map((c) => (
           <div key={c.id} className={card}>
-            <Users className="w-4 h-4 text-[#D9FF3F] mb-2" />
+            <Users className="w-4 h-4 text-[#38BDF8] mb-2" />
             <p className="font-heading font-bold text-sm">{c.name}</p>
             <p className="text-xs opacity-70">{c.leadName} • {c.memberCount} vols</p>
           </div>
@@ -354,7 +354,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => resolveTicket(t.id)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 text-[#0D0D0D] px-3 py-1.5 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 text-[#090D1F] px-3 py-1.5 text-xs font-bold cursor-pointer"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" /> Mark Resolved
                 </button>
@@ -365,7 +365,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
       </div>
 
       <div className={card}>
-        <h2 className="font-heading font-bold mb-2 flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#D9FF3F]" /> Theme &amp; Branding Status</h2>
+        <h2 className="font-heading font-bold mb-2 flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#38BDF8]" /> Theme &amp; Branding Status</h2>
         <p className="text-xs opacity-75">Current active theme: <strong>Kinetic Festival Poster (Temporary Phase 01)</strong>. Centralized tokens allow full Phase 02 rebranding without rewriting application logic.</p>
       </div>
     </div>

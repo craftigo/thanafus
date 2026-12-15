@@ -7,7 +7,7 @@ interface ThanafusLogoProps {
 }
 
 export const ThanafusLogo: React.FC<ThanafusLogoProps> = ({ size = 'sm', className = '' }) => {
-  const heightCls = size === 'hero' ? 'h-28 sm:h-32' : size === 'md' ? 'h-12' : 'h-8'
+  const heightCls = size === 'hero' ? 'h-24 sm:h-32' : size === 'md' ? 'h-11' : 'h-8'
 
   return (
     <motion.div
@@ -15,7 +15,7 @@ export const ThanafusLogo: React.FC<ThanafusLogoProps> = ({ size = 'sm', classNa
       animate={{ opacity: 1, scale: 1 }}
       whileHover={{ y: -2, scale: 1.03 }}
       transition={{ duration: 0.35 }}
-      className={`relative inline-flex items-center rounded-xl bg-white/95 px-2.5 py-1.5 border border-[#1D9FD8]/35 shadow-[0_6px_22px_rgba(29,159,216,0.22)] overflow-hidden ${className}`}
+      className={`relative inline-flex items-center rounded-xl bg-white/95 px-3 py-1 border border-[#25A6CD]/35 shadow-[0_6px_22px_rgba(37,166,205,0.22)] overflow-hidden ${className}`}
     >
       {size === 'hero' && (
         <motion.span

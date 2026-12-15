@@ -27,13 +27,13 @@ export const TvDisplayPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#0B1412] text-[#F5F2EA] p-4 sm:p-8 flex flex-col justify-between">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#D9FF3F]/20 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#38BDF8]/20 pb-4">
         <div className="flex items-center gap-4">
-          <Link to="/" className="rounded-full border border-[#D9FF3F]/30 p-2 text-[#D9FF3F] hover:bg-[#D9FF3F]/10">
+          <Link to="/" className="rounded-full border border-[#38BDF8]/30 p-2 text-[#38BDF8] hover:bg-[#38BDF8]/10">
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <span className="font-display text-2xl font-extrabold tracking-[0.2em] text-[#D9FF3F]">THANAFUS 2026</span>
+            <span className="font-display text-2xl font-extrabold tracking-[0.2em] text-[#38BDF8]">THANAFUS 2026</span>
             <p className="text-xs text-[#8E8E86]">16:9 Stage Broadcast Display (Demo)</p>
           </div>
         </div>
@@ -41,7 +41,7 @@ export const TvDisplayPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setAutoRotate((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#D9FF3F]/30 px-3 py-1.5 text-[#D9FF3F] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/30 px-3 py-1.5 text-[#38BDF8] cursor-pointer"
           >
             {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {autoRotate ? 'Rotating' : 'Paused'}
@@ -50,7 +50,7 @@ export const TvDisplayPage: React.FC = () => {
             value={intervalSec}
             onChange={(e) => setIntervalSec(Number(e.target.value))}
             aria-label="Rotation interval"
-            className="rounded-full border border-[#D9FF3F]/30 bg-[#161616] px-3 py-1.5"
+            className="rounded-full border border-[#38BDF8]/30 bg-[#0B1430] px-3 py-1.5"
           >
             <option value={5}>5s</option>
             <option value={8}>8s</option>
@@ -62,7 +62,7 @@ export const TvDisplayPage: React.FC = () => {
                 key={i}
                 type="button"
                 onClick={() => setSlide(i)}
-                className={`px-3 py-1.5 rounded-full cursor-pointer ${slide === i ? 'bg-[#D9FF3F] text-[#0D0D0D] font-semibold' : 'bg-[#161616] text-[#8E8E86]'}`}
+                className={`px-3 py-1.5 rounded-full cursor-pointer ${slide === i ? 'bg-[#38BDF8] text-[#090D1F] font-semibold' : 'bg-[#0B1430] text-[#8E8E86]'}`}
               >
                 {i === 0 ? 'Leaderboard' : i === 1 ? 'Live Stages' : 'Results'}
               </button>
@@ -73,17 +73,17 @@ export const TvDisplayPage: React.FC = () => {
 
       {/* Main 16:9 Content */}
       <div className="my-auto py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 rounded-3xl border border-[#D9FF3F]/25 bg-[#161616] p-6 sm:p-8">
+        <div className="lg:col-span-8 rounded-3xl border border-[#38BDF8]/25 bg-[#0B1430] p-6 sm:p-8">
           {slide === 0 && (
             <div className="space-y-5">
-              <h2 className="font-heading text-3xl font-bold flex items-center gap-3 text-[#D9FF3F]">
+              <h2 className="font-heading text-3xl font-bold flex items-center gap-3 text-[#38BDF8]">
                 <Trophy className="w-7 h-7" /> Top 8 Championship Standings
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {colleges.slice(0, 8).map((c) => (
-                  <div key={c.id} className="rounded-2xl bg-[#0D0D0D] border border-[#D9FF3F]/15 p-4 flex items-center justify-between">
+                  <div key={c.id} className="rounded-2xl bg-[#070D1F] border border-[#38BDF8]/15 p-4 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <span className="font-display text-2xl font-bold text-[#D9FF3F]">#{c.rank}</span>
+                      <span className="font-display text-2xl font-bold text-[#38BDF8]">#{c.rank}</span>
                       <div>
                         <p className="font-heading font-semibold">{c.shortName}</p>
                         <p className="text-xs text-[#8E8E86]">{c.city}</p>
@@ -119,9 +119,9 @@ export const TvDisplayPage: React.FC = () => {
                   const ev = events.find((e) => e.id === s.eventId)
                   const ven = venues.find((v) => v.id === s.venueId)
                   return (
-                    <div key={s.id} className="rounded-2xl bg-[#0D0D0D] border border-[#D9FF3F]/15 p-4 flex items-center justify-between">
+                    <div key={s.id} className="rounded-2xl bg-[#070D1F] border border-[#38BDF8]/15 p-4 flex items-center justify-between">
                       <div>
-                        <p className="text-xs text-[#D9FF3F]">NEXT • Day {s.day} • {ven?.name}</p>
+                        <p className="text-xs text-[#38BDF8]">NEXT • Day {s.day} • {ven?.name}</p>
                         <p className="font-heading text-lg font-semibold">{ev?.title}</p>
                       </div>
                       <span className="text-sm text-[#8E8E86]">{s.startTime}</span>
@@ -133,11 +133,11 @@ export const TvDisplayPage: React.FC = () => {
           )}
           {slide === 2 && (
             <div className="space-y-5">
-              <h2 className="font-heading text-3xl font-bold text-[#D9FF3F]">Latest Published Events</h2>
+              <h2 className="font-heading text-3xl font-bold text-[#38BDF8]">Latest Published Events</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {events.filter((e) => e.resultsPublished).map((e) => (
-                  <div key={e.id} className="rounded-2xl bg-[#0D0D0D] border border-[#D9FF3F]/20 p-5">
-                    <span className="text-xs font-mono text-[#D9FF3F]">{e.code}</span>
+                  <div key={e.id} className="rounded-2xl bg-[#070D1F] border border-[#38BDF8]/20 p-5">
+                    <span className="text-xs font-mono text-[#38BDF8]">{e.code}</span>
                     <h3 className="font-heading text-xl font-bold mt-1">{e.title}</h3>
                     <StatusBadge label="Results Declared" variant="green" className="mt-3" />
                   </div>
@@ -147,10 +147,10 @@ export const TvDisplayPage: React.FC = () => {
           )}
         </div>
 
-        <div className="lg:col-span-4 rounded-3xl border border-[#D9FF3F]/20 bg-[#161616] p-6 space-y-4">
-          <h3 className="font-heading text-xl font-bold text-[#D9FF3F]">Stage Calls &amp; Notices</h3>
+        <div className="lg:col-span-4 rounded-3xl border border-[#38BDF8]/20 bg-[#0B1430] p-6 space-y-4">
+          <h3 className="font-heading text-xl font-bold text-[#38BDF8]">Stage Calls &amp; Notices</h3>
           {announcements.map((a) => (
-            <div key={a.id} className="rounded-2xl bg-[#0D0D0D] p-4 border border-[#D9FF3F]/15">
+            <div key={a.id} className="rounded-2xl bg-[#070D1F] p-4 border border-[#38BDF8]/15">
               <p className="font-semibold text-sm">{a.title}</p>
               <p className="text-xs text-[#8E8E86] mt-1">{a.message}</p>
             </div>
@@ -159,7 +159,7 @@ export const TvDisplayPage: React.FC = () => {
       </div>
 
       {/* Ticker */}
-      <div className="border-t border-[#D9FF3F]/20 pt-3 flex items-center justify-between text-xs text-[#8E8E86]">
+      <div className="border-t border-[#38BDF8]/20 pt-3 flex items-center justify-between text-xs text-[#8E8E86]">
         <span>THANAFUS Phase 01 Demo Broadcast</span>
         <span>50 Affiliated Colleges • Fictional Live Feed</span>
       </div>
@@ -181,14 +181,14 @@ export const KioskModePage: React.FC = () => {
   )
 
   return (
-    <div className="min-h-screen bg-[#0D0D0D] text-[#F5F2EA] p-4 sm:p-8">
+    <div className="min-h-screen bg-[#070D1F] text-[#F5F2EA] p-4 sm:p-8">
       <div className="mx-auto max-w-[1100px] space-y-8">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-[#D9FF3F]">Touchscreen Public Terminal (Demo)</p>
+            <p className="text-xs uppercase tracking-[0.25em] text-[#38BDF8]">Touchscreen Public Terminal (Demo)</p>
             <h1 className="font-heading text-3xl sm:text-4xl font-bold">THANAFUS Kiosk</h1>
           </div>
-          <Link to="/" className="rounded-full border border-[#D9FF3F]/35 px-4 py-2 text-xs text-[#D9FF3F]">
+          <Link to="/" className="rounded-full border border-[#38BDF8]/35 px-4 py-2 text-xs text-[#38BDF8]">
             ← Exit Kiosk
           </Link>
         </div>
@@ -208,8 +208,8 @@ export const KioskModePage: React.FC = () => {
               }}
               className={`rounded-2xl p-5 text-left border transition cursor-pointer ${
                 tab === t.id
-                  ? 'bg-[#D9FF3F] text-[#0D0D0D] border-[#D9FF3F]'
-                  : 'bg-[#161616] border-[#D9FF3F]/20 text-[#F5F2EA]'
+                  ? 'bg-[#38BDF8] text-[#090D1F] border-[#38BDF8]'
+                  : 'bg-[#0B1430] border-[#38BDF8]/20 text-[#F5F2EA]'
               }`}
             >
               <t.icon className="w-6 h-6 mb-2" />
@@ -231,12 +231,12 @@ export const KioskModePage: React.FC = () => {
                   ? 'Search event title or code...'
                   : 'Search college name...'
             }
-            className="w-full rounded-2xl border border-[#D9FF3F]/30 bg-[#161616] pl-12 pr-4 py-4 text-lg outline-none focus:border-[#D9FF3F]"
+            className="w-full rounded-2xl border border-[#38BDF8]/30 bg-[#0B1430] pl-12 pr-4 py-4 text-lg outline-none focus:border-[#38BDF8]"
           />
         </div>
 
         {tab === 'chest' && (
-          <div className="rounded-3xl border border-[#D9FF3F]/25 bg-[#161616] p-6 sm:p-8">
+          <div className="rounded-3xl border border-[#38BDF8]/25 bg-[#0B1430] p-6 sm:p-8">
             {matchedParticipant ? (
               <div className="flex flex-wrap items-center justify-between gap-6">
                 <div className="space-y-1">
@@ -266,8 +266,8 @@ export const KioskModePage: React.FC = () => {
               .filter((e) => e.title.toLowerCase().includes(query.toLowerCase()) || e.code.toLowerCase().includes(query.toLowerCase()))
               .slice(0, 6)
               .map((ev) => (
-                <div key={ev.id} className="rounded-2xl border border-[#D9FF3F]/20 bg-[#161616] p-5">
-                  <span className="text-xs font-mono text-[#D9FF3F]">{ev.code}</span>
+                <div key={ev.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-5">
+                  <span className="text-xs font-mono text-[#38BDF8]">{ev.code}</span>
                   <h3 className="font-heading text-lg font-bold mt-1">{ev.title}</h3>
                   <p className="text-xs text-[#8E8E86] mt-1">Day {ev.day} • {ev.timeSlot}</p>
                 </div>
@@ -281,13 +281,13 @@ export const KioskModePage: React.FC = () => {
               .filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
               .slice(0, 8)
               .map((c) => (
-                <div key={c.id} className="rounded-2xl border border-[#D9FF3F]/20 bg-[#161616] p-5 flex items-center justify-between">
+                <div key={c.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-5 flex items-center justify-between">
                   <div>
                     <p className="font-heading font-bold">{c.name}</p>
                     <p className="text-xs text-[#8E8E86]">{c.city}</p>
                   </div>
                   <div className="text-right">
-                    <span className="font-display text-2xl font-bold text-[#D9FF3F]">#{c.rank}</span>
+                    <span className="font-display text-2xl font-bold text-[#38BDF8]">#{c.rank}</span>
                     <p className="text-xs text-[#8E8E86]">{c.totalPoints} pts</p>
                   </div>
                 </div>

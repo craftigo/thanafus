@@ -36,6 +36,7 @@ import {
 import { useFestStore } from '@/store/useFestStore'
 import type { DemoRole } from '@/types'
 import { Modal } from '@/components/ui/Modal'
+import { CustomSelect } from '@/components/ui/CustomSelect'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
 import { cn } from '@/utils/cn'
 
@@ -149,10 +150,10 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
         light ? 'bg-[#F4F7FC] text-[#0F172A]' : 'bg-[#070D1F] text-[#F1F5F9]'
       )}
     >
-      {/* Desktop Sidebar */}
+      {/* Desktop Sidebar — sticky full-height */}
       <aside
         className={cn(
-          'hidden lg:flex flex-col border-r shrink-0 transition-all duration-300',
+          'hidden lg:flex flex-col border-r shrink-0 sticky top-0 h-screen overflow-hidden transition-all duration-300',
           collapsed ? 'w-[76px]' : 'w-64',
           light ? 'bg-white border-slate-200' : 'bg-[#091229]/95 border-white/10 backdrop-blur-xl'
         )}
@@ -262,23 +263,20 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
               </kbd>
             </button>
 
-            <select
+            <CustomSelect
               value={role}
-              onChange={(e) => {
-                const next = e.target.value as DemoRole
+              onChange={(val) => {
+                const next = val as DemoRole
                 setRole(next)
                 navigate(ROLE_LABELS[next].home)
               }}
-              aria-label="Switch Demo Role"
-              className={cn(
-                'rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer',
-                light ? 'bg-white border-slate-300 text-[#1E2A78]' : 'bg-[#131B3A] border-[#1D9FD8]/40 text-[#38BDF8]'
-              )}
-            >
-              {Object.entries(ROLE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>Role: {v.title}</option>
-              ))}
-            </select>
+              ariaLabel="Switch Role"
+              className="w-44"
+              options={Object.entries(ROLE_LABELS).map(([k, v]) => ({
+                value: k,
+                label: `Role: ${v.title}`,
+              }))}
+            />
 
             <button
               type="button"

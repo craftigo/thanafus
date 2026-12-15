@@ -636,7 +636,7 @@ export const useFestStore = create<FestState>()(
             leaderEmail: `leader.${input.shortName.toLowerCase().replace(/[^a-z]/g, '')}@demo.thanafus.edu`,
             status: 'approved',
             crestColor: '#2E4DFF',
-            accentColor: '#D9FF3F',
+            accentColor: '#F5A623',
             earnedPoints: 0,
             penaltyPoints: 0,
             totalPoints: 0,
@@ -719,12 +719,12 @@ export const useFestStore = create<FestState>()(
         })),
 
       resetDemoData: () => {
-        localStorage.removeItem('thanafus-demo-store-v1')
-        set({ ...getInitialState(), toastMessage: 'All demonstration data reset to defaults' })
+        localStorage.removeItem('thanafus-store-v2-official')
+        set({ ...getInitialState(), toastMessage: 'All data reset to official defaults' })
       },
     }),
     {
-      name: 'thanafus-demo-store-v1',
+      name: 'thanafus-store-v2-official',
       partialize: (state) => ({
         currentRole: state.currentRole,
         currentCollegeId: state.currentCollegeId,

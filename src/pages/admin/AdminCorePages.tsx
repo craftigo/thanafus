@@ -1,8 +1,28 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, Building2, CheckCircle2, ClipboardList, Lock, Trophy, Unlock, Users } from 'lucide-react'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Lightbulb,
+  Lock,
+  Share2,
+  Sparkles,
+  Unlock,
+} from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import type { College } from '@/types'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
@@ -15,106 +35,337 @@ export const AdminDashboardPage: React.FC = () => {
   const participants = useFestStore((s) => s.participants)
   const events = useFestStore((s) => s.events)
   const registrations = useFestStore((s) => s.registrations)
-  const auditLogs = useFestStore((s) => s.auditLogs)
   const getScheduleConflicts = useFestStore((s) => s.getScheduleConflicts)
+  const showToast = useFestStore((s) => s.showToast)
   const conflicts = getScheduleConflicts()
+
+  const [activeTab, setActiveTab] = useState<'overview' | 'reports' | 'optimization' | 'insights'>('overview')
 
   const pendingRegs = registrations.filter((r) => r.status === 'pending').length
   const publishedEvents = events.filter((e) => e.resultsPublished).length
+  const stageCount = events.filter((e) => e.stageType === 'stage').length
+  const offStageCount = events.filter((e) => e.stageType === 'off_stage').length
 
-  const chartData = useMemo(
-    () => colleges.slice(0, 6).map((c) => ({ name: c.shortName, points: c.totalPoints })),
-    [colleges]
+  const gw1 = colleges.filter((c) => c.district.includes('Gateway 1')).length
+  const gw2 = colleges.filter((c) => c.district.includes('Gateway 2')).length
+  const gw3 = colleges.filter((c) => c.district.includes('Gateway 3')).length
+
+  const juniorCount = events.filter((e) => e.ageCategories.includes('junior')).length
+  const seniorCount = events.filter((e) => e.ageCategories.includes('senior')).length
+  const generalCount = events.filter((e) => e.ageCategories.includes('general')).length
+
+  const areaData = useMemo(
+    () => [
+      { label: 'GW 1', colleges: gw1, events: juniorCount },
+      { label: 'GW 2', colleges: gw2, events: seniorCount },
+      { label: 'GW 3', colleges: gw3, events: generalCount },
+      { label: 'Finale', colleges: Math.min(9, colleges.length), events: events.length },
+    ],
+    [gw1, gw2, gw3, juniorCount, seniorCount, generalCount, colleges.length, events.length]
   )
+
+  const pieData = useMemo(
+    () => [
+      { name: 'Junior (11)', value: juniorCount || 11, color: '#1D9FD8' },
+      { name: 'Senior (10)', value: seniorCount || 10, color: '#1E2A78' },
+      { name: 'General (7)', value: generalCount || 7, color: '#E85432' },
+    ],
+    [juniorCount, seniorCount, generalCount]
+  )
+
+  const readinessPct = Math.min(
+    100,
+    Math.round(
+      ((colleges.length > 0 ? 35 : 0) +
+        (events.length > 0 ? 35 : 0) +
+        (participants.length > 0 ? 15 : 0) +
+        (publishedEvents > 0 ? 15 : 0))
+    )
+  )
+  const filledArc = Math.round((readinessPct / 100) * 16)
 
   const cardClass = cn(
     'rounded-2xl border p-5 transition-all',
-    light ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B1430]/90 border-white/10 backdrop-blur-xl shadow-lg'
+    light ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0C101D] border-white/[0.08] shadow-xl'
   )
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-5">
+      {/* Top Pill Tabs + Share Report (matching reference Bento UI) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#38BDF8]">THANAFUS 7.0 Control Center</p>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">Festival Operations Overview</h1>
+          <h1 className="font-heading text-xl sm:text-2xl font-extrabold tracking-tight">
+            THANAFUS 7.0 Analytics Overview
+          </h1>
+          <p className="text-xs opacity-60">Co-ordination of Darussalam Islamic Colleges • 2026–27</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/admin/registrations" className="rounded-xl bg-gradient-to-r from-[#E85432] to-[#F5A623] text-[#090D1F] px-4 py-2 text-xs font-extrabold shadow">
-            Review Pending ({pendingRegs})
-          </Link>
-          <Link to="/admin/results" className="rounded-xl border border-[#1D9FD8]/40 text-[#38BDF8] hover:bg-[#1D9FD8]/10 px-4 py-2 text-xs font-bold">
-            Publish Results
-          </Link>
-        </div>
-      </div>
 
-      {/* KPI Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'Affiliated Colleges', val: colleges.length, sub: 'Active Campuses', icon: Building2, color: '#38BDF8' },
-          { label: 'Registered Artists', val: participants.length, sub: 'Active Roster', icon: Users, color: '#F5A623' },
-          { label: 'Pending Approvals', val: pendingRegs, sub: 'Awaiting Review', icon: ClipboardList, color: '#E85432' },
-          { label: 'Published Results', val: `${publishedEvents}/${events.length}`, sub: 'Events Declared', icon: Trophy, color: '#34D399' },
-        ].map((kpi, idx) => (
-          <motion.div
-            key={kpi.label}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: idx * 0.06 }}
-            whileHover={{ y: -4, scale: 1.015 }}
-            className={cardClass}
-          >
-            <div className="flex items-center justify-between opacity-75 text-xs">
-              <span>{kpi.label}</span>
-              <kpi.icon className="w-4 h-4" style={{ color: kpi.color }} />
-            </div>
-            <p className="font-display text-3xl font-extrabold mt-2" style={{ color: kpi.color }}>{kpi.val}</p>
-            <p className="text-xs opacity-60 mt-1">{kpi.sub}</p>
-          </motion.div>
-        ))}
+        <div className="flex flex-wrap items-center gap-1.5 rounded-full bg-white/[0.05] border border-white/10 p-1">
+          {(['overview', 'reports', 'optimization', 'insights'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setActiveTab(t)}
+              className={cn(
+                'px-3.5 py-1.5 rounded-full text-xs font-bold capitalize transition cursor-pointer',
+                activeTab === t ? 'bg-white text-[#090D1F] shadow' : 'text-slate-300 hover:text-white'
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => showToast('THANAFUS 7.0 live snapshot ready to share!')}
+          className="rounded-xl bg-gradient-to-r from-[#1E2A78] via-[#1D9FD8] to-[#E85432] text-white px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer"
+        >
+          <Share2 className="w-3.5 h-3.5" /> Share Report
+        </button>
       </div>
 
       {conflicts.length > 0 && (
-        <div className="rounded-2xl border border-[#FF4D2E]/50 bg-[#FF4D2E]/15 p-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-sm">
-            <AlertTriangle className="w-5 h-5 text-[#E5987B] shrink-0" />
-            <span>{conflicts.length} schedule conflict(s) detected in local timetable.</span>
+        <div className="rounded-2xl border border-[#E85432]/50 bg-[#E85432]/15 p-3.5 flex items-center justify-between gap-4 text-xs">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-[#E85432] shrink-0" />
+            <span>{conflicts.length} schedule conflict(s) detected.</span>
           </div>
-          <Link to="/admin/schedule" className="text-xs font-semibold underline shrink-0">
-            Resolve in Scheduler →
+          <Link to="/admin/schedule" className="font-bold underline shrink-0">
+            Resolve →
           </Link>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className={cn(cardClass, 'lg:col-span-7')}>
-          <h2 className="font-heading text-lg font-semibold mb-4">Top 6 Colleges — Live Points</h2>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(211,174,114,0.12)" />
-                <XAxis dataKey="name" stroke="#8E8E86" fontSize={12} />
-                <YAxis stroke="#8E8E86" fontSize={12} />
-                <Tooltip contentStyle={{ backgroundColor: '#0D0D0D', borderColor: '#D9FF3F', borderRadius: 10 }} />
-                <Bar dataKey="points" fill="#D9FF3F" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+      {/* BENTO GRID ROW 1 & 2 */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left 8 cols: 3 KPIs + Area Line Chart + Segmented Comparison */}
+        <div className="lg:col-span-8 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {[
+              { label: 'Affiliated Colleges', val: colleges.length, badge: 'CDIC', to: '/admin/colleges', positive: true },
+              { label: 'Official Programs', val: events.length, badge: '28 Rules', to: '/admin/events', positive: true },
+              { label: 'Active Entries', val: registrations.length, badge: `${pendingRegs} Pending`, to: '/admin/registrations', positive: pendingRegs === 0 },
+            ].map((kpi, idx) => (
+              <motion.div
+                key={kpi.label}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.05 }}
+                whileHover={{ y: -3 }}
+                className={cardClass}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-400 font-medium">{kpi.label}</span>
+                  <Link
+                    to={kpi.to}
+                    className="w-7 h-7 rounded-full border border-white/15 flex items-center justify-center text-slate-300 hover:bg-white/10"
+                  >
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+                <div className="flex items-center gap-3 mt-4">
+                  <span className="font-display text-3xl sm:text-4xl font-black">{kpi.val}</span>
+                  <span
+                    className={cn(
+                      'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold',
+                      kpi.positive ? 'bg-emerald-500/20 text-emerald-400' : 'bg-[#E85432]/20 text-[#E85432]'
+                    )}
+                  >
+                    {kpi.badge}
+                  </span>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            {/* Glowing Area Line Chart */}
+            <div className={cn(cardClass, 'md:col-span-7')}>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold">Gateway &amp; Program Distribution</h2>
+                <span className="text-[11px] text-[#38BDF8] font-semibold">Live</span>
+              </div>
+              <div className="h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={areaData}>
+                    <defs>
+                      <linearGradient id="tfAreaGlow" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#1D9FD8" stopOpacity={0.5} />
+                        <stop offset="95%" stopColor="#1E2A78" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                    <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
+                    <YAxis stroke="#64748b" fontSize={11} />
+                    <Tooltip contentStyle={{ backgroundColor: '#091229', borderColor: '#1D9FD8', borderRadius: 12 }} />
+                    <Area type="monotone" dataKey="colleges" stroke="#38BDF8" strokeWidth={2.5} fill="url(#tfAreaGlow)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Segmented Comparison Bars (like reference AI-derived Comparison) */}
+            <div className={cn(cardClass, 'md:col-span-5 flex flex-col justify-between gap-4')}>
+              <div className="text-xs font-bold text-slate-300">Stage vs Off-Stage Mix</div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="text-3xl font-black text-white">{stageCount}</div>
+                  <div className="text-[11px] text-slate-400 mb-2">Stage Items</div>
+                  <div className="space-y-1.5">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className={cn(
+                          'h-2.5 rounded-sm',
+                          i < 5 ? 'bg-gradient-to-r from-[#1D9FD8] to-emerald-400' : 'bg-white/10'
+                        )}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-3xl font-black text-white">{offStageCount}</div>
+                  <div className="text-[11px] text-slate-400 mb-2">Off-Stage</div>
+                  <div className="space-y-1.5">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className={cn('h-2.5 rounded-sm', i < 3 ? 'bg-[#E85432]' : 'bg-white/10')}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 text-[11px] text-slate-300">
+                {publishedEvents} of {events.length} official events published.
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className={cn(cardClass, 'lg:col-span-5 space-y-3')}>
-          <h2 className="font-heading text-lg font-semibold">Recent Audit Timeline</h2>
-          <div className="space-y-2.5 max-h-64 overflow-y-auto">
-            {auditLogs.slice(0, 6).map((log) => (
-              <div key={log.id} className="rounded-xl border border-current/10 p-3 text-xs flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold">{log.action}</p>
-                  <p className="opacity-70">{log.actor} • {log.target}</p>
-                </div>
-                <span className="opacity-55 shrink-0">{log.timestamp}</span>
+        {/* Right 4 cols: Gateway Activity Heatmap */}
+        <div className={cn(cardClass, 'lg:col-span-4 flex flex-col justify-between gap-4')}>
+          <div>
+            <h2 className="text-sm font-bold">Gateway Activity Heatmap</h2>
+            <p className="text-[11px] text-slate-400 mt-0.5">Azhiyur · Athinhal · Alakkode</p>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: 42 }).map((_, idx) => {
+              const active = idx % 3 === 0 || idx % 5 === 0
+              const hot = idx % 7 === 2 || idx % 11 === 1
+              return (
+                <motion.div
+                  key={idx}
+                  whileHover={{ scale: 1.15 }}
+                  className={cn(
+                    'h-6 rounded-md transition-colors',
+                    hot ? 'bg-[#1D9FD8]' : active ? 'bg-[#1E2A78]' : 'bg-white/[0.06]'
+                  )}
+                />
+              )
+            })}
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-center">
+            <div>
+              <div className="text-base font-black text-[#38BDF8]">{gw1}</div>
+              <div className="text-[10px] text-slate-400">Gateway 1</div>
+            </div>
+            <div>
+              <div className="text-base font-black text-[#F5A623]">{gw2}</div>
+              <div className="text-[10px] text-slate-400">Gateway 2</div>
+            </div>
+            <div>
+              <div className="text-base font-black text-[#E85432]">{gw3}</div>
+              <div className="text-[10px] text-slate-400">Gateway 3</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* BENTO GRID ROW 3 */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+        {/* Vibrant Gradient Insights Card */}
+        <motion.div
+          whileHover={{ y: -3 }}
+          className="md:col-span-4 rounded-2xl p-6 bg-gradient-to-br from-[#1E2A78] via-[#1D9FD8] to-[#E85432] text-white shadow-2xl flex flex-col justify-between gap-5"
+        >
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold w-fit">
+            <Lightbulb className="w-3.5 h-3.5 text-[#F5A623]" /> 1G Insights
+          </div>
+          <p className="text-base sm:text-lg font-bold leading-snug">
+            {colleges.length} CDIC colleges and {events.length} official programs loaded with zero-latency judging ready.
+          </p>
+          <div className="flex gap-1.5">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <span key={i} className={cn('h-3 flex-1 rounded-sm', i < 6 ? 'bg-white' : 'bg-white/25')} />
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Donut Chart Card */}
+        <div className={cn(cardClass, 'md:col-span-4 flex items-center gap-4')}>
+          <div className="w-32 h-32 shrink-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={pieData} dataKey="value" innerRadius={36} outerRadius={54} paddingAngle={4}>
+                  {pieData.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="space-y-2 flex-1">
+            <div className="text-xs font-bold text-slate-300">Program Categories</div>
+            {pieData.map((d) => (
+              <div key={d.name} className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-2 text-slate-300">
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
+                  {d.name}
+                </span>
+                <span className="font-bold">{d.value}</span>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* 16-Segment Radial Arc Gauge (Quality / Readiness Score) */}
+        <div className={cn(cardClass, 'md:col-span-4 flex flex-col items-center justify-between')}>
+          <div className="w-full flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-300">Fest Readiness Score</span>
+            <Link to="/admin/id-cards" className="text-[11px] font-bold text-[#38BDF8] hover:underline flex items-center gap-1">
+              <Sparkles className="w-3 h-3" /> ID Studio
+            </Link>
+          </div>
+          <div className="relative flex flex-col items-center py-2">
+            <svg viewBox="0 0 200 110" className="w-48 h-28">
+              {Array.from({ length: 16 }).map((_, idx) => {
+                const angle = Math.PI + (idx / 15) * Math.PI
+                const x1 = 100 + Math.cos(angle) * 62
+                const y1 = 96 + Math.sin(angle) * 62
+                const x2 = 100 + Math.cos(angle) * 86
+                const y2 = 96 + Math.sin(angle) * 86
+                return (
+                  <line
+                    key={idx}
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke={idx < filledArc ? '#38BDF8' : 'rgba(255,255,255,0.12)'}
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                  />
+                )
+              })}
+            </svg>
+            <div className="-mt-10 text-center">
+              <div className="text-3xl font-black text-white">{readinessPct}%</div>
+              <div className="text-[11px] text-slate-400">System Readiness</div>
+            </div>
           </div>
         </div>
       </div>
@@ -188,7 +439,7 @@ export const AdminCollegesPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowAdd((v) => !v)}
-          className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
+          className="rounded-xl bg-[#38BDF8] text-[#090D1F] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
         >
           {showAdd ? 'Close Form' : '+ Add College'}
         </button>
@@ -202,7 +453,7 @@ export const AdminCollegesPage: React.FC = () => {
             addCollege({ name, shortName: shortName || name.slice(0, 10), city: city || 'Kozhikode', district: 'Malabar', principal: 'Dr. Demo Principal', leaderName: leaderName || 'Demo Leader' })
             setName(''); setShortName(''); setCity(''); setLeaderName(''); setShowAdd(false)
           }}
-          className={cn('rounded-xl border-2 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#161616] border-[#2E2E2B]')}
+          className={cn('rounded-xl border-2 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}
         >
           <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="College Full Name" className="sm:col-span-2 rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
           <input type="text" value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="Short Name" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
@@ -213,12 +464,12 @@ export const AdminCollegesPage: React.FC = () => {
 
       <div className="flex items-center gap-2 text-xs">
         <span className="opacity-70">Quick Deadline Extension:</span>
-        <button type="button" onClick={() => extendCollegeDeadline(colleges[0].id, '2026-12-22')} className="rounded-lg border border-current/20 px-3 py-1 cursor-pointer">
-          Extend {colleges[0]?.shortName} to Dec 22
+        <button type="button" disabled={!colleges[0]} onClick={() => colleges[0] && extendCollegeDeadline(colleges[0].id, '2026-12-22')} className="rounded-lg border border-current/20 px-3 py-1 cursor-pointer disabled:opacity-40">
+          Extend {colleges[0]?.shortName ?? 'College'} to Dec 22
         </button>
       </div>
 
-      <DataTable data={colleges} columns={columns} searchPlaceholder="Search 50 colleges..." light={light} />
+      <DataTable data={colleges} columns={columns} searchPlaceholder="Search 40 colleges..." light={light} />
     </div>
   )
 }
@@ -239,11 +490,11 @@ export const AdminEventsPage: React.FC = () => {
             key={ev.id}
             className={cn(
               'rounded-2xl border p-5 space-y-3',
-              light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18'
+              light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
             )}
           >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-[#D9FF3F]">{ev.code} • {ev.category}</span>
+              <span className="font-mono text-xs text-[#38BDF8]">{ev.code} • {ev.category}</span>
               <StatusBadge label={ev.resultsPublished ? 'Published' : ev.status.replace('_', ' ')} variant={ev.resultsPublished ? 'green' : 'gold'} />
             </div>
             <h3 className="font-heading text-lg font-bold">{ev.title}</h3>
@@ -298,12 +549,12 @@ export const AdminRegistrationsPage: React.FC = () => {
               key={reg.id}
               className={cn(
                 'rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18'
+                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
               )}
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-[#D9FF3F]">Code {reg.codeLetter}</span>
+                  <span className="font-mono text-xs text-[#38BDF8]">Code {reg.codeLetter}</span>
                   <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
                 </div>
                 <p className="font-heading font-semibold text-base mt-1">{ev?.title}</p>

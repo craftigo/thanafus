@@ -29,12 +29,12 @@ export const AdminResultsPage: React.FC = () => {
               key={ev.id}
               className={cn(
                 'rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18'
+                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
               )}
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-[#D9FF3F]">{ev.code}</span>
+                  <span className="font-mono text-xs text-[#38BDF8]">{ev.code}</span>
                   <StatusBadge label={ev.resultsPublished ? 'Published' : 'Unpublished'} variant={ev.resultsPublished ? 'green' : 'gold'} />
                 </div>
                 <h3 className="font-heading font-semibold text-base mt-1">{ev.title}</h3>
@@ -63,7 +63,7 @@ export const AdminResultsPage: React.FC = () => {
                   onClick={() => publishEventResults(ev.id, !ev.resultsPublished)}
                   className={cn(
                     'rounded-xl px-4 py-1.5 text-xs font-semibold cursor-pointer',
-                    ev.resultsPublished ? 'bg-rose-500/20 text-rose-400' : 'bg-[#D9FF3F] text-[#0D0D0D]'
+                    ev.resultsPublished ? 'bg-rose-500/20 text-rose-400' : 'bg-[#38BDF8] text-[#090D1F]'
                   )}
                 >
                   {ev.resultsPublished ? 'Unpublish' : 'Publish Results'}
@@ -102,7 +102,7 @@ export const AdminScannerPage: React.FC = () => {
         </div>
       </div>
 
-      <div className={cn('rounded-2xl border p-6 space-y-5', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
+      <div className={cn('rounded-2xl border p-6 space-y-5', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
         {step === 'select' && (
           <div className="space-y-4">
             <label className="block text-sm font-medium">1. Select Sample Physical Result Sheet</label>
@@ -114,12 +114,12 @@ export const AdminScannerPage: React.FC = () => {
               <option value="MUS-104_Sufi_Ensemble_Sheet.jpg" className="text-black">MUS-104 Sufi Ensemble Sheet (Sample)</option>
               <option value="LIT-205_Extempore_Sheet.jpg" className="text-black">LIT-205 Extempore Sheet (Sample)</option>
             </select>
-            <div className="rounded-2xl border border-dashed border-[#D9FF3F]/40 p-8 text-center space-y-2">
-              <ScanLine className="w-8 h-8 text-[#D9FF3F] mx-auto" />
+            <div className="rounded-2xl border border-dashed border-[#38BDF8]/40 p-8 text-center space-y-2">
+              <ScanLine className="w-8 h-8 text-[#38BDF8] mx-auto" />
               <p className="text-sm font-medium">Preview: {sheetName}</p>
               <p className="text-xs opacity-65">Simulated handwritten judge tally sheet ready for extraction.</p>
             </div>
-            <button type="button" onClick={runSimulation} className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-5 py-2.5 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={runSimulation} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2.5 text-xs font-semibold cursor-pointer">
               Run Simulated Extraction →
             </button>
           </div>
@@ -127,7 +127,7 @@ export const AdminScannerPage: React.FC = () => {
 
         {step === 'processing' && (
           <div className="py-12 text-center space-y-3">
-            <ScanLine className="w-10 h-10 text-[#D9FF3F] mx-auto animate-pulse" />
+            <ScanLine className="w-10 h-10 text-[#38BDF8] mx-auto animate-pulse" />
             <p className="font-heading text-lg font-semibold">Simulating Document OCR &amp; Code-Letter Matching...</p>
           </div>
         )}
@@ -164,7 +164,7 @@ export const AdminScannerPage: React.FC = () => {
                   setStep('imported')
                   showToast('Simulated AI scan import confirmed into demo log')
                 }}
-                className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-5 py-2.5 text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2.5 text-xs font-semibold cursor-pointer"
               >
                 Confirm Simulated Import
               </button>
@@ -180,7 +180,7 @@ export const AdminScannerPage: React.FC = () => {
             <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
             <h3 className="font-heading text-xl font-bold">Simulated Import Recorded</h3>
             <p className="text-xs opacity-70">All extracted scores are tagged as Phase 01 simulated demonstration data.</p>
-            <button type="button" onClick={() => setStep('select')} className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-4 py-2 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={() => setStep('select')} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer">
               Scan Another Sample
             </button>
           </div>
@@ -210,7 +210,7 @@ export const AdminVersionsPage: React.FC = () => {
               key={rv.id}
               className={cn(
                 'rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18'
+                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
               )}
             >
               <div className="space-y-1">
@@ -220,12 +220,12 @@ export const AdminVersionsPage: React.FC = () => {
                 </div>
                 <p className="font-heading font-semibold">{ev?.title ?? rv.eventId}</p>
                 <p className="text-xs opacity-75">{rv.reason} — {rv.summary}</p>
-                <p className="text-xs text-[#D9FF3F]">Impact: {rv.pointsImpact}</p>
+                <p className="text-xs text-[#38BDF8]">Impact: {rv.pointsImpact}</p>
               </div>
               <button
                 type="button"
                 onClick={() => rollbackResultVersion(rv.id)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D9FF3F]/40 px-4 py-2 text-xs font-semibold text-[#D9FF3F] hover:bg-[#D9FF3F]/10 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#38BDF8]/40 px-4 py-2 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/10 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Restore v{rv.versionNumber}
               </button>
@@ -270,7 +270,7 @@ export const AdminPenaltiesPage: React.FC = () => {
         <p className="text-xs opacity-70 mt-1">Apply or revoke point deductions. College earned, penalty, and net points update automatically.</p>
       </div>
 
-      <form onSubmit={handleAdd} className={cn('rounded-2xl border p-5 grid grid-cols-1 md:grid-cols-4 gap-3 items-end', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
+      <form onSubmit={handleAdd} className={cn('rounded-2xl border p-5 grid grid-cols-1 md:grid-cols-4 gap-3 items-end', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
         <div>
           <label className="text-xs opacity-70 block mb-1">College</label>
           <select value={collegeId} onChange={(e) => setCollegeId(e.target.value)} className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs">
@@ -294,7 +294,7 @@ export const AdminPenaltiesPage: React.FC = () => {
         {penalties.map((p) => {
           const col = colleges.find((c) => c.id === p.collegeId)
           return (
-            <div key={p.id} className={cn('rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
+            <div key={p.id} className={cn('rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
               <div className="flex items-center gap-3">
                 <ShieldAlert className="w-5 h-5 text-[#E5987B]" />
                 <div>
@@ -326,7 +326,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
 
   const [selectedId, setSelectedId] = useState(participants[0]?.id ?? 'part-1')
   const [side, setSide] = useState<'front' | 'back'>('front')
-  const [accent, setAccent] = useState('#D9FF3F')
+  const [accent, setAccent] = useState('#38BDF8')
   const [nameY, setNameY] = useState(56)
 
   const person = participants.find((p) => p.id === selectedId) ?? participants[0]
@@ -339,7 +339,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
         <p className="text-xs opacity-70 mt-1">Customize badge layout, preview front/back, and simulate bulk export.</p>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className={cn('lg:col-span-5 rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
+        <div className={cn('lg:col-span-5 rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
           <div>
             <label className="text-xs opacity-70 block mb-1">Preview Participant</label>
             <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm">
@@ -350,10 +350,10 @@ export const AdminIdCardDesignerPage: React.FC = () => {
           </div>
           <div>
             <label className="text-xs opacity-70 block mb-1">Name Vertical Position ({nameY}%)</label>
-            <input type="range" min={35} max={75} value={nameY} onChange={(e) => setNameY(Number(e.target.value))} className="w-full accent-[#D9FF3F]" />
+            <input type="range" min={35} max={75} value={nameY} onChange={(e) => setNameY(Number(e.target.value))} className="w-full accent-[#38BDF8]" />
           </div>
           <div className="flex gap-2">
-            {['#D9FF3F', '#FF4D2E', '#3E8E6E'].map((c) => (
+            {['#38BDF8', '#FF4D2E', '#3E8E6E'].map((c) => (
               <button key={c} type="button" onClick={() => setAccent(c)} className="w-7 h-7 rounded-full border border-white/30 cursor-pointer" style={{ backgroundColor: c }} aria-label={`Color ${c}`} />
             ))}
           </div>
@@ -361,14 +361,14 @@ export const AdminIdCardDesignerPage: React.FC = () => {
             <button type="button" onClick={() => setSide(side === 'front' ? 'back' : 'front')} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">
               Flip to {side === 'front' ? 'Back' : 'Front'}
             </button>
-            <button type="button" onClick={() => showToast('Simulated bulk ID card PDF pack generated for 50 colleges')} className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-4 py-2 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={() => showToast('Simulated bulk ID card PDF pack generated for 50 colleges')} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer">
               Bulk Export (Simulated)
             </button>
           </div>
         </div>
 
         <div className="lg:col-span-7 flex justify-center">
-          <div className="w-80 h-[470px] rounded-3xl bg-[#0D0D0D] text-[#F5F2EA] border-2 p-6 relative overflow-hidden shadow-2xl flex flex-col justify-between" style={{ borderColor: accent }}>
+          <div className="w-80 h-[470px] rounded-3xl bg-[#070D1F] text-[#F5F2EA] border-2 p-6 relative overflow-hidden shadow-2xl flex flex-col justify-between" style={{ borderColor: accent }}>
             {side === 'front' ? (
               <>
                 <div className="flex items-center justify-between">
@@ -383,7 +383,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
                   <p className="text-xs opacity-75">{col?.shortName}</p>
                   <p className="font-mono text-sm font-bold pt-1" style={{ color: accent }}>{person?.chestNumber}</p>
                 </div>
-                <div className="rounded-xl bg-white text-[#0D0D0D] p-2.5 text-center text-[10px] font-mono">
+                <div className="rounded-xl bg-white text-[#090D1F] p-2.5 text-center text-[10px] font-mono">
                   [ QR CODE PLACEHOLDER: {person?.chestNumber} ]
                 </div>
               </>
@@ -417,7 +417,7 @@ export const AdminAppealsPage: React.FC = () => {
       <div className="space-y-4">
         <h1 className="font-heading text-2xl font-bold">Appeals &amp; Participant Replacements</h1>
         {appeals.map((a) => (
-          <div key={a.id} className={cn('rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
+          <div key={a.id} className={cn('rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
             <div>
               <StatusBadge label={a.status.replace('_', ' ')} variant={a.status === 'approved' ? 'green' : a.status === 'rejected' ? 'danger' : 'gold'} />
               <h3 className="font-heading font-semibold mt-2">{a.title}</h3>
@@ -434,7 +434,7 @@ export const AdminAppealsPage: React.FC = () => {
       <div className="space-y-3">
         <h2 className="font-heading text-xl font-bold">Replacement Requests</h2>
         {replacements.map((r) => (
-          <div key={r.id} className={cn('rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
+          <div key={r.id} className={cn('rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
             <div>
               <StatusBadge label={r.status} variant={r.status === 'approved' ? 'green' : 'gold'} />
               <p className="text-sm font-semibold mt-2">{r.reason}</p>
@@ -475,18 +475,18 @@ export const AdminReportsPage: React.FC = () => {
         <p className="text-xs opacity-70 mt-1">CSV exports download real local data; PDF/Excel previews are simulated for Phase 01.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <button type="button" onClick={exportStandingsCsv} className="rounded-2xl border border-[#D9FF3F]/30 bg-[#D9FF3F]/15 p-5 text-left hover:bg-[#D9FF3F]/25 cursor-pointer">
-          <Download className="w-5 h-5 text-[#D9FF3F] mb-2" />
+        <button type="button" onClick={exportStandingsCsv} className="rounded-2xl border border-[#38BDF8]/30 bg-[#38BDF8]/15 p-5 text-left hover:bg-[#38BDF8]/25 cursor-pointer">
+          <Download className="w-5 h-5 text-[#38BDF8] mb-2" />
           <p className="font-heading font-semibold">College Points (Real CSV)</p>
           <p className="text-xs opacity-70 mt-1">Downloads 50-college standings</p>
         </button>
-        <button type="button" onClick={() => showToast('Simulated PDF Report Preview: Published Results')} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
-          <Download className="w-5 h-5 text-[#D9FF3F] mb-2" />
+        <button type="button" onClick={() => showToast('Simulated PDF Report Preview: Published Results')} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+          <Download className="w-5 h-5 text-[#38BDF8] mb-2" />
           <p className="font-heading font-semibold">Published Results (Simulated PDF)</p>
           <p className="text-xs opacity-70 mt-1">Demo preview notification</p>
         </button>
-        <button type="button" onClick={() => showToast('Simulated Bulk Certificates Generated')} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
-          <Download className="w-5 h-5 text-[#D9FF3F] mb-2" />
+        <button type="button" onClick={() => showToast('Simulated Bulk Certificates Generated')} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+          <Download className="w-5 h-5 text-[#38BDF8] mb-2" />
           <p className="font-heading font-semibold">Bulk Certificates (Simulated)</p>
           <p className="text-xs opacity-70 mt-1">{certificates.length} issued records</p>
         </button>
@@ -513,13 +513,13 @@ export const AdminSettingsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <h1 className="font-heading text-2xl font-bold">System Settings, Broadcasts &amp; Audit Logs</h1>
-      <form onSubmit={handleBroadcast} className={cn('rounded-2xl border p-5 space-y-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
+      <form onSubmit={handleBroadcast} className={cn('rounded-2xl border p-5 space-y-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
         <h2 className="font-heading font-semibold">Broadcast Live Announcement</h2>
         <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Announcement title..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
         <input type="text" required value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message for stages, TV display & dashboards..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-xl bg-[#D9FF3F] text-[#0D0D0D] px-4 py-2 text-xs font-semibold cursor-pointer">Send Broadcast</button>
+        <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer">Send Broadcast</button>
       </form>
-      <div className={cn('rounded-2xl border p-5 space-y-2', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#161616] border-[#D9FF3F]/18')}>
+      <div className={cn('rounded-2xl border p-5 space-y-2', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
         <h2 className="font-heading font-semibold mb-2">Immutable Audit Log (Demo)</h2>
         {auditLogs.map((l) => (
           <div key={l.id} className="text-xs py-2 border-b border-current/10 flex justify-between">
