@@ -131,25 +131,31 @@
   animation-play-state: paused;
 }
 
-/* Sleek dark translucent scrollbar for dashboard sidebars */
+/* Sleek dark translucent scrollbar across all pages and scrollable panels */
+*,
 .sidebar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+  scrollbar-color: rgba(148, 163, 184, 0.24) transparent;
 }
+*::-webkit-scrollbar,
 .sidebar-scroll::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 6px;
+  height: 6px;
 }
+*::-webkit-scrollbar-track,
 .sidebar-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
+*::-webkit-scrollbar-thumb,
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.24);
   border-radius: 9999px;
 }
+*::-webkit-scrollbar-thumb:hover,
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(56, 189, 248, 0.45);
 }
+*::-webkit-scrollbar-button,
 .sidebar-scroll::-webkit-scrollbar-button {
   display: none;
 }
