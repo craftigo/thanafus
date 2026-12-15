@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { supabase } from '@/utils/supabase'
+import { checkRenderBackendHealth } from '@/lib/api'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { OpeningCurtain } from '@/components/motion/OpeningCurtain'
@@ -106,6 +107,11 @@ const NotFoundPage: React.FC = () => (
 
 export function App() {
   useEffect(() => {
+    checkRenderBackendHealth().then((health) => {
+      if (health?.ok && import.meta.env.DEV) {
+        console.info('[Render API] Connected:', health)
+      }
+    })
     supabase
       .from('colleges')
       .select('id', { count: 'exact', head: true })
