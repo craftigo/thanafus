@@ -101,7 +101,11 @@ interface FestState {
   clearToast: () => void
 
   // Participants & Colleges
-  addParticipant: (input: Omit<Participant, 'id' | 'chestNumber' | 'individualPoints' | 'avatarSeed'>) => Participant
+  addParticipant: (
+    input: Omit<Participant, 'id' | 'chestNumber' | 'individualPoints' | 'avatarSeed'> & {
+      chestNumber?: string
+    }
+  ) => Participant
   updateParticipant: (id: string, patch: Partial<Participant>) => void
   deleteParticipant: (id: string) => void
   toggleCheckIn: (chestOrId: string) => Participant | null
@@ -272,10 +276,11 @@ export const useFestStore = create<FestState>()(
         const nextNum = 101 + state.participants.length
         const parts = input.fullName.trim().split(/\s+/)
         const avatarSeed = `${parts[0]?.[0] ?? 'T'}${parts[1]?.[0] ?? 'H'}`.toUpperCase()
+        const customChest = input.chestNumber?.trim().toUpperCase()
         const created: Participant = {
           ...input,
           id: `part-${Date.now()}`,
-          chestNumber: `TH-${nextNum}`,
+          chestNumber: customChest || `TF-${nextNum}`,
           avatarSeed,
           individualPoints: 0,
         }

@@ -140,38 +140,52 @@ export const LeaderParticipantsPage: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [csvPreview, setCsvPreview] = useState<string[]>([])
   const [fullName, setFullName] = useState('')
-  const [course, setCourse] = useState('B.A. Literature')
-  const [gender, setGender] = useState<'Male' | 'Female'>('Female')
-  const [email, setEmail] = useState('')
+  const [ageCategory, setAgeCategory] = useState<'junior' | 'senior' | 'general'>('junior')
+  const [memberId, setMemberId] = useState('')
+  const [photoName, setPhotoName] = useState('')
+  const [photoUrl, setPhotoUrl] = useState('')
   const updateParticipant = useFestStore((s) => s.updateParticipant)
 
   const myRoster = participants.filter((p) => p.collegeId === currentCollegeId)
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!fullName.trim()) return
+    if (!fullName.trim() || !memberId.trim()) return
+    const cleanChest = memberId.trim().toUpperCase()
+    const categoryLabel =
+      ageCategory === 'junior' ? 'Junior' : ageCategory === 'senior' ? 'Senior' : 'General'
     if (editingId) {
-      updateParticipant(editingId, { fullName, gender, course, email: email || 'student@demo.thanafus.edu' })
+      updateParticipant(editingId, {
+        fullName: fullName.trim(),
+        ageCategory,
+        course: categoryLabel,
+        chestNumber: cleanChest,
+        ...(photoUrl ? { photoUrl } : {}),
+      })
       setEditingId(null)
     } else {
       addParticipant({
-        fullName,
-        gender,
-        dob: '2004-06-15',
-        phone: '+91 98000 55500',
-        email: email || 'student@demo.thanafus.edu',
+        fullName: fullName.trim(),
+        chestNumber: cleanChest,
+        gender: 'Male',
+        dob: '2006-01-01',
+        phone: '',
+        email: '',
         collegeId: currentCollegeId,
-        course,
-        academicYear: '2nd Year',
-        ageCategory: 'senior',
+        course: categoryLabel,
+        academicYear: categoryLabel,
+        ageCategory,
         verified: true,
         idCardUploaded: true,
         bonafideUploaded: true,
         checkedIn: false,
+        ...(photoUrl ? { photoUrl } : {}),
       })
     }
     setFullName('')
-    setEmail('')
+    setMemberId('')
+    setPhotoName('')
+    setPhotoUrl('')
     setOpenAdd(false)
   }
 
@@ -209,10 +223,18 @@ export const LeaderParticipantsPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => { setEditingId(null); setFullName(''); setEmail(''); setOpenAdd(true) }}
+            onClick={() => {
+              setEditingId(null)
+              setFullName('')
+              setAgeCategory('junior')
+              setMemberId('')
+              setPhotoName('')
+              setPhotoUrl('')
+              setOpenAdd(true)
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Add Participant
+            <Plus className="w-4 h-4" /> Add Member
           </button>
         </div>
       </div>
@@ -242,9 +264,10 @@ export const LeaderParticipantsPage: React.FC = () => {
                 onClick={() => {
                   setEditingId(p.id)
                   setFullName(p.fullName)
-                  setCourse(p.course)
-                  setGender(p.gender === 'Male' ? 'Male' : 'Female')
-                  setEmail(p.email)
+                  setAgeCategory(p.ageCategory === 'senior' ? 'senior' : p.ageCategory === 'general' ? 'general' : 'junior')
+                  setMemberId(p.chestNumber)
+                  setPhotoName('')
+                  setPhotoUrl(p.photoUrl || '')
                   setOpenAdd(true)
                 }}
                 className="rounded-lg border border-current/20 px-2 py-1 text-[11px] cursor-pointer"
@@ -259,20 +282,82 @@ export const LeaderParticipantsPage: React.FC = () => {
         ))}
       </div>
 
-      <Modal open={openAdd} onClose={() => setOpenAdd(false)} title="Add Fictional Participant" light={light}>
+      <Modal open={openAdd} onClose={() => setOpenAdd(false)} title={editingId ? 'Edit Team Member' : 'Add New Team Member'} light={light}>
         <form onSubmit={handleAdd} className="space-y-4">
-          <input type="text" required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full Name" className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
-          <div className="grid grid-cols-2 gap-3">
-            <select value={gender} onChange={(e) => setGender(e.target.value as 'Male' | 'Female')} className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm">
-              <option value="Female" className="text-black">Female</option>
-              <option value="Male" className="text-black">Male</option>
-            </select>
-            <input type="text" value={course} onChange={(e) => setCourse(e.target.value)} placeholder="Course" className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold opacity-85">Full Name *</label>
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Your Name"
+                className="w-full rounded-xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#38BDF8]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold opacity-85">Category *</label>
+              <CustomSelect
+                value={ageCategory}
+                onChange={(v) => setAgeCategory(v as 'junior' | 'senior' | 'general')}
+                ariaLabel="Category"
+                options={[
+                  { value: 'junior', label: 'Junior' },
+                  { value: 'senior', label: 'Senior' },
+                  { value: 'general', label: 'General' },
+                ]}
+              />
+            </div>
           </div>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (fictional)" className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
-          <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#090D1F] py-2.5 text-xs font-semibold cursor-pointer">
-            Save Participant
-          </button>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold opacity-85">Member ID *</label>
+            <input
+              type="text"
+              required
+              value={memberId}
+              onChange={(e) => setMemberId(e.target.value.toUpperCase())}
+              placeholder="e.g. B302"
+              className="w-full rounded-xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm font-mono uppercase focus:outline-none focus:border-[#38BDF8]"
+            />
+            <p className="text-[11px] opacity-60">Enter a unique member ID for this member</p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold opacity-85">Profile Photo (Optional)</label>
+            <div className="rounded-xl border border-current/20 bg-white/[0.04] px-3 py-2 flex items-center gap-3">
+              <label className="rounded-lg bg-white text-[#33359B] px-3 py-1.5 text-xs font-bold cursor-pointer hover:bg-slate-100 transition shrink-0">
+                Choose File
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    setPhotoName(file.name)
+                    const reader = new FileReader()
+                    reader.onload = () => setPhotoUrl(String(reader.result || ''))
+                    reader.readAsDataURL(file)
+                  }}
+                />
+              </label>
+              <span className="text-xs opacity-70 truncate">
+                {photoName || 'No file chosen'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              className="rounded-xl bg-[#38BDF8] hover:brightness-110 text-[#090D1F] px-5 py-2.5 text-xs font-extrabold cursor-pointer transition"
+            >
+              {editingId ? 'Save Member' : 'Add Member'}
+            </button>
+          </div>
         </form>
       </Modal>
     </div>

@@ -64,6 +64,7 @@ export interface Participant {
   bonafideUploaded: boolean
   checkedIn: boolean
   avatarSeed: string
+  photoUrl?: string
   individualPoints: number
 }
 
