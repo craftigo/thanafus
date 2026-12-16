@@ -368,6 +368,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const events = useFestStore((s) => s.events)
   const participants = useFestStore((s) => s.participants)
+  const registrations = useFestStore((s) => s.registrations)
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
   const submitRegistration = useFestStore((s) => s.submitRegistration)
 
@@ -386,6 +387,32 @@ export const LeaderRegisterEventPage: React.FC = () => {
     return <div className="p-6 text-sm text-slate-400">No events available for registration yet.</div>
   }
   const myRoster = participants.filter((p) => p.collegeId === currentCollegeId)
+  const isHifzEvent = (title: string) => /\bhifz\b/i.test(title)
+  const collegeAlreadyEntered = registrations.some(
+    (r) => r.eventId === event.id && r.collegeId === currentCollegeId && r.status !== 'rejected'
+  )
+
+  const getStudentQuota = (pid: string) => {
+    const sRegs = registrations.filter((r) => r.status !== 'rejected' && r.participantIds.includes(pid))
+    const indCount = sRegs.filter((r) => events.find((e) => e.id === r.eventId)?.participationType === 'individual').length
+    const grpCount = sRegs.filter((r) => {
+      const ev = events.find((e) => e.id === r.eventId)
+      return ev && ev.participationType !== 'individual'
+    }).length
+    const hasHifz = sRegs.some((r) => {
+      const ev = events.find((e) => e.id === r.eventId)
+      return ev ? isHifzEvent(ev.title) : false
+    })
+    let blockedReason: string | null = null
+    if (event.participationType === 'individual' && indCount >= 4) {
+      blockedReason = 'Max 4 Individual limit reached'
+    } else if (event.participationType !== 'individual' && grpCount >= 3) {
+      blockedReason = 'Max 3 Group limit reached'
+    } else if (isHifzEvent(event.title) && hasHifz) {
+      blockedReason = 'Max 1 Hifz item limit reached'
+    }
+    return { indCount, grpCount, hasHifz, blockedReason }
+  }
 
   const toggleParticipant = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -421,7 +448,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
           <div className="py-8 text-center space-y-3">
             <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
             <h2 className="font-heading text-xl font-bold">Registration Submitted to Admin</h2>
-            <p className="text-xs opacity-75">Switch to Super Admin → Registrations to approve this entry.</p>
+            <p className="text-xs opacity-75">Your entry is now pending Super Admin verification and approval.</p>
             <button type="button" onClick={() => { setSuccess(false); setStep(1) }} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer">
               Register Another
             </button>
@@ -481,10 +508,23 @@ export const LeaderRegisterEventPage: React.FC = () => {
                 />
                 <div className="rounded-xl bg-current/5 p-4 text-xs space-y-1.5">
                   <p><strong>Required Members:</strong> {event.minMembers} to {event.maxMembers}</p>
-                  <p><strong>Max Entries / College:</strong> {event.maxEntriesPerCollege}</p>
-                  <p><strong>Rules:</strong> {event.rules.join(' ')}</p>
+                  <p><strong>College Entry Limit:</strong> 1 entry per college per item</p>
+                  <p><strong>General Rules:</strong> Max 4 Individual &amp; 3 Group items per student • Max 1 Hifz item per student</p>
+                  <p><strong>Item Rules:</strong> {event.rules.join(' ')}</p>
                 </div>
-                <button type="button" onClick={() => setStep(2)} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer">Next: Select Participants →</button>
+                {collegeAlreadyEntered && (
+                  <div className="rounded-xl border border-[#E45231]/40 bg-[#E45231]/10 p-3 text-xs text-[#FF6B4A] font-medium">
+                    Your college has already submitted an entry for <strong>{event.title}</strong>. Only 1 entry per college is allowed.
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={collegeAlreadyEntered}
+                  onClick={() => setStep(2)}
+                  className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Next: Select Participants →
+                </button>
               </div>
             )}
 
@@ -497,15 +537,43 @@ export const LeaderRegisterEventPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
                   {myRoster.map((p) => {
                     const checked = selectedIds.includes(p.id)
+                    const quota = getStudentQuota(p.id)
+                    const disabled = !checked && Boolean(quota.blockedReason)
                     return (
                       <button
                         key={p.id}
                         type="button"
+                        disabled={disabled}
                         onClick={() => toggleParticipant(p.id)}
-                        className={cn('rounded-xl border p-3 text-left text-xs cursor-pointer', checked ? 'border-[#38BDF8] bg-[#38BDF8]/15' : 'border-current/15')}
+                        className={cn(
+                          'rounded-xl border p-3 text-left text-xs transition',
+                          checked
+                            ? 'border-[#38BDF8] bg-[#38BDF8]/15 cursor-pointer'
+                            : disabled
+                              ? 'border-[#E45231]/30 bg-[#E45231]/5 opacity-60 cursor-not-allowed'
+                              : 'border-current/15 cursor-pointer hover:border-white/30'
+                        )}
                       >
-                        <p className="font-semibold">{p.fullName}</p>
-                        <p className="opacity-65">{p.chestNumber} • {p.course}</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold">{p.fullName}</span>
+                          <span className="font-mono text-[10px] opacity-75">{p.chestNumber}</span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] opacity-75">
+                          <span>Ind: {quota.indCount}/4</span>
+                          <span>•</span>
+                          <span>Grp: {quota.grpCount}/3</span>
+                          {quota.hasHifz && (
+                            <>
+                              <span>•</span>
+                              <span className="text-[#F4A629] font-semibold">Hifz: 1/1</span>
+                            </>
+                          )}
+                        </div>
+                        {quota.blockedReason && (
+                          <p className="mt-1 text-[10px] font-semibold text-[#FF6B4A]">
+                            {quota.blockedReason}
+                          </p>
+                        )}
                       </button>
                     )
                   })}

@@ -35,7 +35,19 @@ const PUBLIC_NAV = [
 export const PublicLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { pathname } = useLocation()
-  const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
+  const authenticatedRole = useFestStore((s) => s.authenticatedRole)
+  const dashboardTo =
+    authenticatedRole === 'super_admin'
+      ? '/admin'
+      : authenticatedRole === 'college_leader'
+        ? '/leader'
+        : authenticatedRole === 'judge'
+          ? '/judge'
+          : authenticatedRole === 'media_team'
+            ? '/media'
+            : authenticatedRole === 'coordinator'
+              ? '/coordinator'
+              : '/participant'
 
   return (
     <LenisProvider>
@@ -75,13 +87,15 @@ export const PublicLayout: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <Link
-                to={lockedCollegeSession ? '/leader' : '/admin'}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 px-3.5 py-2 text-xs font-semibold text-white transition"
-              >
-                <User className="w-3.5 h-3.5 text-[#38BDF8]" />
-                <span>Profile</span>
-              </Link>
+              {authenticatedRole && (
+                <Link
+                  to={dashboardTo}
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 px-3.5 py-2 text-xs font-semibold text-white transition"
+                >
+                  <User className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>Dashboard</span>
+                </Link>
+              )}
               <Link
                 to="/login"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#E85432] hover:bg-[#d14727] text-white px-4 py-2 text-xs font-bold shadow transition"

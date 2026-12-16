@@ -54,8 +54,10 @@ export interface ScheduleConflict {
 }
 
 interface FestState {
-  // Demo session state
+  // Session state
   currentRole: DemoRole
+  authenticatedRole: DemoRole | null
+  authenticatedUsername: string | null
   currentCollegeId: string
   lockedCollegeSession: string | null
   currentJudgeId: string
@@ -92,8 +94,10 @@ interface FestState {
   // Actions
   setRole: (role: DemoRole) => void
   setCurrentCollege: (collegeId: string) => void
+  loginAdminSession: (username: string) => void
   loginCollegeSession: (collegeId: string) => void
   logoutCollegeSession: () => void
+  logoutSession: () => void
   setCurrentJudge: (judgeId: string) => void
   setDashboardTheme: (theme: 'dark' | 'light') => void
   toggleRegistrationOpen: () => void
@@ -193,6 +197,8 @@ function recalculateColleges(colleges: College[], scores: ScoreEntry[], penaltie
 
 const getInitialState = () => ({
   currentRole: 'super_admin' as DemoRole,
+  authenticatedRole: null as DemoRole | null,
+  authenticatedUsername: null as string | null,
   currentCollegeId: 'col-1',
   lockedCollegeSession: null as string | null,
   currentJudgeId: 'jdg-1',
@@ -250,16 +256,37 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           currentCollegeId: state.lockedCollegeSession ?? collegeId,
         })),
-      loginCollegeSession: (collegeId) =>
+      loginAdminSession: (username) =>
         set({
-          lockedCollegeSession: collegeId,
-          currentCollegeId: collegeId,
-          currentRole: 'college_leader',
+          authenticatedRole: 'super_admin',
+          authenticatedUsername: username,
+          lockedCollegeSession: null,
+          currentRole: 'super_admin',
+        }),
+      loginCollegeSession: (collegeId) =>
+        set((state) => {
+          const col = state.colleges.find((c) => c.id === collegeId)
+          return {
+            authenticatedRole: 'college_leader',
+            authenticatedUsername: col?.username || col?.code || collegeId,
+            lockedCollegeSession: collegeId,
+            currentCollegeId: collegeId,
+            currentRole: 'college_leader',
+          }
         }),
       logoutCollegeSession: () =>
         set({
+          authenticatedRole: null,
+          authenticatedUsername: null,
           lockedCollegeSession: null,
-          toastMessage: 'Signed out of College Leader session',
+          toastMessage: 'Signed out successfully',
+        }),
+      logoutSession: () =>
+        set({
+          authenticatedRole: null,
+          authenticatedUsername: null,
+          lockedCollegeSession: null,
+          toastMessage: 'Signed out successfully',
         }),
       setCurrentJudge: (judgeId) => set({ currentJudgeId: judgeId }),
       setDashboardTheme: (dashboardTheme) => set({ dashboardTheme }),
@@ -332,16 +359,62 @@ export const useFestStore = create<FestState>()(
         const existingCollegeEntries = state.registrations.filter(
           (r) => r.eventId === reg.eventId && r.collegeId === reg.collegeId && r.status !== 'rejected'
         )
-        if (existingCollegeEntries.length >= event.maxEntriesPerCollege) {
+        if (existingCollegeEntries.length >= 1) {
           return {
             ok: false,
-            error: `College limit reached: maximum ${event.maxEntriesPerCollege} entr${event.maxEntriesPerCollege === 1 ? 'y' : 'ies'} allowed for ${event.title}.`,
+            error: `College Entry Limit: Maximum 1 entry per college is allowed for ${event.title}.`,
           }
         }
         if (reg.participantIds.length < event.minMembers || reg.participantIds.length > event.maxMembers) {
           return {
             ok: false,
             error: `Requires between ${event.minMembers} and ${event.maxMembers} participant(s).`,
+          }
+        }
+
+        const isHifzEvent = (title: string) => /\bhifz\b/i.test(title)
+        const targetIsIndividual = event.participationType === 'individual'
+        const targetIsHifz = isHifzEvent(event.title)
+
+        for (const pid of reg.participantIds) {
+          const student = state.participants.find((p) => p.id === pid)
+          const studentLabel = student ? `${student.fullName} (${student.chestNumber})` : pid
+          const studentRegs = state.registrations.filter(
+            (r) => r.status !== 'rejected' && r.participantIds.includes(pid)
+          )
+
+          const indCount = studentRegs.filter((r) => {
+            const ev = state.events.find((e) => e.id === r.eventId)
+            return ev?.participationType === 'individual'
+          }).length
+          const grpCount = studentRegs.filter((r) => {
+            const ev = state.events.find((e) => e.id === r.eventId)
+            return ev && ev.participationType !== 'individual'
+          }).length
+
+          if (targetIsIndividual && indCount >= 4) {
+            return {
+              ok: false,
+              error: `Max Items Rule: ${studentLabel} has already reached the maximum limit of 4 Individual items.`,
+            }
+          }
+          if (!targetIsIndividual && grpCount >= 3) {
+            return {
+              ok: false,
+              error: `Max Items Rule: ${studentLabel} has already reached the maximum limit of 3 Group items.`,
+            }
+          }
+          if (targetIsHifz) {
+            const hasHifz = studentRegs.some((r) => {
+              const ev = state.events.find((e) => e.id === r.eventId)
+              return ev ? isHifzEvent(ev.title) : false
+            })
+            if (hasHifz) {
+              return {
+                ok: false,
+                error: `Hifz Restriction: ${studentLabel} is already registered in another Hifz item (max 1 Hifz item per student).`,
+              }
+            }
           }
         }
 

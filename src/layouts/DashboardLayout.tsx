@@ -16,6 +16,7 @@ import {
   Gavel,
   Home,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
   PanelLeftClose,
@@ -114,9 +115,9 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const dashboardTheme = useFestStore((s) => s.dashboardTheme)
   const setDashboardTheme = useFestStore((s) => s.setDashboardTheme)
   const setRole = useFestStore((s) => s.setRole)
+  const authenticatedRole = useFestStore((s) => s.authenticatedRole)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
-  const logoutCollegeSession = useFestStore((s) => s.logoutCollegeSession)
-  const resetDemoData = useFestStore((s) => s.resetDemoData)
+  const logoutSession = useFestStore((s) => s.logoutSession)
   const announcements = useFestStore((s) => s.announcements)
 
   const [collapsed, setCollapsed] = useState(false)
@@ -129,12 +130,20 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const navItems = ROLE_NAV[role]
 
   useEffect(() => {
+    if (!authenticatedRole) {
+      navigate('/login', { replace: true })
+      return
+    }
     if (lockedCollegeSession && role !== 'college_leader') {
       navigate('/leader', { replace: true })
       return
     }
+    if (authenticatedRole !== 'super_admin' && role !== authenticatedRole) {
+      navigate(ROLE_LABELS[authenticatedRole].home, { replace: true })
+      return
+    }
     setRole(role)
-  }, [role, setRole, lockedCollegeSession, navigate])
+  }, [role, setRole, authenticatedRole, lockedCollegeSession, navigate])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -220,16 +229,17 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
             <Home className="w-4 h-4 shrink-0" />
             {!collapsed && <span>Public Website</span>}
           </Link>
-          {!lockedCollegeSession && (
-            <button
-              type="button"
-              onClick={resetDemoData}
-              className="w-full flex items-center gap-3 rounded-xl px-3 py-2 text-xs text-[#AD6246] hover:bg-[#AD6246]/10 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4 shrink-0" />
-              {!collapsed && <span>Reset Demo Data</span>}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              logoutSession()
+              navigate('/login')
+            }}
+            className="w-full flex items-center gap-3 rounded-xl px-3 py-2 text-xs text-[#FF6B4A] hover:bg-[#E45231]/10 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            {!collapsed && <span>Sign Out</span>}
+          </button>
         </div>
       </aside>
 
@@ -271,7 +281,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
               </kbd>
             </button>
 
-            {!lockedCollegeSession ? (
+            {authenticatedRole === 'super_admin' && !lockedCollegeSession ? (
               <CustomSelect
                 value={role}
                 onChange={(val) => {
@@ -290,12 +300,12 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
               <button
                 type="button"
                 onClick={() => {
-                  logoutCollegeSession()
+                  logoutSession()
                   navigate('/login')
                 }}
                 className="rounded-xl border border-[#E45231]/40 bg-[#E45231]/10 hover:bg-[#E45231]/20 px-3 py-1.5 text-xs font-bold text-[#FF6B4A] cursor-pointer transition"
               >
-                Logout
+                Sign Out
               </button>
             )}
 
