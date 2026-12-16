@@ -1,27 +1,85 @@
 import React, { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { AlertCircle, CheckCircle2, Download, Lock, RotateCcw, ScanLine, ShieldAlert, Unlock } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Download, Eye, Lock, Pencil, RotateCcw, Save, ScanLine, ShieldAlert, Trash2, Unlock } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { downloadCsvFile } from '@/utils/export'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { Modal } from '@/components/ui/Modal'
+import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
+
+const GRADE_PTS: Record<string, number> = { '': 0, A: 5, B: 3, C: 1 }
 
 export const AdminResultsPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const events = useFestStore((s) => s.events)
   const scores = useFestStore((s) => s.scores)
+  const registrations = useFestStore((s) => s.registrations)
+  const participants = useFestStore((s) => s.participants)
+  const colleges = useFestStore((s) => s.colleges)
+  const judges = useFestStore((s) => s.judges)
   const publishEventResults = useFestStore((s) => s.publishEventResults)
   const lockEventScores = useFestStore((s) => s.lockEventScores)
   const unlockEventScores = useFestStore((s) => s.unlockEventScores)
+  const updateScoreEntry = useFestStore((s) => s.updateScoreEntry)
+  const deleteScoreEntry = useFestStore((s) => s.deleteScoreEntry)
+
+  const [filter, setFilter] = useState<'all' | 'scored' | 'published' | 'unpublished'>('all')
+  const [inspectEventId, setInspectEventId] = useState<string | null>(null)
+
+  const filteredEvents = events.filter((ev) => {
+    const count = scores.filter((s) => s.eventId === ev.id).length
+    if (filter === 'scored') return count > 0
+    if (filter === 'published') return ev.resultsPublished
+    if (filter === 'unpublished') return !ev.resultsPublished
+    return true
+  })
+
+  const inspectEvent = events.find((e) => e.id === inspectEventId)
+  const inspectScores = inspectEvent ? scores.filter((s) => s.eventId === inspectEvent.id) : []
+
+  const calcPoints = (isGroup: boolean, grade: string, posStr: string) => {
+    const gp = GRADE_PTS[grade] || 0
+    const pMap: Record<string, number> = isGroup
+      ? { '': 0, '1': 10, '2': 5, '3': 3 }
+      : { '': 0, '1': 5, '2': 3, '3': 1 }
+    return gp + (pMap[posStr] || 0)
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl font-bold">Scoring &amp; Result Publication</h1>
-        <p className="text-xs opacity-70 mt-1">Lock, unlock, or publish event results. Publishing automatically recalculates the 50-college leaderboard.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl font-bold">Scoring &amp; Result Publication</h1>
+          <p className="text-xs opacity-70 mt-1">
+            Inspect judge-submitted scores, edit grades/positions, lock, or publish results. Publishing recalculates the {colleges.length}-college leaderboard.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 rounded-xl bg-white/[0.04] border border-white/10 p-1">
+          {([
+            { id: 'all', label: `All (${events.length})` },
+            { id: 'scored', label: `Has Scores (${events.filter((e) => scores.some((s) => s.eventId === e.id)).length})` },
+            { id: 'published', label: 'Published' },
+            { id: 'unpublished', label: 'Unpublished' },
+          ] as const).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={cn(
+                'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition',
+                filter === tab.id ? 'bg-[#38BDF8] text-[#090D1F]' : 'text-slate-300 hover:text-white'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
+
       <div className="space-y-3">
-        {events.map((ev) => {
+        {filteredEvents.map((ev) => {
           const evScores = scores.filter((s) => s.eventId === ev.id)
           const isLocked = evScores.some((s) => s.status === 'locked' || s.status === 'published')
           return (
@@ -38,9 +96,20 @@ export const AdminResultsPage: React.FC = () => {
                   <StatusBadge label={ev.resultsPublished ? 'Published' : 'Unpublished'} variant={ev.resultsPublished ? 'green' : 'gold'} />
                 </div>
                 <h3 className="font-heading font-semibold text-base mt-1">{ev.title}</h3>
-                <p className="text-xs opacity-65">{evScores.length} scored entries</p>
+                <p className="text-xs opacity-65">
+                  {evScores.length} scored {evScores.length === 1 ? 'entry' : 'entries'}
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setInspectEventId(ev.id)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1D9FD8]/40 bg-[#1D9FD8]/15 text-[#38BDF8] px-3 py-1.5 text-xs font-semibold cursor-pointer hover:bg-[#1D9FD8]/25 transition"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <Pencil className="w-3 h-3" />
+                  <span>View / Edit Scores ({evScores.length})</span>
+                </button>
                 {isLocked ? (
                   <button
                     type="button"
@@ -73,6 +142,142 @@ export const AdminResultsPage: React.FC = () => {
           )
         })}
       </div>
+
+      {/* Inspect & Edit Judge Scores Modal */}
+      <Modal
+        open={Boolean(inspectEvent)}
+        onClose={() => setInspectEventId(null)}
+        title={inspectEvent ? `${inspectEvent.code} — ${inspectEvent.title}` : 'Judge Scores'}
+        subtitle="Review judge-submitted grades, positions, remarks & edit directly"
+        light={light}
+      >
+        {inspectEvent && (
+          <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+            {inspectScores.length === 0 ? (
+              <p className="text-xs text-slate-400 py-8 text-center">
+                No judge scores submitted for this program yet.
+              </p>
+            ) : (
+              inspectScores.map((sc) => {
+                const reg = registrations.find((r) => r.id === sc.registrationId)
+                const col = colleges.find((c) => c.id === sc.collegeId)
+                const judge = judges.find((j) => j.id === sc.judgeId)
+                const names = (reg?.participantIds || [])
+                  .map((pid) => participants.find((p) => p.id === pid)?.fullName)
+                  .filter(Boolean)
+                  .join(', ')
+                const isGroup = inspectEvent.participationType === 'group'
+
+                return (
+                  <div
+                    key={sc.id}
+                    className="rounded-2xl border border-white/10 bg-[#081026] p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-[#38BDF8]">
+                            Code {sc.codeLetter}
+                          </span>
+                          <span className="text-xs font-bold text-white">
+                            {names || reg?.teamName || 'Participant'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {col?.name || sc.collegeId} • Judge: <strong className="text-[#F4A629]">{judge?.name || sc.judgeId}</strong> • Updated {sc.updatedAt}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-lg bg-[#1D9FD8]/20 px-2.5 py-1 text-xs font-extrabold text-[#38BDF8]">
+                          {sc.pointsAwarded} pts
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => deleteScoreEntry(sc.id)}
+                          className="rounded-lg bg-rose-500/20 text-rose-400 p-1.5 cursor-pointer"
+                          aria-label="Delete score"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
+                          Grade
+                        </label>
+                        <CustomSelect
+                          value={sc.grade || ''}
+                          onChange={(val) => {
+                            const nextGrade = val as '' | 'A' | 'B' | 'C'
+                            const posStr = sc.position ? String(sc.position) : ''
+                            const pts = calcPoints(isGroup, nextGrade, posStr)
+                            updateScoreEntry(sc.id, {
+                              grade: nextGrade || undefined,
+                              totalScore: pts,
+                              pointsAwarded: pts,
+                            })
+                          }}
+                          options={[
+                            { value: '', label: 'No Grade' },
+                            { value: 'A', label: 'Grade A (+5)' },
+                            { value: 'B', label: 'Grade B (+3)' },
+                            { value: 'C', label: 'Grade C (+1)' },
+                          ]}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
+                          Position / Place
+                        </label>
+                        <CustomSelect
+                          value={sc.position ? String(sc.position) : ''}
+                          onChange={(val) => {
+                            const pts = calcPoints(isGroup, sc.grade || '', val)
+                            updateScoreEntry(sc.id, {
+                              position: val ? (Number(val) as 1 | 2 | 3) : undefined,
+                              totalScore: pts,
+                              pointsAwarded: pts,
+                            })
+                          }}
+                          options={[
+                            { value: '', label: 'No Position' },
+                            { value: '1', label: `1st Place (+${isGroup ? 10 : 5})` },
+                            { value: '2', label: `2nd Place (+${isGroup ? 5 : 3})` },
+                            { value: '3', label: `3rd Place (+${isGroup ? 3 : 1})` },
+                          ]}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
+                          Remarks / Judge Note
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            defaultValue={sc.remarks}
+                            onBlur={(e) => {
+                              if (e.target.value !== sc.remarks) {
+                                updateScoreEntry(sc.id, { remarks: e.target.value })
+                              }
+                            }}
+                            placeholder="Remarks..."
+                            className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white"
+                          />
+                          <Save className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

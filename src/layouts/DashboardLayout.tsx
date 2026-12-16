@@ -53,6 +53,7 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
     { label: 'Colleges (50)', to: '/admin/colleges', icon: Building2 },
     { label: 'Users & Roles', to: '/admin/users', icon: Users },
     { label: 'Events & Rules', to: '/admin/events', icon: Trophy },
+    { label: 'Participation Limits', to: '/admin/limits', icon: ShieldAlert },
     { label: 'Registrations', to: '/admin/registrations', icon: ClipboardList },
     { label: 'Schedule & Conflicts', to: '/admin/schedule', icon: Calendar },
     { label: 'Judges', to: '/admin/judges', icon: Gavel },
@@ -128,6 +129,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
 
   const light = dashboardTheme === 'light'
   const navItems = ROLE_NAV[role]
+  const hideSidebar = role === 'judge'
 
   useEffect(() => {
     if (!authenticatedRole) {
@@ -166,13 +168,14 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
       )}
     >
       {/* Desktop Sidebar — sticky full-height */}
-      <aside
-        className={cn(
-          'hidden lg:flex flex-col border-r shrink-0 sticky top-0 h-screen overflow-hidden transition-all duration-300',
-          collapsed ? 'w-[76px]' : 'w-64',
-          light ? 'bg-white border-slate-200' : 'bg-[#091229]/95 border-white/10 backdrop-blur-xl'
-        )}
-      >
+      {!hideSidebar && (
+        <aside
+          className={cn(
+            'hidden lg:flex flex-col border-r shrink-0 sticky top-0 h-screen overflow-hidden transition-all duration-300',
+            collapsed ? 'w-[76px]' : 'w-64',
+            light ? 'bg-white border-slate-200' : 'bg-[#091229]/95 border-white/10 backdrop-blur-xl'
+          )}
+        >
         <div className="p-4 flex items-center justify-between border-b border-current/10">
           {!collapsed && (
             <Link to="/" className="flex items-center gap-2.5">
@@ -242,6 +245,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
           </button>
         </div>
       </aside>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">

@@ -53,6 +53,30 @@ export interface ScheduleConflict {
   message: string
 }
 
+export interface ParticipationLimits {
+  maxIndividualPerStudent: number
+  maxGroupPerStudent: number
+  maxHifzPerStudent: number
+  maxEntriesPerCollegePerItem: number
+  categories: {
+    junior: { stageIndividual: number; stageGroup: number; nonStageIndividual: number; nonStageGroup: number }
+    senior: { stageIndividual: number; stageGroup: number; nonStageIndividual: number; nonStageGroup: number }
+    general: { stageIndividual: number; stageGroup: number; nonStageIndividual: number; nonStageGroup: number }
+  }
+}
+
+const DEFAULT_PARTICIPATION_LIMITS: ParticipationLimits = {
+  maxIndividualPerStudent: 4,
+  maxGroupPerStudent: 3,
+  maxHifzPerStudent: 1,
+  maxEntriesPerCollegePerItem: 1,
+  categories: {
+    junior: { stageIndividual: 4, stageGroup: 0, nonStageIndividual: 4, nonStageGroup: 0 },
+    senior: { stageIndividual: 4, stageGroup: 0, nonStageIndividual: 4, nonStageGroup: 0 },
+    general: { stageIndividual: 4, stageGroup: 3, nonStageIndividual: 4, nonStageGroup: 3 },
+  },
+}
+
 interface FestState {
   // Session state
   currentRole: DemoRole
@@ -65,6 +89,7 @@ interface FestState {
   dashboardTheme: 'dark' | 'light'
   registrationOpen: boolean
   registrationDeadline: string
+  participationLimits: ParticipationLimits
   toastMessage: string | null
 
   // Domain entities
@@ -96,11 +121,16 @@ interface FestState {
   setCurrentCollege: (collegeId: string) => void
   loginAdminSession: (username: string) => void
   loginCollegeSession: (collegeId: string) => void
+  loginJudgeSession: (judgeId: string, username: string) => void
   logoutCollegeSession: () => void
   logoutSession: () => void
   setCurrentJudge: (judgeId: string) => void
+  addJudge: (input: { name: string; email: string; phone: string; password: string }) => Judge
+  updateJudge: (id: string, patch: Partial<Judge>) => void
+  deleteJudge: (id: string) => void
   setDashboardTheme: (theme: 'dark' | 'light') => void
   toggleRegistrationOpen: () => void
+  updateParticipationLimits: (patch: Partial<ParticipationLimits>) => void
   showToast: (msg: string) => void
   clearToast: () => void
 
@@ -115,7 +145,12 @@ interface FestState {
   toggleCheckIn: (chestOrId: string) => Participant | null
   updateCollegeStatus: (collegeId: string, status: College['status']) => void
   addCollege: (input: { name: string; shortName: string; city: string; district: string; principal: string; leaderName: string }) => void
+  updateCollege: (collegeId: string, patch: Partial<College>) => void
+  deleteCollege: (collegeId: string) => void
   extendCollegeDeadline: (collegeId: string, untilDate: string) => void
+  addEvent: (input: Omit<EventItem, 'id'>) => void
+  updateEvent: (eventId: string, patch: Partial<EventItem>) => void
+  deleteEvent: (eventId: string) => void
 
   // Users, Tickets, Incidents & Stage Calls
   addUser: (user: Omit<DemoUserAccount, 'id' | 'lastActive'>) => void
@@ -130,6 +165,7 @@ interface FestState {
 
   // Registrations
   submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
+  deleteRegistration: (regId: string) => void
   reviewRegistration: (regId: string, status: 'approved' | 'rejected', remarks?: string) => void
 
   // Scheduling & Conflict Detection
@@ -138,6 +174,8 @@ interface FestState {
 
   // Judging & Scoring
   saveScore: (entry: Omit<ScoreEntry, 'id' | 'updatedAt'>) => void
+  updateScoreEntry: (scoreId: string, patch: Partial<ScoreEntry>) => void
+  deleteScoreEntry: (scoreId: string) => void
   lockEventScores: (eventId: string) => void
   unlockEventScores: (eventId: string) => void
   publishEventResults: (eventId: string, publish: boolean) => void
@@ -206,6 +244,7 @@ const getInitialState = () => ({
   dashboardTheme: 'dark' as const,
   registrationOpen: true,
   registrationDeadline: '2026-12-18',
+  participationLimits: DEFAULT_PARTICIPATION_LIMITS,
   toastMessage: null,
   colleges: INITIAL_COLLEGES,
   participants: INITIAL_PARTICIPANTS,
@@ -274,6 +313,14 @@ export const useFestStore = create<FestState>()(
             currentRole: 'college_leader',
           }
         }),
+      loginJudgeSession: (judgeId, username) =>
+        set({
+          authenticatedRole: 'judge',
+          authenticatedUsername: username,
+          lockedCollegeSession: null,
+          currentJudgeId: judgeId,
+          currentRole: 'judge',
+        }),
       logoutCollegeSession: () =>
         set({
           authenticatedRole: null,
@@ -289,11 +336,47 @@ export const useFestStore = create<FestState>()(
           toastMessage: 'Signed out successfully',
         }),
       setCurrentJudge: (judgeId) => set({ currentJudgeId: judgeId }),
+      addJudge: (input) => {
+        const state = get()
+        const created: Judge = {
+          id: `jdg-${Date.now()}`,
+          name: input.name.trim(),
+          email: input.email.trim(),
+          phone: input.phone.trim(),
+          password: input.password,
+          specialty: 'music',
+          affiliation: 'Official Adjudication Panel',
+          available: true,
+          assignedEventIds: state.events.map((e) => e.id),
+          bio: 'Official THANAFUS 7.0 Judge',
+          createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        }
+        set({
+          judges: [created, ...state.judges],
+          toastMessage: `Created Judge account: ${created.name}`,
+        })
+        return created
+      },
+      updateJudge: (id, patch) =>
+        set((state) => ({
+          judges: state.judges.map((j) => (j.id === id ? { ...j, ...patch } : j)),
+          toastMessage: 'Judge details updated',
+        })),
+      deleteJudge: (id) =>
+        set((state) => ({
+          judges: state.judges.filter((j) => j.id !== id),
+          toastMessage: 'Judge removed',
+        })),
       setDashboardTheme: (dashboardTheme) => set({ dashboardTheme }),
       toggleRegistrationOpen: () =>
         set((state) => ({
           registrationOpen: !state.registrationOpen,
           toastMessage: !state.registrationOpen ? 'Registration window opened (Demo)' : 'Registration window closed (Demo)',
+        })),
+      updateParticipationLimits: (patch) =>
+        set((state) => ({
+          participationLimits: { ...state.participationLimits, ...patch },
+          toastMessage: 'Participation limits saved & enforced',
         })),
       showToast: (toastMessage) => set({ toastMessage }),
       clearToast: () => set({ toastMessage: null }),
@@ -356,19 +439,21 @@ export const useFestStore = create<FestState>()(
         if (!event) return { ok: false, error: 'Event not found.' }
         if (!state.registrationOpen) return { ok: false, error: 'Registration window is currently closed by Super Admin.' }
 
+        const limits = state.participationLimits || DEFAULT_PARTICIPATION_LIMITS
+        const maxCollege = limits.maxEntriesPerCollegePerItem > 0 ? limits.maxEntriesPerCollegePerItem : event.maxEntriesPerCollege
         const existingCollegeEntries = state.registrations.filter(
           (r) => r.eventId === reg.eventId && r.collegeId === reg.collegeId && r.status !== 'rejected'
         )
-        if (existingCollegeEntries.length >= 1) {
+        if (existingCollegeEntries.length >= maxCollege) {
           return {
             ok: false,
-            error: `College Entry Limit: Maximum 1 entry per college is allowed for ${event.title}.`,
+            error: `College Entry Limit: Maximum ${maxCollege} entry per college is allowed for ${event.title}.`,
           }
         }
         if (reg.participantIds.length < event.minMembers || reg.participantIds.length > event.maxMembers) {
           return {
             ok: false,
-            error: `Requires between ${event.minMembers} and ${event.maxMembers} participant(s).`,
+            error: `Team Size Rule: ${event.title} requires ${event.minMembers === event.maxMembers ? `strictly ${event.minMembers}` : `${event.minMembers}–${event.maxMembers}`} participant(s).`,
           }
         }
 
@@ -379,6 +464,16 @@ export const useFestStore = create<FestState>()(
         for (const pid of reg.participantIds) {
           const student = state.participants.find((p) => p.id === pid)
           const studentLabel = student ? `${student.fullName} (${student.chestNumber})` : pid
+
+          if (student && !event.ageCategories.includes('general')) {
+            if (!event.ageCategories.includes(student.ageCategory)) {
+              return {
+                ok: false,
+                error: `Category Rule: ${studentLabel} (${student.ageCategory}) is not eligible for ${event.title} (${event.ageCategories.join('/')}).`,
+              }
+            }
+          }
+
           const studentRegs = state.registrations.filter(
             (r) => r.status !== 'rejected' && r.participantIds.includes(pid)
           )
@@ -392,27 +487,27 @@ export const useFestStore = create<FestState>()(
             return ev && ev.participationType !== 'individual'
           }).length
 
-          if (targetIsIndividual && indCount >= 4) {
+          if (targetIsIndividual && limits.maxIndividualPerStudent > 0 && indCount >= limits.maxIndividualPerStudent) {
             return {
               ok: false,
-              error: `Max Items Rule: ${studentLabel} has already reached the maximum limit of 4 Individual items.`,
+              error: `Limit Reached: ${studentLabel} has already reached the maximum limit of ${limits.maxIndividualPerStudent} Individual items.`,
             }
           }
-          if (!targetIsIndividual && grpCount >= 3) {
+          if (!targetIsIndividual && limits.maxGroupPerStudent > 0 && grpCount >= limits.maxGroupPerStudent) {
             return {
               ok: false,
-              error: `Max Items Rule: ${studentLabel} has already reached the maximum limit of 3 Group items.`,
+              error: `Limit Reached: ${studentLabel} has already reached the maximum limit of ${limits.maxGroupPerStudent} Group items.`,
             }
           }
-          if (targetIsHifz) {
-            const hasHifz = studentRegs.some((r) => {
+          if (targetIsHifz && limits.maxHifzPerStudent > 0) {
+            const hasHifzCount = studentRegs.filter((r) => {
               const ev = state.events.find((e) => e.id === r.eventId)
               return ev ? isHifzEvent(ev.title) : false
-            })
-            if (hasHifz) {
+            }).length
+            if (hasHifzCount >= limits.maxHifzPerStudent) {
               return {
                 ok: false,
-                error: `Hifz Restriction: ${studentLabel} is already registered in another Hifz item (max 1 Hifz item per student).`,
+                error: `Hifz Limit Reached: ${studentLabel} is already registered in a Hifz item (max ${limits.maxHifzPerStudent} Hifz item per student).`,
               }
             }
           }
@@ -512,6 +607,29 @@ export const useFestStore = create<FestState>()(
           return {
             scores: nextScores,
             toastMessage: `Score saved for Code ${entry.codeLetter} (${entry.status})`,
+          }
+        }),
+
+      updateScoreEntry: (scoreId, patch) =>
+        set((state) => {
+          const now = new Date().toLocaleTimeString()
+          const nextScores = state.scores.map((s) =>
+            s.id === scoreId ? { ...s, ...patch, updatedAt: now } : s
+          )
+          return {
+            scores: nextScores,
+            colleges: recalculateColleges(state.colleges, nextScores, state.penalties, state.events),
+            toastMessage: 'Score updated by Super Admin',
+          }
+        }),
+
+      deleteScoreEntry: (scoreId) =>
+        set((state) => {
+          const nextScores = state.scores.filter((s) => s.id !== scoreId)
+          return {
+            scores: nextScores,
+            colleges: recalculateColleges(state.colleges, nextScores, state.penalties, state.events),
+            toastMessage: 'Score entry deleted',
           }
         }),
 
@@ -758,6 +876,42 @@ export const useFestStore = create<FestState>()(
           toastMessage: `Extended registration deadline to ${untilDate}`,
         })),
 
+      updateCollege: (collegeId, patch) =>
+        set((state) => ({
+          colleges: state.colleges.map((c) => (c.id === collegeId ? { ...c, ...patch } : c)),
+          toastMessage: 'College details updated',
+        })),
+
+      deleteCollege: (collegeId) =>
+        set((state) => ({
+          colleges: state.colleges.filter((c) => c.id !== collegeId),
+          toastMessage: 'College deleted',
+        })),
+
+      addEvent: (input) =>
+        set((state) => ({
+          events: [{ ...input, id: `ev-${Date.now()}` }, ...state.events],
+          toastMessage: `Added program: ${input.title}`,
+        })),
+
+      updateEvent: (eventId, patch) =>
+        set((state) => ({
+          events: state.events.map((ev) => (ev.id === eventId ? { ...ev, ...patch } : ev)),
+          toastMessage: 'Program updated',
+        })),
+
+      deleteEvent: (eventId) =>
+        set((state) => ({
+          events: state.events.filter((ev) => ev.id !== eventId),
+          toastMessage: 'Program deleted',
+        })),
+
+      deleteRegistration: (regId) =>
+        set((state) => ({
+          registrations: state.registrations.filter((r) => r.id !== regId),
+          toastMessage: 'Registration entry deleted',
+        })),
+
       addUser: (user) =>
         set((state) => ({
           users: [{ ...user, id: `usr-${Date.now()}`, lastActive: 'Just created' }, ...state.users],
@@ -826,11 +980,16 @@ export const useFestStore = create<FestState>()(
       name: 'thanafus-store-v2-official',
       partialize: (state) => ({
         currentRole: state.currentRole,
+        authenticatedRole: state.authenticatedRole,
+        authenticatedUsername: state.authenticatedUsername,
         currentCollegeId: state.currentCollegeId,
+        lockedCollegeSession: state.lockedCollegeSession,
         currentJudgeId: state.currentJudgeId,
         dashboardTheme: state.dashboardTheme,
         registrationOpen: state.registrationOpen,
+        participationLimits: state.participationLimits,
         colleges: state.colleges,
+        judges: state.judges,
         participants: state.participants,
         events: state.events,
         registrations: state.registrations,

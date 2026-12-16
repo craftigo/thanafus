@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { AlertTriangle, GripVertical } from 'lucide-react'
+import { AlertTriangle, GripVertical, Lock, Mail, Pencil, Phone, Plus, Shield, Trash2, User } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import type { ScheduleSlot } from '@/types'
 import { StatusBadge } from '@/components/ui/StatusBadge'
@@ -126,40 +126,229 @@ export const AdminSchedulePage: React.FC = () => {
 export const AdminJudgesPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const judges = useFestStore((s) => s.judges)
-  const colleges = useFestStore((s) => s.colleges)
+  const addJudge = useFestStore((s) => s.addJudge)
+  const updateJudge = useFestStore((s) => s.updateJudge)
+  const deleteJudge = useFestStore((s) => s.deleteJudge)
+
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const handleCreateJudge = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim() || !email.trim()) {
+      setFormError('Please enter Judge name and Email/Username.')
+      return
+    }
+    if (!editingId && password.trim().length < 6) {
+      setFormError('Password must be at least 6 characters.')
+      return
+    }
+    if (editingId && password.trim() && password.trim().length < 6) {
+      setFormError('Password must be at least 6 characters.')
+      return
+    }
+    setFormError(null)
+    if (editingId) {
+      updateJudge(editingId, {
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        ...(password.trim() ? { password: password.trim() } : {}),
+      })
+      setEditingId(null)
+    } else {
+      addJudge({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password: password.trim(),
+      })
+    }
+    setName('')
+    setEmail('')
+    setPhone('')
+    setPassword('')
+  }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-heading text-2xl font-bold">Judge Directory &amp; Conflict-of-Interest</h1>
-        <p className="text-xs opacity-70 mt-1">Monitor panel availability, assigned events, and institutional conflict flags.</p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <Shield className="w-6 h-6 text-[#F4A629]" />
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#F4A629]">
+            Manage Judges
+          </h1>
+        </div>
+        <Link
+          to="/admin"
+          className="text-xs font-semibold text-slate-300 hover:text-white transition"
+        >
+          Back to Dashboard
+        </Link>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {judges.map((j) => {
-          const coiCol = colleges.find((c) => c.id === j.conflictCollegeId)
-          return (
-            <div
-              key={j.id}
-              className={cn(
-                'rounded-2xl border p-5 space-y-2',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
-              )}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider text-[#38BDF8]">{j.specialty.replace('_', ' ')}</span>
-                <StatusBadge label={j.available ? 'Available' : 'Unavailable'} variant={j.available ? 'green' : 'muted'} />
-              </div>
-              <h3 className="font-heading text-lg font-bold">{j.name}</h3>
-              <p className="text-xs opacity-75">{j.affiliation}</p>
-              <p className="text-xs opacity-70">{j.bio}</p>
-              {coiCol && (
-                <p className="text-xs text-[#E5987B] pt-1">
-                  COI Restriction: Cannot judge {coiCol.shortName}
-                </p>
-              )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: + Add New Judge */}
+        <div
+          className={cn(
+            'lg:col-span-4 rounded-2xl border p-5 sm:p-6 space-y-4',
+            light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/95 border-white/10'
+          )}
+        >
+          <h2 className="font-heading text-base font-bold flex items-center gap-2">
+            <Plus className="w-4 h-4 text-[#F4A629]" />
+            <span>{editingId ? 'Edit Judge' : 'Add New Judge'}</span>
+          </h2>
+
+          <form onSubmit={handleCreateJudge} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold opacity-85 flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 opacity-70" />
+                <span>Name</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Judge's name"
+                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F4A629]"
+              />
             </div>
-          )
-        })}
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold opacity-85 flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 opacity-70" />
+                <span>Email (Username)</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="judge@example.com"
+                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F4A629]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold opacity-85 flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 opacity-70" />
+                <span>Phone Number</span>
+              </label>
+              <input
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F4A629]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold opacity-85 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 opacity-70" />
+                <span>Password</span>
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F4A629]"
+              />
+              <p className="text-[11px] opacity-60">Password must be at least 6 characters</p>
+            </div>
+
+            {formError && (
+              <p className="text-xs text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3 py-2">
+                {formError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#F4A629] hover:brightness-110 text-[#091229] font-extrabold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{editingId ? 'Save Judge' : 'Create Judge'}</span>
+            </button>
+          </form>
+        </div>
+
+        {/* Right: Judge List (N) */}
+        <div
+          className={cn(
+            'lg:col-span-8 rounded-2xl border p-5 sm:p-6 space-y-4 overflow-x-auto',
+            light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/95 border-white/10'
+          )}
+        >
+          <h2 className="font-heading text-base font-bold">Judge List ({judges.length})</h2>
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-current/10 text-slate-400">
+                <th className="py-2.5 pr-4 font-semibold">Name</th>
+                <th className="py-2.5 pr-4 font-semibold">Email / Username</th>
+                <th className="py-2.5 pr-4 font-semibold">Phone</th>
+                <th className="py-2.5 pr-4 font-semibold">Created</th>
+                <th className="py-2.5 text-right font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-current/10">
+              {judges.map((j) => (
+                <tr key={j.id} className="hover:bg-white/[0.02]">
+                  <td className="py-3.5 pr-4 font-bold">
+                    <div className="flex items-center gap-2">
+                      <Shield className="w-3.5 h-3.5 text-[#F4A629] shrink-0" />
+                      <span>{j.name}</span>
+                    </div>
+                  </td>
+                  <td className="py-3.5 pr-4 text-slate-300">
+                    {j.email || j.affiliation}
+                  </td>
+                  <td className="py-3.5 pr-4 text-slate-300">
+                    {j.phone || '—'}
+                  </td>
+                  <td className="py-3.5 pr-4 text-slate-400">
+                    {j.createdAt || 'Official Panel'}
+                  </td>
+                  <td className="py-3.5 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(j.id)
+                          setName(j.name)
+                          setEmail(j.email || '')
+                          setPhone(j.phone || '')
+                          setPassword(j.password || '')
+                        }}
+                        className="rounded-lg border border-[#1D9FD8]/30 bg-[#1D9FD8]/10 hover:bg-[#1D9FD8]/20 p-1.5 text-[#38BDF8] cursor-pointer transition"
+                        aria-label={`Edit ${j.name}`}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteJudge(j.id)}
+                        className="rounded-lg border border-[#E45231]/30 bg-[#E45231]/10 hover:bg-[#E45231]/20 p-1.5 text-[#FF6B4A] cursor-pointer transition"
+                        aria-label={`Delete ${j.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   )

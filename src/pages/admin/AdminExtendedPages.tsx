@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Award, CheckCircle2, KeyRound, Plus, Search, ShieldCheck, Ticket, Users } from 'lucide-react'
+import { Award, CheckCircle2, Info, KeyRound, Plus, Save, Search, ShieldCheck, Ticket, Users } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import type { DemoRole } from '@/types'
 import { StatusBadge } from '@/components/ui/StatusBadge'
@@ -368,6 +368,164 @@ export const AdminCommitteesSupportPage: React.FC = () => {
         <h2 className="font-heading font-bold mb-2 flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#38BDF8]" /> Theme &amp; Branding Status</h2>
         <p className="text-xs opacity-75">Current active theme: <strong>Kinetic Festival Poster (Temporary Phase 01)</strong>. Centralized tokens allow full Phase 02 rebranding without rewriting application logic.</p>
       </div>
+    </div>
+  )
+}
+
+export const AdminParticipationLimitsPage: React.FC = () => {
+  const { light } = useOutletContext<{ light: boolean }>()
+  const participationLimits = useFestStore((s) => s.participationLimits)
+  const updateParticipationLimits = useFestStore((s) => s.updateParticipationLimits)
+
+  const [maxInd, setMaxInd] = useState(participationLimits.maxIndividualPerStudent)
+  const [maxGrp, setMaxGrp] = useState(participationLimits.maxGroupPerStudent)
+  const [maxHifz, setMaxHifz] = useState(participationLimits.maxHifzPerStudent)
+  const [maxCol, setMaxCol] = useState(participationLimits.maxEntriesPerCollegePerItem)
+  const [cats, setCats] = useState(participationLimits.categories)
+
+  const card = cn(
+    'rounded-2xl border p-5 sm:p-6 space-y-4',
+    light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/95 border-white/10'
+  )
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <Link to="/admin" className="text-xs font-semibold text-slate-400 hover:text-white transition">
+            ← Back to Dashboard
+          </Link>
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">
+            Participation Limits Management
+          </h1>
+          <p className="text-xs opacity-70 mt-1">
+            Set maximum number of participations per participant based on category, event type, and participation type.
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-[#1D9FD8]/30 bg-[#0D1A38] p-5 space-y-2 text-xs">
+        <p className="font-bold text-[#38BDF8] flex items-center gap-1.5">
+          <Info className="w-4 h-4" /> How it works:
+        </p>
+        <ul className="space-y-1 text-slate-300 list-disc list-inside">
+          <li>Set limits for each category (Junior, Senior, General) and global student rules.</li>
+          <li>Official THANAFUS 7.0 Rules: Max 4 Individual items, Max 3 Group items, Max 1 Hifz item per student, Max 1 entry per college per item.</li>
+          <li>When a college leader registers a participant, the system strictly validates and blocks exceeding these limits.</li>
+          <li>Set to 0 to allow unlimited participations for that rule.</li>
+        </ul>
+      </div>
+
+      <div className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-lg font-bold text-[#F4A629]">
+              THANAFUS 7.0 Global Participation Rules
+            </h2>
+            <p className="text-xs opacity-65">Enforced across all 28 programs and 40 colleges</p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              updateParticipationLimits({
+                maxIndividualPerStudent: maxInd,
+                maxGroupPerStudent: maxGrp,
+                maxHifzPerStudent: maxHifz,
+                maxEntriesPerCollegePerItem: maxCol,
+                categories: cats,
+              })
+            }
+            className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#091229] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
+          >
+            <Save className="w-3.5 h-3.5" /> Save All Limits
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { label: 'Max Individual / Student', val: maxInd, set: setMaxInd },
+            { label: 'Max Group / Student', val: maxGrp, set: setMaxGrp },
+            { label: 'Max Hifz Items / Student', val: maxHifz, set: setMaxHifz },
+            { label: 'Max Entries / College / Item', val: maxCol, set: setMaxCol },
+          ].map((item) => (
+            <div key={item.label} className="rounded-xl border border-current/15 bg-white/[0.03] p-4 space-y-2">
+              <label className="block text-xs font-semibold opacity-80">{item.label}</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  value={item.val}
+                  onChange={(e) => item.set(Math.max(0, Number(e.target.value)))}
+                  className="w-full rounded-lg border border-current/20 bg-transparent px-3 py-2 text-sm font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateParticipationLimits({
+                      maxIndividualPerStudent: maxInd,
+                      maxGroupPerStudent: maxGrp,
+                      maxHifzPerStudent: maxHifz,
+                      maxEntriesPerCollegePerItem: maxCol,
+                    })
+                  }
+                  className="rounded-lg bg-[#F4A629] text-[#091229] px-3 py-2 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <Save className="w-3 h-3" /> Save
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {(['junior', 'senior', 'general'] as const).map((catKey) => {
+        const title =
+          catKey === 'junior'
+            ? 'Junior Category (11 Items — All Individual)'
+            : catKey === 'senior'
+              ? 'Senior Category (10 Items — All Individual)'
+              : 'General Category (7 Items — 6 Team + 1 Individual)'
+        const c = cats[catKey]
+        const updateCat = (field: keyof typeof c, value: number) =>
+          setCats((prev) => ({
+            ...prev,
+            [catKey]: { ...prev[catKey], [field]: Math.max(0, value) },
+          }))
+
+        return (
+          <div key={catKey} className={card}>
+            <h3 className="font-heading text-lg font-bold">{title}</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[
+                { label: 'Stage — Individual Limit', field: 'stageIndividual' as const, val: c.stageIndividual },
+                { label: 'Stage — Group Limit', field: 'stageGroup' as const, val: c.stageGroup },
+                { label: 'Non-Stage — Individual Limit', field: 'nonStageIndividual' as const, val: c.nonStageIndividual },
+                { label: 'Non-Stage — Group Limit', field: 'nonStageGroup' as const, val: c.nonStageGroup },
+              ].map((f) => (
+                <div key={f.field} className="rounded-xl border border-current/15 bg-white/[0.03] p-3.5 space-y-2">
+                  <label className="block text-xs font-semibold opacity-75">{f.label}</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={f.val}
+                      onChange={(e) => updateCat(f.field, Number(e.target.value))}
+                      className="w-full rounded-lg border border-current/20 bg-transparent px-3 py-2 text-sm font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateParticipationLimits({ categories: cats })}
+                      className="rounded-lg bg-[#F4A629] text-[#091229] px-3 py-2 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Save className="w-3 h-3" /> Save
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

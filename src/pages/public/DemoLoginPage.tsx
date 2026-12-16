@@ -21,8 +21,10 @@ export const DemoLoginPage: React.FC = () => {
   const authenticatedUsername = useFestStore((s) => s.authenticatedUsername)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const colleges = useFestStore((s) => s.colleges)
+  const judges = useFestStore((s) => s.judges)
   const loginAdminSession = useFestStore((s) => s.loginAdminSession)
   const loginCollegeSession = useFestStore((s) => s.loginCollegeSession)
+  const loginJudgeSession = useFestStore((s) => s.loginJudgeSession)
   const logoutSession = useFestStore((s) => s.logoutSession)
   const showToast = useFestStore((s) => s.showToast)
 
@@ -39,7 +41,7 @@ export const DemoLoginPage: React.FC = () => {
   const handleSignIn = (e: React.FormEvent) => {
     e.preventDefault()
     const cleanInput = identifier.trim()
-    const cleanPass = password
+    const cleanPass = password.trim()
 
     if (!cleanInput || !cleanPass) {
       setLoginError('Please enter your username/email and password.')
@@ -57,19 +59,41 @@ export const DemoLoginPage: React.FC = () => {
 
     // 2. Official College Leader Login (DSAHFZ001..DSAHFZ040)
     const upperUser = cleanInput.toUpperCase()
-    const pool = colleges.some((c) => c.username) ? colleges : INITIAL_COLLEGES
-    const matched = pool.find(
-      (c) =>
-        (c.username?.toUpperCase() === upperUser ||
-          (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())) &&
-        c.password === cleanPass
-    )
+    const matched =
+      INITIAL_COLLEGES.find(
+        (c) =>
+          (c.username?.toUpperCase() === upperUser ||
+            (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())) &&
+          c.password === cleanPass
+      ) ??
+      colleges.find(
+        (c) =>
+          (c.username?.toUpperCase() === upperUser ||
+            (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())) &&
+          c.password === cleanPass
+      )
 
     if (matched) {
       setLoginError(null)
       loginCollegeSession(matched.id)
       showToast(`Signed in as ${matched.shortName} (${matched.username})`)
       navigate('/leader')
+      return
+    }
+
+    // 3. Official Judge Login (created in Admin -> Manage Judges)
+    const matchedJudge = judges.find(
+      (j) =>
+        j.email &&
+        j.password &&
+        j.email.trim().toLowerCase() === cleanInput.toLowerCase() &&
+        j.password === cleanPass
+    )
+    if (matchedJudge) {
+      setLoginError(null)
+      loginJudgeSession(matchedJudge.id, matchedJudge.name)
+      showToast(`Signed in as Judge ${matchedJudge.name}`)
+      navigate('/judge')
       return
     }
 

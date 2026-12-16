@@ -313,16 +313,16 @@ export const LeaderParticipantsPage: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold opacity-85">Member ID *</label>
+            <label className="block text-xs font-semibold opacity-85">CDIC Number *</label>
             <input
               type="text"
               required
               value={memberId}
               onChange={(e) => setMemberId(e.target.value.toUpperCase())}
-              placeholder="e.g. B302"
+              placeholder="E.G. TH 001"
               className="w-full rounded-xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm font-mono uppercase focus:outline-none focus:border-[#38BDF8]"
             />
-            <p className="text-[11px] opacity-60">Enter a unique member ID for this member</p>
+            <p className="text-[11px] opacity-60">Enter your CDIC number</p>
           </div>
 
           <div className="space-y-1.5">
@@ -393,6 +393,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
   )
 
   const getStudentQuota = (pid: string) => {
+    const student = myRoster.find((p) => p.id === pid)
     const sRegs = registrations.filter((r) => r.status !== 'rejected' && r.participantIds.includes(pid))
     const indCount = sRegs.filter((r) => events.find((e) => e.id === r.eventId)?.participationType === 'individual').length
     const grpCount = sRegs.filter((r) => {
@@ -404,18 +405,30 @@ export const LeaderRegisterEventPage: React.FC = () => {
       return ev ? isHifzEvent(ev.title) : false
     })
     let blockedReason: string | null = null
-    if (event.participationType === 'individual' && indCount >= 4) {
-      blockedReason = 'Max 4 Individual limit reached'
+    if (student && !event.ageCategories.includes('general') && !event.ageCategories.includes(student.ageCategory)) {
+      blockedReason = `Only ${event.ageCategories.join('/')} category eligible`
+    } else if (event.participationType === 'individual' && indCount >= 4) {
+      blockedReason = 'Limit reached (4/4 Individual)'
     } else if (event.participationType !== 'individual' && grpCount >= 3) {
-      blockedReason = 'Max 3 Group limit reached'
+      blockedReason = 'Limit reached (3/3 Group)'
     } else if (isHifzEvent(event.title) && hasHifz) {
-      blockedReason = 'Max 1 Hifz item limit reached'
+      blockedReason = 'Limit reached (1/1 Hifz)'
+    } else if (!selectedIds.includes(pid) && selectedIds.length >= event.maxMembers) {
+      blockedReason = `Team limit reached (Max ${event.maxMembers})`
     }
     return { indCount, grpCount, hasHifz, blockedReason }
   }
 
   const toggleParticipant = (id: string) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+    setError(null)
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id)
+      if (prev.length >= event.maxMembers) {
+        setError(`Limit Reached: ${event.title} allows maximum ${event.maxMembers} participant(s).`)
+        return prev
+      }
+      return [...prev, id]
+    })
   }
 
   const handleSubmit = () => {
@@ -580,7 +593,14 @@ export const LeaderRegisterEventPage: React.FC = () => {
                 </div>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setStep(1)} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">← Back</button>
-                  <button type="button" onClick={() => setStep(3)} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer">Next: Upload Docs →</button>
+                  <button
+                    type="button"
+                    disabled={selectedIds.length < event.minMembers || selectedIds.length > event.maxMembers}
+                    onClick={() => setStep(3)}
+                    className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Next: Upload Docs ({selectedIds.length}/{event.maxMembers}) →
+                  </button>
                 </div>
               </div>
             )}

@@ -26,6 +26,7 @@ const JudgeCommandCenter: React.FC = () => {
   const judge = judges.find((j) => j.id === currentJudgeId) ?? judges[0]
 
   const [query, setQuery] = useState('')
+  const [judgeNameInput, setJudgeNameInput] = useState(() => judge?.name || '')
   const [catFilter, setCatFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
   const [typeFilter, setTypeFilter] = useState<'all' | 'stage' | 'off_stage' | 'individual' | 'group'>('all')
   const [selectedEventId, setSelectedEventId] = useState<string>(searchParams.get('event') || events[0]?.id || '')
@@ -73,6 +74,9 @@ const JudgeCommandCenter: React.FC = () => {
       const grade = gradeDraft[entry.id] ?? ((existing?.grade as GradeVal) || '')
       const posStr = posDraft[entry.id] ?? (existing?.position ? (String(existing.position) as '1' | '2' | '3') : '')
       const pts = calcPoints(grade, posStr)
+      const remarksWithJudge = judgeNameInput.trim()
+        ? `[Judge: ${judgeNameInput.trim()}] ${feedback || existing?.remarks || ''}`.trim()
+        : feedback || existing?.remarks || ''
       saveScore({
         eventId: event.id,
         registrationId: entry.id,
@@ -84,7 +88,7 @@ const JudgeCommandCenter: React.FC = () => {
         grade: grade || undefined,
         position: posStr ? (Number(posStr) as 1 | 2 | 3) : undefined,
         pointsAwarded: pts,
-        remarks: feedback || existing?.remarks || '',
+        remarks: remarksWithJudge,
         status: 'submitted',
       })
     })
@@ -109,6 +113,19 @@ const JudgeCommandCenter: React.FC = () => {
                 <div className="text-[9px] uppercase tracking-widest text-[#38BDF8]">Judge Command Center</div>
               </div>
             </Link>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[#F4A629] block">
+              Controlling Judge Name
+            </label>
+            <input
+              type="text"
+              value={judgeNameInput}
+              onChange={(e) => setJudgeNameInput(e.target.value)}
+              placeholder="Enter Judge Name..."
+              className="w-full px-3 py-2 rounded-xl bg-white/[0.06] border border-[#F4A629]/30 text-xs font-semibold text-white placeholder:text-slate-400 outline-none focus:border-[#F4A629]"
+            />
           </div>
 
           <div className="relative">

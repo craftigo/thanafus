@@ -19,13 +19,18 @@ import {
   CheckCircle2,
   Lightbulb,
   Lock,
+  Pencil,
+  Plus,
   Share2,
   Sparkles,
+  Trash2,
   Unlock,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
-import type { College } from '@/types'
+import type { College, EventItem } from '@/types'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { Modal } from '@/components/ui/Modal'
+import { CustomSelect } from '@/components/ui/CustomSelect'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/utils/cn'
 
@@ -507,12 +512,18 @@ export const AdminCollegesPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
   const updateCollegeStatus = useFestStore((s) => s.updateCollegeStatus)
   const addCollege = useFestStore((s) => s.addCollege)
+  const updateCollege = useFestStore((s) => s.updateCollege)
+  const deleteCollege = useFestStore((s) => s.deleteCollege)
   const extendCollegeDeadline = useFestStore((s) => s.extendCollegeDeadline)
   const [showAdd, setShowAdd] = React.useState(false)
+  const [editingCollegeId, setEditingCollegeId] = React.useState<string | null>(null)
   const [name, setName] = React.useState('')
   const [shortName, setShortName] = React.useState('')
   const [city, setCity] = React.useState('')
+  const [district, setDistrict] = React.useState('')
   const [leaderName, setLeaderName] = React.useState('')
+  const [username, setUsername] = React.useState('')
+  const [password, setPassword] = React.useState('')
 
   const columns: DataTableColumn<College>[] = [
     { accessorKey: 'code', header: 'Code' },
@@ -534,7 +545,7 @@ export const AdminCollegesPage: React.FC = () => {
       id: 'actions',
       header: 'Control',
       cell: (row) => (
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {row.status !== 'approved' && (
             <button
               type="button"
@@ -548,11 +559,37 @@ export const AdminCollegesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => updateCollegeStatus(row.id, 'suspended')}
-              className="rounded-lg bg-rose-500/20 text-rose-400 px-2.5 py-1 text-xs cursor-pointer"
+              className="rounded-lg bg-amber-500/20 text-amber-300 px-2.5 py-1 text-xs cursor-pointer"
             >
               Suspend
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setEditingCollegeId(row.id)
+              setName(row.name)
+              setShortName(row.shortName)
+              setCity(row.city)
+              setDistrict(row.district)
+              setLeaderName(row.leaderName)
+              setUsername(row.username || '')
+              setPassword(row.password || '')
+              setShowAdd(true)
+            }}
+            className="rounded-lg bg-[#1D9FD8]/20 text-[#38BDF8] px-2 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
+            aria-label={`Edit ${row.name}`}
+          >
+            <Pencil className="w-3 h-3" /> Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => deleteCollege(row.id)}
+            className="rounded-lg bg-rose-500/20 text-rose-400 px-2 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
+            aria-label={`Delete ${row.name}`}
+          >
+            <Trash2 className="w-3 h-3" /> Delete
+          </button>
         </div>
       ),
     },
@@ -567,7 +604,17 @@ export const AdminCollegesPage: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={() => setShowAdd((v) => !v)}
+          onClick={() => {
+            setEditingCollegeId(null)
+            setName('')
+            setShortName('')
+            setCity('')
+            setDistrict('')
+            setLeaderName('')
+            setUsername('')
+            setPassword('')
+            setShowAdd((v) => !v)
+          }}
           className="rounded-xl bg-[#38BDF8] text-[#090D1F] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
         >
           {showAdd ? 'Close Form' : '+ Add College'}
@@ -579,15 +626,51 @@ export const AdminCollegesPage: React.FC = () => {
           onSubmit={(e) => {
             e.preventDefault()
             if (!name.trim()) return
-            addCollege({ name, shortName: shortName || name.slice(0, 10), city: city || 'Kozhikode', district: 'Malabar', principal: 'Dr. Demo Principal', leaderName: leaderName || 'Demo Leader' })
-            setName(''); setShortName(''); setCity(''); setLeaderName(''); setShowAdd(false)
+            if (editingCollegeId) {
+              updateCollege(editingCollegeId, {
+                name: name.trim(),
+                shortName: shortName.trim() || name.slice(0, 10),
+                city: city.trim() || 'Kozhikode',
+                district: district.trim() || 'Gateway 1 · Azhiyur',
+                leaderName: leaderName.trim(),
+                ...(username.trim() ? { username: username.trim().toUpperCase() } : {}),
+                ...(password.trim() ? { password: password.trim() } : {}),
+              })
+              setEditingCollegeId(null)
+            } else {
+              addCollege({
+                name: name.trim(),
+                shortName: shortName.trim() || name.slice(0, 10),
+                city: city.trim() || 'Kozhikode',
+                district: district.trim() || 'Malabar',
+                principal: '',
+                leaderName: leaderName.trim(),
+              })
+            }
+            setName('')
+            setShortName('')
+            setCity('')
+            setDistrict('')
+            setLeaderName('')
+            setUsername('')
+            setPassword('')
+            setShowAdd(false)
           }}
-          className={cn('rounded-xl border-2 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}
+          className={cn('rounded-xl border-2 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}
         >
           <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="College Full Name" className="sm:col-span-2 rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
           <input type="text" value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="Short Name" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
           <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
-          <button type="submit" className="rounded-lg bg-[#2E4DFF] text-white px-4 py-2 text-xs font-bold cursor-pointer">Save College</button>
+          {editingCollegeId && (
+            <>
+              <input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="Gateway / District" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
+              <input type="text" value={username} onChange={(e) => setUsername(e.target.value.toUpperCase())} placeholder="Username (DSAHFZ...)" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs font-mono" />
+              <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs font-mono" />
+            </>
+          )}
+          <button type="submit" className="rounded-lg bg-[#2E4DFF] text-white px-4 py-2 text-xs font-bold cursor-pointer">
+            {editingCollegeId ? 'Update College' : 'Save College'}
+          </button>
         </form>
       )}
 
@@ -606,12 +689,95 @@ export const AdminCollegesPage: React.FC = () => {
 export const AdminEventsPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const events = useFestStore((s) => s.events)
+  const addEvent = useFestStore((s) => s.addEvent)
+  const updateEvent = useFestStore((s) => s.updateEvent)
+  const deleteEvent = useFestStore((s) => s.deleteEvent)
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [code, setCode] = useState('')
+  const [title, setTitle] = useState('')
+  const [participationType, setParticipationType] = useState<'individual' | 'group'>('individual')
+  const [stageType, setStageType] = useState<'stage' | 'off_stage'>('stage')
+  const [durationMinutes, setDurationMinutes] = useState(10)
+
+  const openCreate = () => {
+    setEditingId(null)
+    setCode(`TF-${String(events.length + 1).padStart(2, '0')}`)
+    setTitle('')
+    setParticipationType('individual')
+    setStageType('stage')
+    setDurationMinutes(10)
+    setModalOpen(true)
+  }
+
+  const openEdit = (ev: EventItem) => {
+    setEditingId(ev.id)
+    setCode(ev.code)
+    setTitle(ev.title)
+    setParticipationType(ev.participationType === 'group' ? 'group' : 'individual')
+    setStageType(ev.stageType)
+    setDurationMinutes(ev.durationMinutes)
+    setModalOpen(true)
+  }
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!title.trim()) return
+    if (editingId) {
+      updateEvent(editingId, {
+        code: code.trim(),
+        title: title.trim(),
+        participationType,
+        stageType,
+        durationMinutes: Number(durationMinutes) || 10,
+      })
+    } else {
+      addEvent({
+        code: code.trim() || `TF-${events.length + 1}`,
+        title: title.trim(),
+        category: 'music',
+        stageType,
+        participationType,
+        ageCategories: ['junior'],
+        genderRestriction: 'any',
+        minMembers: 1,
+        maxMembers: participationType === 'group' ? 7 : 1,
+        maxEntriesPerCollege: 1,
+        durationMinutes: Number(durationMinutes) || 10,
+        status: 'upcoming',
+        resultsPublished: false,
+        anonymousJudging: true,
+        fileRequirements: [],
+        rules: ['Follow official THANAFUS 7.0 rules.'],
+        criteria: [{ id: 'cr-1', name: 'Performance', maxScore: 100 }],
+        pointsConfig:
+          participationType === 'group'
+            ? { first: 10, second: 5, third: 3, gradeA: 5, gradeB: 3, participation: 1 }
+            : { first: 5, second: 3, third: 1, gradeA: 5, gradeB: 3, participation: 1 },
+        venueId: 'ven-1',
+        day: 1,
+        timeSlot: '09:30 AM',
+        assignedJudgeIds: ['jdg-1'],
+      })
+    }
+    setModalOpen(false)
+  }
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-heading text-2xl font-bold">Event &amp; Item Configuration</h1>
-        <p className="text-xs opacity-70 mt-1">Stage/off-stage types, participation limits, scoring criteria, and file requirements.</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl font-bold">Event &amp; Item Configuration</h1>
+          <p className="text-xs opacity-70 mt-1">Add, edit, or delete programs, stage types, and scoring limits.</p>
+        </div>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-bold cursor-pointer"
+        >
+          <Plus className="w-4 h-4" /> Add Program
+        </button>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {events.map((ev) => (
@@ -630,12 +796,61 @@ export const AdminEventsPage: React.FC = () => {
             <p className="text-xs opacity-75">
               {ev.participationType} ({ev.minMembers}–{ev.maxMembers} members) • Max {ev.maxEntriesPerCollege}/college • {ev.durationMinutes} mins
             </p>
-            <div className="text-xs opacity-70">
-              Points: 1st ({ev.pointsConfig.first}) • 2nd ({ev.pointsConfig.second}) • 3rd ({ev.pointsConfig.third}) • Grade A (+{ev.pointsConfig.gradeA})
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="text-xs opacity-70">
+                Points: 1st ({ev.pointsConfig.first}) • 2nd ({ev.pointsConfig.second}) • 3rd ({ev.pointsConfig.third})
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openEdit(ev)}
+                  className="rounded-lg bg-[#1D9FD8]/20 text-[#38BDF8] px-2.5 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteEvent(ev.id)}
+                  className="rounded-lg bg-rose-500/20 text-rose-400 px-2.5 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" /> Delete
+                </button>
+              </div>
             </div>
           </div>
         ))}
       </div>
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Program' : 'Add New Program'} light={light}>
+        <form onSubmit={handleSave} className="space-y-4">
+          <div className="grid grid-cols-3 gap-3">
+            <input type="text" required value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Code (TF-01)" className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm font-mono" />
+            <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Program Title" className="col-span-2 rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <CustomSelect
+              value={participationType}
+              onChange={(v) => setParticipationType(v as 'individual' | 'group')}
+              options={[
+                { value: 'individual', label: 'Individual' },
+                { value: 'group', label: 'Group' },
+              ]}
+            />
+            <CustomSelect
+              value={stageType}
+              onChange={(v) => setStageType(v as 'stage' | 'off_stage')}
+              options={[
+                { value: 'stage', label: 'Stage' },
+                { value: 'off_stage', label: 'Off-Stage' },
+              ]}
+            />
+            <input type="number" min={1} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} placeholder="Mins" className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
+          </div>
+          <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#090D1F] py-2.5 text-xs font-bold cursor-pointer">
+            {editingId ? 'Save Changes' : 'Create Program'}
+          </button>
+        </form>
+      </Modal>
     </div>
   )
 }
@@ -648,6 +863,7 @@ export const AdminRegistrationsPage: React.FC = () => {
   const registrationOpen = useFestStore((s) => s.registrationOpen)
   const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
   const reviewRegistration = useFestStore((s) => s.reviewRegistration)
+  const deleteRegistration = useFestStore((s) => s.deleteRegistration)
 
   return (
     <div className="space-y-6">
@@ -708,6 +924,14 @@ export const AdminRegistrationsPage: React.FC = () => {
                     Reject
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => deleteRegistration(reg.id)}
+                  className="rounded-xl bg-white/5 hover:bg-rose-500/20 text-rose-400 px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  aria-label="Delete registration"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
               </div>
             </div>
           )

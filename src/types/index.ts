@@ -152,6 +152,10 @@ export interface Judge {
   available: boolean
   assignedEventIds: string[]
   bio: string
+  email?: string
+  phone?: string
+  password?: string
+  createdAt?: string
 }
 
 export interface ScoreEntry {
