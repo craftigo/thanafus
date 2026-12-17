@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, Minus, Plus, X } from 'lucide-react'
+import { Check, Minus, Plus, RotateCcw, X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
 /**
@@ -71,6 +71,13 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
     }
   }
 
+  const resetPosition = () => {
+    setZoom(ZOOM_MIN)
+    setOffset({ x: 0, y: 0 })
+  }
+
+  const isCentred = zoom === ZOOM_MIN && offset.x === 0 && offset.y === 0
+
   const onZoom = (value: number) => {
     const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(value.toFixed(2))))
     setZoom(next)
@@ -113,7 +120,7 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-heading text-sm font-bold">Crop the photo</h3>
-            <p className="text-[11px] opacity-70 mt-1">Drag to move it, use the buttons to zoom.</p>
+            <p className="text-[11px] opacity-70 mt-1">Drag to move it, use the buttons to zoom, or Centre to start again.</p>
           </div>
           <button type="button" onClick={onCancel} className="p-1 rounded-lg hover:bg-white/10 cursor-pointer" aria-label="Close cropper">
             <X className="w-4 h-4" />
@@ -174,6 +181,16 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
             className="inline-flex items-center justify-center w-12 h-12 rounded-xl border border-current/25 text-base font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
           >
             <Plus className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={resetPosition}
+            disabled={isCentred}
+            aria-label="Centre the photo and reset the zoom"
+            className="inline-flex items-center justify-center gap-1.5 h-12 px-3 rounded-xl border border-current/25 text-xs font-semibold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Centre
           </button>
         </div>
 
