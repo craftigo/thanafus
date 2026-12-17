@@ -7,6 +7,7 @@ import { downloadCsvFile } from '@/utils/export'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
+import { PhotoCropper } from '@/components/ui/PhotoCropper'
 import { AGE_CATEGORY_LABELS, ageRangeSummary, categoryFromDob } from '@/config/ageCategories'
 import { cn } from '@/utils/cn'
 import type { AgeCategory } from '@/types'
@@ -158,6 +159,8 @@ export const LeaderParticipantsPage: React.FC = () => {
   const [memberId, setMemberId] = useState('')
   const [photoName, setPhotoName] = useState('')
   const [photoUrl, setPhotoUrl] = useState('')
+  const [cropFile, setCropFile] = useState<File | null>(null)
+  const [photoError, setPhotoError] = useState('')
   const updateParticipant = useFestStore((s) => s.updateParticipant)
 
   const myRoster = participants.filter((p) => p.collegeId === currentCollegeId)
@@ -168,6 +171,12 @@ export const LeaderParticipantsPage: React.FC = () => {
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault()
     if (!fullName.trim() || !memberId.trim() || !dob) return
+    // A photo is required for a new member. Existing members without one can
+    // still be edited; a photo is only required if they are adding it.
+    if (!photoUrl && !editingId) {
+      setPhotoError('A profile photo is required.')
+      return
+    }
     const cleanChest = memberId.trim().toUpperCase()
     // The date of birth decides the category. A DOB that falls in no configured
     // range cannot be added at all; an edited member keeps the category already
@@ -210,6 +219,8 @@ export const LeaderParticipantsPage: React.FC = () => {
     setMemberId('')
     setPhotoName('')
     setPhotoUrl('')
+    setCropFile(null)
+    setPhotoError('')
     setOpenAdd(false)
   }
 
@@ -255,6 +266,8 @@ export const LeaderParticipantsPage: React.FC = () => {
               setMemberId('')
               setPhotoName('')
               setPhotoUrl('')
+              setCropFile(null)
+              setPhotoError('')
               setOpenAdd(true)
             }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
@@ -274,12 +287,16 @@ export const LeaderParticipantsPage: React.FC = () => {
         {myRoster.map((p) => (
           <div key={p.id} className={cn('rounded-2xl border p-4 flex items-center justify-between gap-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#1F1F1D] text-[#38BDF8] flex items-center justify-center font-display font-bold text-sm">
-                {p.avatarSeed}
-              </div>
+              {p.photoUrl ? (
+                <img src={p.photoUrl} alt={p.fullName} className="w-10 h-10 rounded-xl object-cover" />
+              ) : (
+                <div className="w-10 h-10 rounded-xl bg-[#1F1F1D] text-[#38BDF8] flex items-center justify-center font-display font-bold text-sm">
+                  {p.avatarSeed}
+                </div>
+              )}
               <div>
                 <p className="font-semibold text-sm">{p.fullName} <span className="font-mono text-xs text-[#38BDF8]">({p.chestNumber})</span></p>
-                <p className="text-xs opacity-70">{p.course} • {p.academicYear} • {p.gender}</p>
+                <p className="text-xs opacity-70">{categoryLabelFor(p.ageCategory)} • {p.gender}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -294,6 +311,8 @@ export const LeaderParticipantsPage: React.FC = () => {
                   setMemberId(p.chestNumber)
                   setPhotoName('')
                   setPhotoUrl(p.photoUrl || '')
+                  setCropFile(null)
+                  setPhotoError('')
                   setOpenAdd(true)
                 }}
                 className="rounded-lg border border-current/20 px-2 py-1 text-[11px] cursor-pointer"
@@ -367,10 +386,20 @@ export const LeaderParticipantsPage: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold opacity-85">Profile Photo (Optional)</label>
-            <div className="rounded-xl border border-current/20 bg-white/[0.04] px-3 py-2 flex items-center gap-3">
+            <label className="block text-xs font-semibold opacity-85">
+              Profile Photo {editingId ? '(optional when editing)' : '*'}
+            </label>
+            <div
+              className={cn(
+                'rounded-xl border px-3 py-2 flex items-center gap-3',
+                photoError ? 'border-rose-400/70 bg-rose-500/5' : 'border-current/20 bg-white/[0.04]',
+              )}
+            >
+              {photoUrl ? (
+                <img src={photoUrl} alt="Cropped profile photo" className="w-10 h-10 rounded-lg object-cover shrink-0" />
+              ) : null}
               <label className="rounded-lg bg-white text-[#33359B] px-3 py-1.5 text-xs font-bold cursor-pointer hover:bg-slate-100 transition shrink-0">
-                Choose File
+                {photoUrl ? 'Change photo' : 'Choose File'}
                 <input
                   type="file"
                   accept="image/*"
@@ -378,17 +407,25 @@ export const LeaderParticipantsPage: React.FC = () => {
                   onChange={(e) => {
                     const file = e.target.files?.[0]
                     if (!file) return
-                    setPhotoName(file.name)
-                    const reader = new FileReader()
-                    reader.onload = () => setPhotoUrl(String(reader.result || ''))
-                    reader.readAsDataURL(file)
+                    setPhotoError('')
+                    setCropFile(file)
+                    e.target.value = ''
                   }}
                 />
               </label>
               <span className="text-xs opacity-70 truncate">
-                {photoName || 'No file chosen'}
+                {photoUrl ? photoName || 'Photo ready' : 'No file chosen'}
               </span>
             </div>
+            {photoError ? (
+              <p className="text-[11px] font-semibold text-rose-400" role="alert">{photoError}</p>
+            ) : photoUrl ? (
+              <p className="text-[11px] opacity-60">Cropped square, saved with the member.</p>
+            ) : editingId ? (
+              <p className="text-[11px] opacity-60">This member has no photo yet. Add one, or save without.</p>
+            ) : (
+              <p className="text-[11px] opacity-60">A photo is required. You can crop it to a square after choosing.</p>
+            )}
           </div>
 
           <div className="flex justify-end pt-1">
@@ -401,6 +438,19 @@ export const LeaderParticipantsPage: React.FC = () => {
             </button>
           </div>
         </form>
+        {cropFile && (
+          <PhotoCropper
+            file={cropFile}
+            light={light}
+            onCancel={() => setCropFile(null)}
+            onDone={(dataUrl) => {
+              setPhotoUrl(dataUrl)
+              setPhotoName(cropFile.name)
+              setCropFile(null)
+              setPhotoError('')
+            }}
+          />
+        )}
       </Modal>
     </div>
   )
