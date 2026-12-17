@@ -4,7 +4,7 @@ import { motion } from 'motion/react'
 import { ArrowUpRight, CheckCircle2, Download, FileDown, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { downloadCsvFile } from '@/utils/export'
-import { buildSchedulePdf, downloadBlob, type PdfLine } from '@/utils/schedulePdf'
+import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
@@ -793,54 +793,54 @@ export const LeaderEntriesPage: React.FC = () => {
   const activeRegs = myRegs.filter((r) => categoryOf(r) === activeTab)
 
   /**
-   * One PDF in the same shape as the schedule exports: the open category, or
-   * every category together in Senior, Junior, General order.
+   * Entries export: one heading per category with that category's entries as a
+   * real table under it, in the same house style as the schedule PDFs.
    */
   const exportEntriesPdf = (scope: 'active' | 'all') => {
     const printed = scope === 'all' ? groups : [activeGroup]
-    const lines: PdfLine[] = [
-      { text: 'THANAFUS 7.0 — Inter-College Art Fest 2026-27', size: 15, bold: true },
-      {
-        text:
-          scope === 'all'
-            ? `Entries — ${college?.name ?? 'College'} — all categories`
-            : `Entries — ${college?.name ?? 'College'} — ${activeGroup.label}`,
-        size: 12,
-        bold: true,
-        gap: 4,
-      },
-      { text: `Generated ${new Date().toLocaleString()}`, size: 9, gap: 2 },
+    const columns = [
+      { label: 'Code', width: 40 },
+      { label: 'Event', width: 168 },
+      { label: 'Status', width: 56 },
+      { label: 'Artists', width: 40 },
+      { label: 'Submitted by', width: 90 },
+      { label: 'Files', width: 105 },
     ]
 
-    printed.forEach((group) => {
+    const sections: PdfTableSection[] = printed.map((group) => {
       const regs = myRegs.filter((r) => categoryOf(r) === group.key)
-      lines.push({ text: `${group.label.toUpperCase()} (${regs.length})`, size: 13, bold: true, gap: 18 })
-      if (regs.length === 0) {
-        lines.push({ text: 'No entries in this category.', size: 10, gap: 8 })
-        return
+      return {
+        heading: `${group.label.toUpperCase()} (${regs.length})`,
+        emptyNote: 'No entries in this category.',
+        columns,
+        rows: regs.map((r) => {
+          const ev = events.find((e) => e.id === r.eventId)
+          const artists = r.participantIds.map(participantById).filter(Boolean)
+          const submitter = artists.find((a) => a?.id === r.captainId) ?? artists[0]
+          const others = artists.filter((a) => a?.id !== submitter?.id).length
+          return [
+            r.codeLetter,
+            `${ev?.code ?? ''} ${ev?.title ?? 'Event removed'}`.trim(),
+            r.status,
+            String(artists.length),
+            `${submitter?.fullName ?? 'artist record missing'}${others > 0 ? ` (+${others})` : ''}`,
+            r.uploadedFiles.length > 0 ? r.uploadedFiles.join(', ') : 'None',
+          ]
+        }),
       }
-      regs.forEach((r) => {
-        const ev = events.find((e) => e.id === r.eventId)
-        const artists = r.participantIds.map(participantById).filter(Boolean)
-        const submitter = artists.find((a) => a?.id === r.captainId) ?? artists[0]
-        const others = artists.filter((a) => a?.id !== submitter?.id)
-        lines.push({ text: `${ev?.code ?? ''} ${ev?.title ?? 'Event removed'}`, size: 11, bold: true, gap: 8 })
-        lines.push({
-          text: `    Code ${r.codeLetter} · ${r.status}${r.teamName ? ` · ${r.teamName}` : ''} · ${artists.length} artist${
-            artists.length === 1 ? '' : 's'
-          }`,
-        })
-        lines.push({
-          text: `    Submitted by ${submitter?.fullName ?? 'artist record missing'}${
-            others.length ? ` with ${others.map((o) => o?.fullName).filter(Boolean).join(', ')}` : ''
-          }`,
-        })
-        lines.push({ text: `    Files: ${r.uploadedFiles.join(', ') || 'None uploaded'}`, gap: 4 })
-      })
     })
 
+    const blob = buildTablePdf({
+      title: 'THANAFUS 7.0 — Inter-College Art Fest 2026-27',
+      subtitle:
+        scope === 'all'
+          ? `Entries — ${college?.name ?? 'College'} — all categories`
+          : `Entries — ${college?.name ?? 'College'} — ${activeGroup.label}`,
+      meta: `Generated ${new Date().toLocaleString()}`,
+      sections,
+    })
     const slug = scope === 'all' ? 'all-categories' : activeGroup.key
-    downloadBlob(buildSchedulePdf(lines), `thanafus-entries-${slug}.pdf`)
+    downloadBlob(blob, `thanafus-entries-${slug}.pdf`)
   }
 
   return (

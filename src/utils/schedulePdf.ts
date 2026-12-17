@@ -1,4 +1,4 @@
-// Minimal, dependency-free PDF writer for the schedule export.
+// Minimal, dependency-free PDF writer for the exports (schedule and entries).
 // Text-only A4 pages in Helvetica, built with plain PDF operators so the app
 // does not need a PDF library at build or run time.
 
@@ -9,11 +9,33 @@ export interface PdfLine {
   gap?: number
 }
 
+export interface PdfTableColumn {
+  label: string
+  /** Column width in points; the widths of a table should add up to the text width. */
+  width: number
+}
+
+export interface PdfTableSection {
+  heading: string
+  /** Shown instead of the table when the section has no rows. */
+  emptyNote?: string
+  columns: PdfTableColumn[]
+  rows: string[][]
+}
+
+export interface PdfTableDocument {
+  title: string
+  subtitle: string
+  meta?: string
+  sections: PdfTableSection[]
+}
+
 const PAGE_WIDTH = 595.28
 const PAGE_HEIGHT = 841.89
 const MARGIN = 48
 const LINE_HEIGHT = 16
 const MAX_LINES_PER_PAGE = 46
+const TEXT_WIDTH = PAGE_WIDTH - MARGIN * 2
 
 function escapeText(value: string): string {
   return String(value)
@@ -28,34 +50,113 @@ function escapeText(value: string): string {
     .replace(/\u0001/g, '\\267')
 }
 
-interface PlacedLine {
-  text: string
-  size: number
-  bold?: boolean
+/**
+ * Rough Helvetica width: enough to keep a cell inside its column without
+ * pulling in the full metrics table.
+ */
+const textWidth = (text: string, size: number, bold = false): number =>
+  text.length * size * (bold ? 0.56 : 0.5)
+
+/** Trim a cell to fit its column, ending it with "..." when it had to shrink. */
+const fitCell = (text: string, width: number, size: number): string => {
+  const clean = String(text ?? '')
+  if (textWidth(clean, size) <= width) return clean
+  let cut = clean
+  while (cut.length > 3 && textWidth(`${cut}...`, size) > width) cut = cut.slice(0, -1)
+  return `${cut.trimEnd()}...`
+}
+
+interface DocState {
+  pages: string[][]
+  ops: string[]
   y: number
 }
 
-export function buildSchedulePdf(lines: PdfLine[]): Blob {
-  const pages: PlacedLine[][] = []
-  let current: PlacedLine[] = []
-  let y = PAGE_HEIGHT - MARGIN
+const newDoc = (): DocState => ({ pages: [], ops: [], y: PAGE_HEIGHT - MARGIN })
 
-  for (const line of lines) {
-    const size = line.size || 11
-    const gap = line.gap || 0
-    if (current.length > 0 && (y - LINE_HEIGHT - gap < MARGIN || current.length >= MAX_LINES_PER_PAGE)) {
-      pages.push(current)
-      current = []
-      y = PAGE_HEIGHT - MARGIN
-    }
-    y -= gap
-    current.push({ text: line.text, size, bold: line.bold, y })
-    y -= LINE_HEIGHT
+const textOp = (text: string, x: number, y: number, size: number, bold = false): string =>
+  `BT ${bold ? '/F2' : '/F1'} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${escapeText(text)}) Tj ET`
+
+const ruleOp = (y: number, weight = 0.6, grey = 0.55): string =>
+  `${weight.toFixed(2)} w ${grey.toFixed(2)} G ${MARGIN.toFixed(2)} ${y.toFixed(2)} m ` +
+  `${(PAGE_WIDTH - MARGIN).toFixed(2)} ${y.toFixed(2)} l S 0 G`
+
+/** Start a new page. An empty page is never pushed, so the file cannot end on a blank one. */
+const breakPage = (doc: DocState): void => {
+  if (doc.ops.length === 0) return
+  doc.pages.push(doc.ops)
+  doc.ops = []
+  doc.y = PAGE_HEIGHT - MARGIN
+}
+
+const ensureSpace = (doc: DocState, height: number): void => {
+  if (doc.y - height < MARGIN) breakPage(doc)
+}
+
+const addLine = (
+  doc: DocState,
+  text: string,
+  options: { size?: number; bold?: boolean; gap?: number } = {},
+): void => {
+  const size = options.size ?? 11
+  const gap = options.gap ?? 0
+  ensureSpace(doc, LINE_HEIGHT + gap)
+  doc.y -= gap
+  doc.ops.push(textOp(text, MARGIN, doc.y, size, options.bold ?? false))
+  doc.y -= LINE_HEIGHT
+}
+
+const addTableSection = (doc: DocState, section: PdfTableSection): void => {
+  // Keep a heading with at least its table header and one row, so a category
+  // heading never sits alone at the bottom of a page.
+  ensureSpace(doc, 18 + LINE_HEIGHT + 15 + 4 + 14)
+  addLine(doc, section.heading, { size: 13, bold: true, gap: 18 })
+
+  if (section.rows.length === 0) {
+    addLine(doc, section.emptyNote ?? 'No entries in this category.', { size: 10, gap: 6 })
+    return
   }
-  if (current.length > 0) pages.push(current)
+
+  const drawHeaderRow = (): void => {
+    ensureSpace(doc, 24)
+    let x = MARGIN
+    section.columns.forEach((column) => {
+      doc.ops.push(textOp(column.label.toUpperCase(), x, doc.y - 10, 8, true))
+      x += column.width
+    })
+    doc.y -= 15
+    doc.ops.push(ruleOp(doc.y, 0.7, 0.35))
+    doc.y -= 4
+  }
+
+  drawHeaderRow()
+
+  section.rows.forEach((row) => {
+    const rowHeight = 14
+    if (doc.y - rowHeight < MARGIN) {
+      breakPage(doc)
+      drawHeaderRow()
+    }
+    let x = MARGIN
+    row.forEach((cell, index) => {
+      const column = section.columns[index]
+      if (!column) return
+      doc.ops.push(textOp(fitCell(cell, column.width - 6, 9), x, doc.y - 10, 9))
+      x += column.width
+    })
+    doc.y -= rowHeight
+    doc.ops.push(ruleOp(doc.y, 0.3, 0.85))
+  })
+  doc.y -= 8
+}
+
+/** Build a PDF from the pages collected in a document state. */
+function finalize(doc: DocState): Blob {
+  breakPage(doc)
+  const pages = doc.pages.filter((page) => page.length > 0)
+  const pageCount = pages.length || 1
 
   const objects: string[] = []
-  const pageCount = pages.length || 1
   const pageObjectNumbers: number[] = []
   let nextNumber = 5
   for (let i = 0; i < pageCount; i += 1) {
@@ -63,21 +164,13 @@ export function buildSchedulePdf(lines: PdfLine[]): Blob {
     nextNumber += 2
   }
 
-  const contentOf = (pageLines: PlacedLine[]): string =>
-    pageLines
-      .map((line) => {
-        const font = line.bold ? '/F2' : '/F1'
-        return `BT ${font} ${line.size} Tf 1 0 0 1 ${MARGIN.toFixed(2)} ${line.y.toFixed(2)} Tm (${escapeText(line.text)}) Tj ET`
-      })
-      .join('\n')
-
-  const pageObjects: string[][] = pages.map((pageLines, idx) => {
+  const pageObjects: string[][] = pages.map((ops, idx) => {
     const pageNumber = pageObjectNumbers[idx]
     const contentNumber = pageNumber + 1
     const page =
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH.toFixed(2)} ${PAGE_HEIGHT.toFixed(2)}] ` +
       `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentNumber} 0 R >>`
-    const content = contentOf(pageLines) || 'BT /F1 11 Tf 1 0 0 1 48 800 Tm () Tj ET'
+    const content = ops.join('\n') || 'BT /F1 11 Tf 1 0 0 1 48 800 Tm () Tj ET'
     return [
       `${pageNumber} 0 obj\n${page}\nendobj`,
       `${contentNumber} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj`,
@@ -110,6 +203,25 @@ export function buildSchedulePdf(lines: PdfLine[]): Blob {
   const bytes = new Uint8Array(pdf.length)
   for (let i = 0; i < pdf.length; i += 1) bytes[i] = pdf.charCodeAt(i) & 0xff
   return new Blob([bytes], { type: 'application/pdf' })
+}
+
+export function buildSchedulePdf(lines: PdfLine[]): Blob {
+  const doc = newDoc()
+  for (const line of lines) {
+    addLine(doc, line.text, { size: line.size, bold: line.bold, gap: line.gap })
+    if (doc.ops.length >= MAX_LINES_PER_PAGE) breakPage(doc)
+  }
+  return finalize(doc)
+}
+
+/** A headed document where each section is a real table, with the header row repeated per page. */
+export function buildTablePdf(document: PdfTableDocument): Blob {
+  const doc = newDoc()
+  addLine(doc, document.title, { size: 15, bold: true })
+  addLine(doc, document.subtitle, { size: 12, bold: true, gap: 4 })
+  if (document.meta) addLine(doc, document.meta, { size: 9, gap: 2 })
+  document.sections.forEach((section) => addTableSection(doc, section))
+  return finalize(doc)
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
