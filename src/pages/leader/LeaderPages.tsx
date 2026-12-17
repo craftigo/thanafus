@@ -802,7 +802,7 @@ export const LeaderEntriesPage: React.FC = () => {
         role="tablist"
         aria-label="Entry categories"
         className={cn(
-          'flex items-center gap-1 rounded-2xl border p-1',
+          'flex w-full items-center gap-1 rounded-2xl border p-1 md:w-fit',
           light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#080F26] border-[#38BDF8]/15',
         )}
       >
@@ -816,7 +816,7 @@ export const LeaderEntriesPage: React.FC = () => {
               aria-selected={selected}
               onClick={() => setActiveTab(tab.key)}
               className={cn(
-                'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors cursor-pointer',
+                'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors cursor-pointer md:flex-none md:px-5',
                 selected
                   ? 'bg-[#38BDF8] text-[#090D1F]'
                   : light
