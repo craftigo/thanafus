@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
@@ -606,8 +607,8 @@ export const useFestStore = create<FestState>()(
           const now = new Date().toLocaleTimeString()
           const nextScores = existing
             ? state.scores.map((s) =>
-                s.id === existing.id ? { ...s, ...entry, gateway: resolvedGateway, updatedAt: now } : s
-              )
+              s.id === existing.id ? { ...s, ...entry, gateway: resolvedGateway, updatedAt: now } : s
+            )
             : [{ ...entry, gateway: resolvedGateway, id: `scr-${Date.now()}`, updatedAt: now }, ...state.scores]
 
           return {
@@ -1046,6 +1047,160 @@ export const useFestStore = create<FestState>()(
         tickets: state.tickets,
         incidents: state.incidents,
       }),
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState as Partial<FestState>) || {}
+        const sourceColleges =
+          persisted.colleges && persisted.colleges.length > 0
+            ? persisted.colleges
+            : currentState.colleges
+        const mergedColleges = sourceColleges.map((col) => {
+          const canonical = INITIAL_COLLEGES.find((ic) => ic.id === col.id)
+          return canonical
+            ? { ...col, username: canonical.username, password: canonical.password }
+            : col
+        })
+        return {
+          ...currentState,
+          ...persisted,
+          colleges: mergedColleges,
+        }
+      },
     }
   )
 )
+
+let isHydratingFromRemote = false
+let isSyncingFromRemote = false
+let isPushingToRemote = false
+let syncTimer: ReturnType<typeof setTimeout> | null = null
+let lastRemoteUpdatedAt = 0
+
+function extractSyncPayload(state: FestState): SyncableFestData {
+  return {
+    colleges: state.colleges,
+    participants: state.participants,
+    events: state.events,
+    registrations: state.registrations,
+    schedule: state.schedule,
+    judges: state.judges,
+    scores: state.scores,
+    resultVersions: state.resultVersions,
+    penalties: state.penalties,
+    appeals: state.appeals,
+    replacements: state.replacements,
+    tasks: state.tasks,
+    news: state.news,
+    certificates: state.certificates,
+    announcements: state.announcements,
+    users: state.users,
+    tickets: state.tickets,
+    incidents: state.incidents,
+    participationLimits: state.participationLimits,
+    registrationOpen: state.registrationOpen,
+  }
+}
+
+export async function syncFestStateFromSupabase(): Promise<void> {
+  if (isSyncingFromRemote || isPushingToRemote || syncTimer !== null) return
+  isSyncingFromRemote = true
+  try {
+    const remote = await fetchRemoteFestState()
+    if (syncTimer !== null || isPushingToRemote) return
+
+    const local = useFestStore.getState()
+    const localHasData =
+      local.participants.length > 0 ||
+      local.registrations.length > 0 ||
+      local.scores.length > 0
+    const remoteHasData =
+      ((remote?.participants as unknown[] | undefined)?.length ?? 0) > 0 ||
+      ((remote?.registrations as unknown[] | undefined)?.length ?? 0) > 0 ||
+      ((remote?.scores as unknown[] | undefined)?.length ?? 0) > 0
+
+    if (!remote || (!remoteHasData && localHasData)) {
+      const ts = Date.now()
+      isPushingToRemote = true
+      const ok = await pushRemoteFestState(extractSyncPayload(local), ts)
+      isPushingToRemote = false
+      if (ok) lastRemoteUpdatedAt = ts
+      return
+    }
+    if (remote.updatedAt && remote.updatedAt <= lastRemoteUpdatedAt) return
+    lastRemoteUpdatedAt = remote.updatedAt || Date.now()
+    isHydratingFromRemote = true
+    try {
+      useFestStore.setState((prev) => {
+        const remoteColleges = Array.isArray(remote.colleges) && remote.colleges.length > 0
+          ? (remote.colleges as College[]).map((col) => {
+              const canonical = INITIAL_COLLEGES.find((ic) => ic.id === col.id)
+              return canonical ? { ...col, username: canonical.username, password: canonical.password } : col
+            })
+          : prev.colleges
+
+        return {
+          ...prev,
+          colleges: remoteColleges,
+          ...(Array.isArray(remote.participants) && (remote.participants.length > 0 || prev.participants.length === 0)
+            ? { participants: remote.participants as Participant[] }
+            : {}),
+          ...(Array.isArray(remote.events) && remote.events.length > 0
+            ? { events: remote.events as EventItem[] }
+            : {}),
+          ...(Array.isArray(remote.registrations) && (remote.registrations.length > 0 || prev.registrations.length === 0)
+            ? { registrations: remote.registrations as Registration[] }
+            : {}),
+          ...(Array.isArray(remote.schedule) ? { schedule: remote.schedule as ScheduleSlot[] } : {}),
+          ...(Array.isArray(remote.judges) && remote.judges.length > 0
+            ? { judges: remote.judges as Judge[] }
+            : {}),
+          ...(Array.isArray(remote.scores) && (remote.scores.length > 0 || prev.scores.length === 0)
+            ? { scores: remote.scores as ScoreEntry[] }
+            : {}),
+          ...(Array.isArray(remote.resultVersions) ? { resultVersions: remote.resultVersions as ResultVersion[] } : {}),
+          ...(Array.isArray(remote.penalties) ? { penalties: remote.penalties as Penalty[] } : {}),
+          ...(Array.isArray(remote.appeals) ? { appeals: remote.appeals as Appeal[] } : {}),
+          ...(Array.isArray(remote.replacements) ? { replacements: remote.replacements as ReplacementRequest[] } : {}),
+          ...(Array.isArray(remote.tasks) ? { tasks: remote.tasks as TaskItem[] } : {}),
+          ...(Array.isArray(remote.news) ? { news: remote.news as NewsUpdate[] } : {}),
+          ...(Array.isArray(remote.certificates) ? { certificates: remote.certificates as CertificateRecord[] } : {}),
+          ...(Array.isArray(remote.announcements) ? { announcements: remote.announcements as Announcement[] } : {}),
+          ...(Array.isArray(remote.users) && remote.users.length > 0 ? { users: remote.users as DemoUserAccount[] } : {}),
+          ...(Array.isArray(remote.tickets) ? { tickets: remote.tickets as SupportTicket[] } : {}),
+          ...(Array.isArray(remote.incidents) ? { incidents: remote.incidents as IncidentReport[] } : {}),
+          ...(remote.participationLimits ? { participationLimits: remote.participationLimits as ParticipationLimits } : {}),
+          ...(typeof remote.registrationOpen === 'boolean' ? { registrationOpen: remote.registrationOpen } : {}),
+        }
+      })
+    } finally {
+      isHydratingFromRemote = false
+    }
+  } finally {
+    isSyncingFromRemote = false
+  }
+}
+
+useFestStore.subscribe((state, prevState) => {
+  if (isHydratingFromRemote) return
+  const changed =
+    state.participants !== prevState.participants ||
+    state.registrations !== prevState.registrations ||
+    state.scores !== prevState.scores ||
+    state.judges !== prevState.judges ||
+    state.events !== prevState.events ||
+    state.colleges !== prevState.colleges ||
+    state.penalties !== prevState.penalties ||
+    state.appeals !== prevState.appeals ||
+    state.replacements !== prevState.replacements ||
+    state.participationLimits !== prevState.participationLimits ||
+    state.registrationOpen !== prevState.registrationOpen
+  if (!changed) return
+  if (syncTimer) clearTimeout(syncTimer)
+  syncTimer = setTimeout(async () => {
+    syncTimer = null
+    const ts = Date.now()
+    isPushingToRemote = true
+    const ok = await pushRemoteFestState(extractSyncPayload(useFestStore.getState()), ts)
+    isPushingToRemote = false
+    if (ok) lastRemoteUpdatedAt = ts
+  }, 600)
+})

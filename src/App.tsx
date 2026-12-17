@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { supabase } from '@/utils/supabase'
 import { checkRenderBackendHealth } from '@/lib/api'
+import { syncFestStateFromSupabase } from '@/store/useFestStore'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { OpeningCurtain } from '@/components/motion/OpeningCurtain'
@@ -109,6 +110,13 @@ const NotFoundPage: React.FC = () => (
 
 export function App() {
   useEffect(() => {
+    syncFestStateFromSupabase()
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncFestStateFromSupabase()
+      }
+    }, 12000)
+
     checkRenderBackendHealth().then((health) => {
       if (health?.ok && import.meta.env.DEV) {
         console.info('[Render API] Connected:', health)
@@ -122,6 +130,8 @@ export function App() {
           console.info('[Supabase] Connected (run supabase/schema.sql if tables are not created yet):', error.message)
         }
       })
+
+    return () => clearInterval(interval)
   }, [])
 
   return (
