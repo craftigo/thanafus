@@ -789,7 +789,13 @@ export const LeaderEntriesPage: React.FC = () => {
       </div>
 
       {myRegs.length === 0 && (
-        <p className="text-sm opacity-70">No entries yet. Register for an event to see it here.</p>
+        <div className="rounded-2xl border border-current/15 px-4 py-3 space-y-1">
+          <p className="text-sm font-semibold">No entries saved in this browser yet.</p>
+          <p className="text-xs opacity-70">
+            Entries are kept in the browser they were registered from. An entry registered on another phone, laptop
+            or browser will not show up here until it is registered on this device.
+          </p>
+        </div>
       )}
 
       <div
