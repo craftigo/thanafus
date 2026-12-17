@@ -835,7 +835,7 @@ export const LeaderEntriesPage: React.FC = () => {
             others.length ? ` with ${others.map((o) => o?.fullName).filter(Boolean).join(', ')}` : ''
           }`,
         })
-        lines.push({ text: `    Files: ${r.uploadedFiles.join(', ') || 'None uploaded'}`, gap: 10 })
+        lines.push({ text: `    Files: ${r.uploadedFiles.join(', ') || 'None uploaded'}`, gap: 4 })
       })
     })
 
