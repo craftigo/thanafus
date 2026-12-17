@@ -138,8 +138,16 @@ export interface ScheduleSlot {
   venueId: string
   gateway?: string
   day: 1 | 2 | 3 | 4
+  /** Optional calendar date the admin sets by hand, e.g. '2026-12-27'. */
+  date?: string
   startTime: string // e.g. '09:30'
   endTime: string // e.g. '11:00'
+  /** How long this slot runs, in minutes. Defaults to the event's own duration. */
+  durationMinutes?: number
+  /** The date (day) is fixed: re-generating the schedule keeps this slot on its day. */
+  lockedDate?: boolean
+  /** The time is fixed: re-generating the schedule never moves this slot. */
+  lockedTime?: boolean
   judgeIds: string[]
   status: 'scheduled' | 'ongoing' | 'completed' | 'delayed'
   stageCallMessage?: string

@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowUpRight, CheckCircle2, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, Download, FileDown, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { downloadCsvFile } from '@/utils/export'
+import { buildSchedulePdf, downloadBlob, type PdfLine } from '@/utils/schedulePdf'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
@@ -746,6 +747,8 @@ export const LeaderEntriesPage: React.FC = () => {
   const registrations = useFestStore((s) => s.registrations)
   const events = useFestStore((s) => s.events)
   const participants = useFestStore((s) => s.participants)
+  const colleges = useFestStore((s) => s.colleges)
+  const college = colleges.find((c) => c.id === currentCollegeId)
   const myRegs = registrations.filter((r) => r.collegeId === currentCollegeId)
 
   const participantById = (id: string) => participants.find((p) => p.id === id)
@@ -789,14 +792,83 @@ export const LeaderEntriesPage: React.FC = () => {
   const activeGroup = groups.find((g) => g.key === activeTab) ?? groups[0]
   const activeRegs = myRegs.filter((r) => categoryOf(r) === activeTab)
 
+  /**
+   * One PDF in the same shape as the schedule exports: the open category, or
+   * every category together in Senior, Junior, General order.
+   */
+  const exportEntriesPdf = (scope: 'active' | 'all') => {
+    const printed = scope === 'all' ? groups : [activeGroup]
+    const lines: PdfLine[] = [
+      { text: 'THANAFUS 7.0 — Inter-College Art Fest 2026-27', size: 15, bold: true },
+      {
+        text:
+          scope === 'all'
+            ? `Entries — ${college?.name ?? 'College'} — all categories`
+            : `Entries — ${college?.name ?? 'College'} — ${activeGroup.label}`,
+        size: 12,
+        bold: true,
+        gap: 4,
+      },
+      { text: `Generated ${new Date().toLocaleString()}`, size: 9, gap: 2 },
+    ]
+
+    printed.forEach((group) => {
+      const regs = myRegs.filter((r) => categoryOf(r) === group.key)
+      lines.push({ text: `${group.label.toUpperCase()} (${regs.length})`, size: 13, bold: true, gap: 18 })
+      if (regs.length === 0) {
+        lines.push({ text: 'No entries in this category.', size: 10, gap: 8 })
+        return
+      }
+      regs.forEach((r) => {
+        const ev = events.find((e) => e.id === r.eventId)
+        const artists = r.participantIds.map(participantById).filter(Boolean)
+        const submitter = artists.find((a) => a?.id === r.captainId) ?? artists[0]
+        const others = artists.filter((a) => a?.id !== submitter?.id)
+        lines.push({ text: `${ev?.code ?? ''} ${ev?.title ?? 'Event removed'}`, size: 11, bold: true, gap: 8 })
+        lines.push({
+          text: `    Code ${r.codeLetter} · ${r.status}${r.teamName ? ` · ${r.teamName}` : ''} · ${artists.length} artist${
+            artists.length === 1 ? '' : 's'
+          }`,
+        })
+        lines.push({
+          text: `    Submitted by ${submitter?.fullName ?? 'artist record missing'}${
+            others.length ? ` with ${others.map((o) => o?.fullName).filter(Boolean).join(', ')}` : ''
+          }`,
+        })
+        lines.push({ text: `    Files: ${r.uploadedFiles.join(', ') || 'None uploaded'}`, gap: 10 })
+      })
+    })
+
+    const slug = scope === 'all' ? 'all-categories' : activeGroup.key
+    downloadBlob(buildSchedulePdf(lines), `thanafus-entries-${slug}.pdf`)
+  }
+
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-heading text-2xl font-bold">My Entries &amp; Document Status</h1>
-        <p className="text-xs opacity-70 mt-1">
-          {myRegs.length} entr{myRegs.length === 1 ? 'y' : 'ies'} ·{' '}
-          {counts.map((g) => `${g.label} ${g.count}`).join(' · ')}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-bold">My Entries &amp; Document Status</h1>
+          <p className="text-xs opacity-70 mt-1">
+            {myRegs.length} entr{myRegs.length === 1 ? 'y' : 'ies'} ·{' '}
+            {counts.map((g) => `${g.label} ${g.count}`).join(' · ')}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => exportEntriesPdf('active')}
+            className="inline-flex items-center gap-2 rounded-xl border border-current/25 px-4 py-2 text-xs font-semibold cursor-pointer"
+          >
+            <FileDown className="w-4 h-4" /> Export {activeGroup.label} (PDF)
+          </button>
+          <button
+            type="button"
+            onClick={() => exportEntriesPdf('all')}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+          >
+            <FileDown className="w-4 h-4" /> Export all (PDF)
+          </button>
+        </div>
       </div>
 
       {myRegs.length === 0 && (

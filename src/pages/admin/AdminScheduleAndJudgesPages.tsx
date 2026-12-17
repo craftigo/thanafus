@@ -14,6 +14,25 @@ import { cn } from '@/utils/cn'
 const GATEWAYS = ['Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode']
 const CATEGORY_ORDER = ['Senior', 'Junior', 'General'] as const
 
+const toMins = (t: string) => {
+  const [h, m] = t.split(':').map(Number)
+  return (h || 0) * 60 + (m || 0)
+}
+const fmtMins = (mins: number) =>
+  `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
+/** How long a slot runs: its own duration when set, else its start/end span. */
+const slotDuration = (slot: ScheduleSlot, fallback = 20) => {
+  const own = slot.durationMinutes ?? toMins(slot.endTime) - toMins(slot.startTime)
+  return own > 0 ? own : fallback
+}
+const formatDate = (date?: string) => {
+  if (!date) return ''
+  const [y, m, d] = date.split('-').map(Number)
+  if (!y || !m || !d) return date
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return `${d} ${months[m - 1]} ${y}`
+}
+
 
 const SortableSlotRow: React.FC<{
   slot: ScheduleSlot
@@ -44,14 +63,19 @@ const SortableSlotRow: React.FC<{
         </button>
         <div>
           <p className="font-heading font-semibold text-sm">{ev?.title}</p>
-          <p className="text-xs opacity-65">{ev?.code} • {slot.startTime}–{slot.endTime}</p>
+          <p className="text-xs opacity-65">
+            {ev?.code} • {slot.startTime}–{slot.endTime} • {slotDuration(slot, ev?.durationMinutes ?? 20)} min
+            {slot.date ? ` • ${formatDate(slot.date)}` : ''}
+          </p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <select
           value={slot.day}
-          onChange={(e) => updateScheduleSlot(slot.id, { day: Number(e.target.value) as 1 | 2 | 3 | 4 })}
+          onChange={(e) =>
+            updateScheduleSlot(slot.id, { day: Number(e.target.value) as 1 | 2 | 3 | 4, lockedDate: true })
+          }
           aria-label="Slot day"
           className="rounded-lg border border-current/20 bg-transparent px-2.5 py-1.5"
         >
@@ -68,10 +92,32 @@ const SortableSlotRow: React.FC<{
         <input
           type="time"
           value={slot.startTime}
-          onChange={(e) => updateScheduleSlot(slot.id, { startTime: e.target.value })}
+          onChange={(e) =>
+            updateScheduleSlot(slot.id, {
+              startTime: e.target.value,
+              endTime: fmtMins(toMins(e.target.value) + slotDuration(slot, ev?.durationMinutes ?? 20)),
+              lockedTime: true,
+            })
+          }
           aria-label="Start time"
           className="rounded-lg border border-current/20 bg-transparent px-2 py-1"
         />
+        {slot.lockedDate && (
+          <span
+            className="inline-flex items-center gap-1 rounded-full border border-[#F5A623]/50 bg-[#F5A623]/15 px-2 py-0.5 text-[10px] font-bold text-[#F5A623]"
+            title="Date locked: re-generating keeps this slot on its day"
+          >
+            <Lock className="w-3 h-3" /> Date locked
+          </span>
+        )}
+        {slot.lockedTime && (
+          <span
+            className="inline-flex items-center gap-1 rounded-full border border-[#38BDF8]/50 bg-[#38BDF8]/15 px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]"
+            title="Time locked: re-generating never moves this slot"
+          >
+            <Lock className="w-3 h-3" /> Time locked
+          </span>
+        )}
         <StatusBadge label={slot.status} variant={slot.status === 'ongoing' ? 'terracotta' : 'gold'} />
         {onEdit && (
           <button
@@ -114,16 +160,28 @@ export const AdminSchedulePage: React.FC = () => {
   const [editDay, setEditDay] = useState<1 | 2 | 3 | 4>(1)
   const [editVenueId, setEditVenueId] = useState('')
   const [editStart, setEditStart] = useState('09:00')
-  const [editEnd, setEditEnd] = useState('09:30')
+  const [editDuration, setEditDuration] = useState(30)
+  const [editDate, setEditDate] = useState('')
+  const [editLockDate, setEditLockDate] = useState(false)
+  const [editLockTime, setEditLockTime] = useState(false)
   const [editStatus, setEditStatus] = useState<ScheduleSlot['status']>('scheduled')
   const [editJudgeIds, setEditJudgeIds] = useState<string[]>([])
   const [newEventId, setNewEventId] = useState(events[0]?.id ?? '')
   const [newDay, setNewDay] = useState<1 | 2 | 3 | 4>(1)
   const [newVenueId, setNewVenueId] = useState(venues[0]?.id ?? '')
   const [newStart, setNewStart] = useState('09:00')
-  const [newEnd, setNewEnd] = useState('09:30')
+  const [newDuration, setNewDuration] = useState(30)
+  const [newDate, setNewDate] = useState('')
   const [lastResult, setLastResult] = useState<
-    Record<string, { created: number; unscheduled: string[]; avoided: { eventTitle: string; artists: string[]; placedAt: string }[] }>
+    Record<
+      string,
+      {
+        created: number
+        kept: number
+        unscheduled: string[]
+        avoided: { eventTitle: string; artists: string[]; placedAt: string }[]
+      }
+    >
   >({})
 
   // Each gateway's programs: every event with an entry from a college in it.
@@ -205,7 +263,10 @@ export const AdminSchedulePage: React.FC = () => {
     setEditDay(slot.day)
     setEditVenueId(slot.venueId)
     setEditStart(slot.startTime)
-    setEditEnd(slot.endTime)
+    setEditDuration(slotDuration(slot, events.find((e) => e.id === slot.eventId)?.durationMinutes ?? 20))
+    setEditDate(slot.date ?? '')
+    setEditLockDate(Boolean(slot.lockedDate))
+    setEditLockTime(Boolean(slot.lockedTime))
     setEditStatus(slot.status)
     setEditJudgeIds(slot.judgeIds ?? [])
   }
@@ -214,11 +275,16 @@ export const AdminSchedulePage: React.FC = () => {
 
   const saveSlotEditor = () => {
     if (!editingSlotId) return
+    const duration = Math.max(Number(editDuration) || 0, 5)
     updateScheduleSlot(editingSlotId, {
       day: editDay,
       venueId: editVenueId,
+      date: editDate || undefined,
       startTime: editStart,
-      endTime: editEnd,
+      endTime: fmtMins(toMins(editStart) + duration),
+      durationMinutes: duration,
+      lockedDate: editLockDate,
+      lockedTime: editLockTime,
       status: editStatus,
       judgeIds: editJudgeIds,
     })
@@ -228,12 +294,18 @@ export const AdminSchedulePage: React.FC = () => {
   const handleAddSlot = () => {
     const ev = events.find((e) => e.id === newEventId)
     if (!ev) return
+    const duration = Math.max(Number(newDuration) || 0, 5)
     addScheduleSlot({
       eventId: ev.id,
       venueId: newVenueId || ev.venueId,
       day: newDay,
+      date: newDate || undefined,
       startTime: newStart,
-      endTime: newEnd,
+      endTime: fmtMins(toMins(newStart) + duration),
+      durationMinutes: duration,
+      // A slot added by hand is the admin's own work: keep it through re-generates.
+      lockedDate: true,
+      lockedTime: true,
       judgeIds: ev.assignedJudgeIds ?? [],
       status: 'scheduled',
       gateway: isAll ? GATEWAYS[0] : activeTab,
@@ -247,9 +319,13 @@ export const AdminSchedulePage: React.FC = () => {
     const artistCount = new Set(
       registrations.filter((r) => r.eventId === slot.eventId && r.status !== 'rejected').flatMap((r) => r.participantIds),
     ).size
+    const dateLabel = slot.date ? ` · ${formatDate(slot.date)}` : ''
+    const lockLabel = slot.lockedTime ? ' · time locked' : slot.lockedDate ? ' · date locked' : ''
     return [
       `${slot.startTime}-${slot.endTime}  ${ev?.code ?? ''} ${ev?.title ?? slot.eventId}`,
-      `    ${venue?.name ?? slot.venueId} · ${artistCount} artist${artistCount === 1 ? '' : 's'} · ${slot.status}`,
+      `    ${venue?.name ?? slot.venueId} · ${slotDuration(slot, ev?.durationMinutes ?? 20)} min · ${artistCount} artist${
+        artistCount === 1 ? '' : 's'
+      } · ${slot.status}${dateLabel}${lockLabel}`,
     ]
   }
 
@@ -318,7 +394,8 @@ export const AdminSchedulePage: React.FC = () => {
           <h1 className="font-heading text-2xl font-bold">Schedule &amp; Venue Drag-and-Drop</h1>
           <p className="text-xs opacity-70 mt-1">
             Schedule each gateway separately, or open All to see every gateway together. Auto-scheduling keeps
-            artists, judges and stages free of clashes, and follows the order you set.
+            artists, judges and stages free of clashes, and follows the order you set. Set a slot by hand and lock
+            its date or time: re-generating keeps it and works the rest of the day around it.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -443,14 +520,25 @@ export const AdminSchedulePage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold block mb-1.5">End</label>
+                <label className="text-xs font-semibold block mb-1.5">Runs (min)</label>
                 <input
-                  type="time"
-                  value={newEnd}
-                  onChange={(e) => setNewEnd(e.target.value)}
+                  type="number"
+                  min={5}
+                  step={5}
+                  value={newDuration}
+                  onChange={(e) => setNewDuration(Number(e.target.value))}
                   className="w-full rounded-xl border border-current/20 bg-transparent px-2 py-2 text-sm"
                 />
               </div>
+            </div>
+            <div>
+              <label className="text-xs font-semibold block mb-1.5">Date (optional)</label>
+              <input
+                type="date"
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+                className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+              />
             </div>
           </div>
           <div className="flex justify-end">
@@ -645,6 +733,18 @@ export const AdminSchedulePage: React.FC = () => {
             </div>
           )}
 
+          {(lastResult[activeTab]?.kept ?? 0) > 0 && (
+            <div className="rounded-2xl border border-[#F5A623]/40 bg-[#F5A623]/10 p-4 space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#F5A623] flex items-center gap-2">
+                <Lock className="w-4 h-4" /> {lastResult[activeTab].kept} locked slot
+                {lastResult[activeTab].kept === 1 ? '' : 's'} kept
+              </p>
+              <p className="text-xs">
+                Those slots stayed exactly where you put them; the rest of the day was scheduled around them.
+              </p>
+            </div>
+          )}
+
           {(lastResult[activeTab]?.avoided.length ?? 0) > 0 && (
             <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-1.5">
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-2">
@@ -721,6 +821,28 @@ export const AdminSchedulePage: React.FC = () => {
               </select>
             </div>
             <div>
+              <label className="text-xs font-semibold block mb-1.5">Date (optional)</label>
+              <input
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+                aria-label="Slot date"
+                className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold block mb-1.5">Runs (minutes)</label>
+              <input
+                type="number"
+                min={5}
+                step={5}
+                value={editDuration}
+                onChange={(e) => setEditDuration(Number(e.target.value))}
+                aria-label="Slot duration in minutes"
+                className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
               <label className="text-xs font-semibold block mb-1.5">Start time</label>
               <input
                 type="time"
@@ -731,12 +853,10 @@ export const AdminSchedulePage: React.FC = () => {
             </div>
             <div>
               <label className="text-xs font-semibold block mb-1.5">End time</label>
-              <input
-                type="time"
-                value={editEnd}
-                onChange={(e) => setEditEnd(e.target.value)}
-                className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
-              />
+              <p className="rounded-xl border border-current/10 bg-current/5 px-3 py-2 text-sm">
+                {fmtMins(toMins(editStart) + Math.max(Number(editDuration) || 0, 5))}
+                <span className="text-[11px] opacity-60"> (start + {Math.max(Number(editDuration) || 0, 5)} min)</span>
+              </p>
             </div>
             <div>
               <label className="text-xs font-semibold block mb-1.5">Status</label>
@@ -750,6 +870,38 @@ export const AdminSchedulePage: React.FC = () => {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold block mb-1.5">Fix this slot against re-generating</label>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setEditLockDate((v) => !v)}
+                aria-pressed={editLockDate}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer',
+                  editLockDate ? 'border-[#F5A623] bg-[#F5A623]/20 text-[#F5A623]' : 'border-current/20',
+                )}
+              >
+                <Lock className="w-3.5 h-3.5" /> Lock date (Day {editDay})
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditLockTime((v) => !v)}
+                aria-pressed={editLockTime}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer',
+                  editLockTime ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8]' : 'border-current/20',
+                )}
+              >
+                <Lock className="w-3.5 h-3.5" /> Lock time ({editStart})
+              </button>
+            </div>
+            <p className="text-[11px] opacity-65 mt-1.5">
+              A locked slot is never moved by Generate or Re-generate: the auto-scheduler keeps it and builds the rest
+              of the day around it.
+            </p>
           </div>
 
           <div>

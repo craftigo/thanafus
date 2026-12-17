@@ -181,7 +181,12 @@ interface FestState {
   autoScheduleGateway: (
     gateway: string,
     orderedEventIds: string[],
-  ) => { created: number; unscheduled: string[]; avoided: { eventTitle: string; artists: string[]; placedAt: string }[] }
+  ) => {
+    created: number
+    kept: number
+    unscheduled: string[]
+    avoided: { eventTitle: string; artists: string[]; placedAt: string }[]
+  }
   clearGatewaySchedule: (gateway: string) => void
   deleteScheduleSlot: (slotId: string) => void
   updateScheduleSlot: (slotId: string, patch: Partial<ScheduleSlot>) => void
@@ -648,27 +653,28 @@ export const useFestStore = create<FestState>()(
         const DAY_START = 9 * 60
         const DAY_END = 20 * 60
         const others = state.schedule.filter((s) => s.gateway !== gateway)
+        const existing = state.schedule.filter((s) => s.gateway === gateway)
+
+        // Manual work survives a re-generate. A time lock keeps a slot exactly where it
+        // is; a date lock keeps only its day, so it may still be re-timed inside that day.
+        const fixedSlots = existing.filter((s) => s.lockedTime)
+        const dateOnlySlots = existing.filter((s) => s.lockedDate && !s.lockedTime)
+        const fixedEventIds = new Set(fixedSlots.map((s) => s.eventId))
+        const dateLockedEventIds = new Set(dateOnlySlots.map((s) => s.eventId))
+
         const created: ScheduleSlot[] = []
         const unscheduled: string[] = []
         const avoided: { eventTitle: string; artists: string[]; placedAt: string }[] = []
         const gatewayTag = (gateway.split('·')[0] || 'gateway').replace(/\s+/g, '').toLowerCase()
 
-        for (const eventId of ordered) {
-          const ev = state.events.find((e) => e.id === eventId)
-          if (!ev) continue
-          const duration = Math.max(ev.durationMinutes || 20, 20)
-          const artists = participantsFor(eventId)
-          const preferredDay = ev.day >= 1 && ev.day <= 4 ? ev.day : 1
-          const dayOrder = [preferredDay, ...[1, 2, 3, 4].filter((d) => d !== preferredDay)]
-          let placed: ScheduleSlot | null = null
+        const place = (ev: EventItem, duration: number, artists: Set<string>, days: number[]) => {
           const clashArtists = new Set<string>()
-
-          for (const day of dayOrder) {
+          for (const day of days) {
             let start = DAY_START
             while (start + duration <= DAY_END) {
               const end = start + duration
               let conflictEnd: number | null = null
-              for (const s of [...others, ...created]) {
+              for (const s of [...others, ...fixedSlots, ...created]) {
                 if (s.day !== day) continue
                 const sStart = toMins(s.startTime)
                 const sEnd = toMins(s.endTime)
@@ -681,49 +687,89 @@ export const useFestStore = create<FestState>()(
                   sharedArtists.forEach((pid) => clashArtists.add(pid))
                 }
               }
-              if (conflictEnd === null) {
-                placed = {
-                  id: `slot-${gatewayTag}-${ev.id}`,
-                  eventId: ev.id,
-                  venueId: ev.venueId,
-                  day: day as 1 | 2 | 3 | 4,
-                  startTime: fmt(start),
-                  endTime: fmt(end),
-                  judgeIds: ev.assignedJudgeIds ?? [],
-                  status: 'scheduled' as const,
-                  gateway,
-                }
-                break
-              }
+              if (conflictEnd === null) return { day, start, end, clashArtists }
               start = Math.ceil(conflictEnd / 5) * 5
             }
-            if (placed) break
           }
+          return null
+        }
 
+        const build = (ev: EventItem, day: number, start: number, end: number): ScheduleSlot => ({
+          id: `slot-${gatewayTag}-${ev.id}`,
+          eventId: ev.id,
+          venueId: ev.venueId,
+          day: day as 1 | 2 | 3 | 4,
+          startTime: fmt(start),
+          endTime: fmt(end),
+          durationMinutes: end - start,
+          judgeIds: ev.assignedJudgeIds ?? [],
+          status: 'scheduled' as const,
+          gateway,
+        })
+
+        // 1. Slots with a locked date but a free time: keep the day, find a free time on it.
+        for (const eventId of ordered) {
+          if (!dateLockedEventIds.has(eventId)) continue
+          const ev = state.events.find((e) => e.id === eventId)
+          const current = dateOnlySlots.find((s) => s.eventId === eventId)
+          if (!ev || !current) continue
+          const duration = Math.max(current.durationMinutes ?? ev.durationMinutes ?? 20, 5)
+          const artists = participantsFor(eventId)
+          const placed = place(ev, duration, artists, [current.day])
           if (placed) {
-            created.push(placed)
-            if (clashArtists.size > 0) {
+            created.push({ ...build(ev, placed.day, placed.start, placed.end), lockedDate: true })
+            if (placed.clashArtists.size > 0) {
               avoided.push({
                 eventTitle: ev.title,
-                artists: Array.from(clashArtists).map(
+                artists: Array.from(placed.clashArtists).map(
                   (pid) => state.participants.find((pp) => pp.id === pid)?.fullName ?? pid,
                 ),
-                placedAt: `Day ${placed.day}, ${placed.startTime}-${placed.endTime}`,
+                placedAt: `Day ${placed.day}, ${fmt(placed.start)}-${fmt(placed.end)}`,
+              })
+            }
+          } else {
+            // Locked to a day it no longer fits on: leave it exactly where it is and let
+            // the conflict panel flag it rather than silently dropping the admin's slot.
+            created.push(current)
+          }
+        }
+
+        // 2. Everything else: place in the order the admin set, around the locked slots.
+        for (const eventId of ordered) {
+          if (fixedEventIds.has(eventId) || dateLockedEventIds.has(eventId)) continue
+          const ev = state.events.find((e) => e.id === eventId)
+          if (!ev) continue
+          const previous = existing.find((s) => s.eventId === eventId)
+          const duration = Math.max(previous?.durationMinutes ?? ev.durationMinutes ?? 20, 5)
+          const artists = participantsFor(eventId)
+          const preferredDay = ev.day >= 1 && ev.day <= 4 ? ev.day : 1
+          const dayOrder = [preferredDay, ...[1, 2, 3, 4].filter((d) => d !== preferredDay)]
+          const placed = place(ev, duration, artists, dayOrder)
+          if (placed) {
+            created.push(build(ev, placed.day, placed.start, placed.end))
+            if (placed.clashArtists.size > 0) {
+              avoided.push({
+                eventTitle: ev.title,
+                artists: Array.from(placed.clashArtists).map(
+                  (pid) => state.participants.find((pp) => pp.id === pid)?.fullName ?? pid,
+                ),
+                placedAt: `Day ${placed.day}, ${fmt(placed.start)}-${fmt(placed.end)}`,
               })
             }
           } else unscheduled.push(ev.title)
         }
 
+        const scheduled = created.length + fixedSlots.length
         set({
-          schedule: [...others, ...created],
+          schedule: [...others, ...fixedSlots, ...created],
           toastMessage:
-            created.length === 0
+            scheduled === 0
               ? `Nothing scheduled for ${gateway}`
               : `${created.length} slot${created.length === 1 ? '' : 's'} scheduled for ${gateway}${
-                  unscheduled.length ? `, ${unscheduled.length} could not fit` : ''
-                }`,
+                  fixedSlots.length ? `, ${fixedSlots.length} locked slot${fixedSlots.length === 1 ? '' : 's'} kept` : ''
+                }${unscheduled.length ? `, ${unscheduled.length} could not fit` : ''}`,
         })
-        return { created: created.length, unscheduled, avoided }
+        return { created: created.length, kept: fixedSlots.length, unscheduled, avoided }
       },
 
       deleteScheduleSlot: (slotId) =>
