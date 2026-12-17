@@ -151,6 +151,17 @@ export const PublicLayout: React.FC = () => {
             <span className="font-bold text-white">THANAFUS 7.0 — Inter-Collegiate Fest 2026–27</span>
             <span className="text-[#38BDF8] font-semibold">Unlimited Data : 1G Support</span>
           </div>
+          <div className="max-w-[1220px] mx-auto mt-4 text-[11px] leading-relaxed text-slate-500">
+            Developed by{' '}
+            <a
+              href="https://afvan.pages.dev/"
+              target="_blank"
+              rel="noopener"
+              className="text-slate-400 underline underline-offset-2 transition-colors hover:text-white"
+            >
+              Afvan
+            </a>
+          </div>
         </footer>
       </div>
     </LenisProvider>
