@@ -176,8 +176,12 @@ interface FestState {
   // Scheduling & Conflict Detection
   addScheduleSlot: (slot: Omit<ScheduleSlot, 'id'>) => void
   generateScheduleFromEvents: () => number
-  autoScheduleGateway: (gateway: string, orderedEventIds: string[]) => { created: number; unscheduled: string[] }
+  autoScheduleGateway: (
+    gateway: string,
+    orderedEventIds: string[],
+  ) => { created: number; unscheduled: string[]; avoided: { eventTitle: string; artists: string[]; placedAt: string }[] }
   clearGatewaySchedule: (gateway: string) => void
+  deleteScheduleSlot: (slotId: string) => void
   updateScheduleSlot: (slotId: string, patch: Partial<ScheduleSlot>) => void
   getScheduleConflicts: () => ScheduleConflict[]
 
@@ -640,6 +644,7 @@ export const useFestStore = create<FestState>()(
         const others = state.schedule.filter((s) => s.gateway !== gateway)
         const created: ScheduleSlot[] = []
         const unscheduled: string[] = []
+        const avoided: { eventTitle: string; artists: string[]; placedAt: string }[] = []
         const gatewayTag = (gateway.split('·')[0] || 'gateway').replace(/\s+/g, '').toLowerCase()
 
         for (const eventId of ordered) {
@@ -650,6 +655,7 @@ export const useFestStore = create<FestState>()(
           const preferredDay = ev.day >= 1 && ev.day <= 4 ? ev.day : 1
           const dayOrder = [preferredDay, ...[1, 2, 3, 4].filter((d) => d !== preferredDay)]
           let placed: ScheduleSlot | null = null
+          const clashArtists = new Set<string>()
 
           for (const day of dayOrder) {
             let start = DAY_START
@@ -662,10 +668,11 @@ export const useFestStore = create<FestState>()(
                 const sEnd = toMins(s.endTime)
                 if (!(start < sEnd && sStart < end)) continue
                 const otherArtists = participantsFor(s.eventId)
-                const sharedArtist = Array.from(artists).some((p) => otherArtists.has(p))
+                const sharedArtists = Array.from(artists).filter((p) => otherArtists.has(p))
                 const sharedJudge = (s.judgeIds ?? []).some((j) => (ev.assignedJudgeIds ?? []).includes(j))
-                if (s.venueId === ev.venueId || sharedArtist || sharedJudge) {
+                if (s.venueId === ev.venueId || sharedArtists.length > 0 || sharedJudge) {
                   conflictEnd = Math.max(conflictEnd ?? 0, sEnd)
+                  sharedArtists.forEach((pid) => clashArtists.add(pid))
                 }
               }
               if (conflictEnd === null) {
@@ -687,8 +694,18 @@ export const useFestStore = create<FestState>()(
             if (placed) break
           }
 
-          if (placed) created.push(placed)
-          else unscheduled.push(ev.title)
+          if (placed) {
+            created.push(placed)
+            if (clashArtists.size > 0) {
+              avoided.push({
+                eventTitle: ev.title,
+                artists: Array.from(clashArtists).map(
+                  (pid) => state.participants.find((pp) => pp.id === pid)?.fullName ?? pid,
+                ),
+                placedAt: `Day ${placed.day}, ${placed.startTime}-${placed.endTime}`,
+              })
+            }
+          } else unscheduled.push(ev.title)
         }
 
         set({
@@ -700,8 +717,14 @@ export const useFestStore = create<FestState>()(
                   unscheduled.length ? `, ${unscheduled.length} could not fit` : ''
                 }`,
         })
-        return { created: created.length, unscheduled }
+        return { created: created.length, unscheduled, avoided }
       },
+
+      deleteScheduleSlot: (slotId) =>
+        set((state) => ({
+          schedule: state.schedule.filter((s) => s.id !== slotId),
+          toastMessage: 'Schedule slot removed',
+        })),
 
       clearGatewaySchedule: (gateway) =>
         set((state) => ({
