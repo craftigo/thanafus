@@ -167,10 +167,22 @@ interface FestState {
   // Registrations
   submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
   deleteRegistration: (regId: string) => void
+  updateRegistration: (
+    regId: string,
+    patch: Partial<Pick<Registration, 'eventId' | 'participantIds' | 'captainId' | 'teamName' | 'codeLetter' | 'accompanistsCount'>>,
+  ) => void
   updateRegistrationCodeLetters: (updates: Array<{ registrationId: string; codeLetter: string }>) => void
   reviewRegistration: (regId: string, status: 'approved' | 'rejected', remarks?: string) => void
 
   // Scheduling & Conflict Detection
+  addScheduleSlot: (slot: Omit<ScheduleSlot, 'id'>) => void
+  generateScheduleFromEvents: () => number
+  autoScheduleGateway: (
+    gateway: string,
+    orderedEventIds: string[],
+  ) => { created: number; unscheduled: string[]; avoided: { eventTitle: string; artists: string[]; placedAt: string }[] }
+  clearGatewaySchedule: (gateway: string) => void
+  deleteScheduleSlot: (slotId: string) => void
   updateScheduleSlot: (slotId: string, patch: Partial<ScheduleSlot>) => void
   getScheduleConflicts: () => ScheduleConflict[]
 
@@ -550,6 +562,175 @@ export const useFestStore = create<FestState>()(
             ...state.auditLogs,
           ],
           toastMessage: `Registration ${status}`,
+        })),
+
+      addScheduleSlot: (slot) =>
+        set((state) => ({
+          schedule: [...state.schedule, { ...slot, id: `slot-${Date.now()}` }],
+          toastMessage: 'Schedule slot added',
+        })),
+
+      generateScheduleFromEvents: () => {
+        const state = get()
+        const scheduled = new Set(state.schedule.map((s) => s.eventId))
+        const pending = state.events
+          .filter((e) => !scheduled.has(e.id))
+          .sort((a, b) => a.day - b.day || a.code.localeCompare(b.code))
+        if (pending.length === 0) return 0
+        const fmt = (minutes: number) =>
+          `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+        const cursor: Record<number, number> = { 1: 9 * 60, 2: 9 * 60, 3: 9 * 60, 4: 9 * 60 }
+        const created: ScheduleSlot[] = pending.map((ev) => {
+          const day = (ev.day >= 1 && ev.day <= 4 ? ev.day : 1) as 1 | 2 | 3 | 4
+          const duration = Math.max(ev.durationMinutes || 20, 20)
+          const start = cursor[day] ?? 9 * 60
+          const end = start + duration
+          cursor[day] = end + 10
+          return {
+            id: `slot-${ev.id}`,
+            eventId: ev.id,
+            venueId: ev.venueId,
+            day,
+            startTime: fmt(start),
+            endTime: fmt(end),
+            judgeIds: ev.assignedJudgeIds ?? [],
+            status: 'scheduled' as const,
+          }
+        })
+        set({
+          schedule: [...state.schedule, ...created],
+          toastMessage: `${created.length} schedule slots created from events`,
+        })
+        return created.length
+      },
+
+      autoScheduleGateway: (gateway, orderedEventIds) => {
+        const state = get()
+        const toMins = (t: string) => {
+          const [h, m] = t.split(':').map(Number)
+          return (h || 0) * 60 + (m || 0)
+        }
+        const fmt = (minutes: number) =>
+          `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+        // This gateway's programs: every event that has an entry from a college
+        // sitting in the gateway.
+        const gatewayRegs = state.registrations.filter((r) => {
+          const col = state.colleges.find((c) => c.id === r.collegeId)
+          const gw = r.gateway || col?.district || ''
+          return gw === gateway && r.status !== 'rejected'
+        })
+        const eventIds = Array.from(new Set(gatewayRegs.map((r) => r.eventId)))
+        const ordered = [
+          ...orderedEventIds.filter((id) => eventIds.includes(id)),
+          ...eventIds
+            .filter((id) => !orderedEventIds.includes(id))
+            .sort((a, b) =>
+              (state.events.find((e) => e.id === a)?.code ?? '').localeCompare(
+                state.events.find((e) => e.id === b)?.code ?? '',
+              ),
+            ),
+        ]
+
+        const participantsFor = (eventId: string) => {
+          const ids = new Set<string>()
+          state.registrations.forEach((r) => {
+            if (r.eventId === eventId && r.status !== 'rejected') r.participantIds.forEach((p) => ids.add(p))
+          })
+          return ids
+        }
+
+        const DAY_START = 9 * 60
+        const DAY_END = 20 * 60
+        const others = state.schedule.filter((s) => s.gateway !== gateway)
+        const created: ScheduleSlot[] = []
+        const unscheduled: string[] = []
+        const avoided: { eventTitle: string; artists: string[]; placedAt: string }[] = []
+        const gatewayTag = (gateway.split('·')[0] || 'gateway').replace(/\s+/g, '').toLowerCase()
+
+        for (const eventId of ordered) {
+          const ev = state.events.find((e) => e.id === eventId)
+          if (!ev) continue
+          const duration = Math.max(ev.durationMinutes || 20, 20)
+          const artists = participantsFor(eventId)
+          const preferredDay = ev.day >= 1 && ev.day <= 4 ? ev.day : 1
+          const dayOrder = [preferredDay, ...[1, 2, 3, 4].filter((d) => d !== preferredDay)]
+          let placed: ScheduleSlot | null = null
+          const clashArtists = new Set<string>()
+
+          for (const day of dayOrder) {
+            let start = DAY_START
+            while (start + duration <= DAY_END) {
+              const end = start + duration
+              let conflictEnd: number | null = null
+              for (const s of [...others, ...created]) {
+                if (s.day !== day) continue
+                const sStart = toMins(s.startTime)
+                const sEnd = toMins(s.endTime)
+                if (!(start < sEnd && sStart < end)) continue
+                const otherArtists = participantsFor(s.eventId)
+                const sharedArtists = Array.from(artists).filter((p) => otherArtists.has(p))
+                const sharedJudge = (s.judgeIds ?? []).some((j) => (ev.assignedJudgeIds ?? []).includes(j))
+                if (s.venueId === ev.venueId || sharedArtists.length > 0 || sharedJudge) {
+                  conflictEnd = Math.max(conflictEnd ?? 0, sEnd)
+                  sharedArtists.forEach((pid) => clashArtists.add(pid))
+                }
+              }
+              if (conflictEnd === null) {
+                placed = {
+                  id: `slot-${gatewayTag}-${ev.id}`,
+                  eventId: ev.id,
+                  venueId: ev.venueId,
+                  day: day as 1 | 2 | 3 | 4,
+                  startTime: fmt(start),
+                  endTime: fmt(end),
+                  judgeIds: ev.assignedJudgeIds ?? [],
+                  status: 'scheduled' as const,
+                  gateway,
+                }
+                break
+              }
+              start = Math.ceil(conflictEnd / 5) * 5
+            }
+            if (placed) break
+          }
+
+          if (placed) {
+            created.push(placed)
+            if (clashArtists.size > 0) {
+              avoided.push({
+                eventTitle: ev.title,
+                artists: Array.from(clashArtists).map(
+                  (pid) => state.participants.find((pp) => pp.id === pid)?.fullName ?? pid,
+                ),
+                placedAt: `Day ${placed.day}, ${placed.startTime}-${placed.endTime}`,
+              })
+            }
+          } else unscheduled.push(ev.title)
+        }
+
+        set({
+          schedule: [...others, ...created],
+          toastMessage:
+            created.length === 0
+              ? `Nothing scheduled for ${gateway}`
+              : `${created.length} slot${created.length === 1 ? '' : 's'} scheduled for ${gateway}${
+                  unscheduled.length ? `, ${unscheduled.length} could not fit` : ''
+                }`,
+        })
+        return { created: created.length, unscheduled, avoided }
+      },
+
+      deleteScheduleSlot: (slotId) =>
+        set((state) => ({
+          schedule: state.schedule.filter((s) => s.id !== slotId),
+          toastMessage: 'Schedule slot removed',
+        })),
+
+      clearGatewaySchedule: (gateway) =>
+        set((state) => ({
+          schedule: state.schedule.filter((s) => s.gateway !== gateway),
+          toastMessage: `Schedule cleared for ${gateway}`,
         })),
 
       updateScheduleSlot: (slotId, patch) =>
@@ -936,6 +1117,12 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           registrations: state.registrations.filter((r) => r.id !== regId),
           toastMessage: 'Registration entry deleted',
+        })),
+
+      updateRegistration: (regId, patch) =>
+        set((state) => ({
+          registrations: state.registrations.map((r) => (r.id === regId ? { ...r, ...patch } : r)),
+          toastMessage: 'Registration updated',
         })),
 
       updateRegistrationCodeLetters: (updates) =>

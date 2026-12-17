@@ -136,6 +136,7 @@ export interface ScheduleSlot {
   id: string
   eventId: string
   venueId: string
+  gateway?: string
   day: 1 | 2 | 3 | 4
   startTime: string // e.g. '09:30'
   endTime: string // e.g. '11:00'
