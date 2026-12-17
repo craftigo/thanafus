@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, X } from 'lucide-react'
+import { Check, Minus, Plus, X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
 /**
@@ -18,6 +18,9 @@ interface PhotoCropperProps {
 
 const VIEW = 264
 const OUTPUT = 512
+const ZOOM_MIN = 1
+const ZOOM_MAX = 3
+const ZOOM_STEP = 0.25
 
 export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false, onCancel, onDone }) => {
   const [src, setSrc] = useState('')
@@ -69,8 +72,9 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
   }
 
   const onZoom = (value: number) => {
-    setZoom(value)
-    setOffset((current) => clampOffset(current, baseScale * value))
+    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(value.toFixed(2))))
+    setZoom(next)
+    setOffset((current) => clampOffset(current, baseScale * next))
   }
 
   const save = () => {
@@ -109,7 +113,7 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-heading text-sm font-bold">Crop the photo</h3>
-            <p className="text-[11px] opacity-70 mt-1">Drag to move it, zoom to fill the square.</p>
+            <p className="text-[11px] opacity-70 mt-1">Drag to move it, use the buttons to zoom.</p>
           </div>
           <button type="button" onClick={onCancel} className="p-1 rounded-lg hover:bg-white/10 cursor-pointer" aria-label="Close cropper">
             <X className="w-4 h-4" />
@@ -149,18 +153,28 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="block text-[11px] font-semibold opacity-80" htmlFor="photo-zoom">Zoom</label>
-          <input
-            id="photo-zoom"
-            type="range"
-            min={1}
-            max={3}
-            step={0.01}
-            value={zoom}
-            onChange={(e) => onZoom(Number(e.target.value))}
-            className="w-full accent-[#38BDF8] cursor-pointer"
-          />
+        <div className="flex items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => onZoom(zoom - ZOOM_STEP)}
+            disabled={zoom <= ZOOM_MIN}
+            aria-label="Zoom out"
+            className="inline-flex items-center justify-center w-12 h-12 rounded-xl border border-current/25 text-base font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <Minus className="w-5 h-5" />
+          </button>
+          <span className="min-w-[54px] text-center text-xs font-semibold tabular-nums opacity-80" aria-live="polite">
+            {zoom.toFixed(2).replace(/0$/, '')}x
+          </span>
+          <button
+            type="button"
+            onClick={() => onZoom(zoom + ZOOM_STEP)}
+            disabled={zoom >= ZOOM_MAX}
+            aria-label="Zoom in"
+            className="inline-flex items-center justify-center w-12 h-12 rounded-xl border border-current/25 text-base font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <Plus className="w-5 h-5" />
+          </button>
         </div>
 
         <div className="flex justify-end gap-2">
