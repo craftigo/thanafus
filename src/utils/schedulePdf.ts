@@ -56,13 +56,40 @@ function escapeText(value: string): string {
 const textWidth = (text: string, size: number, bold = false): number =>
   text.length * size * (bold ? 0.56 : 0.5)
 
-/** Trim a cell to fit its column, ending it with "..." when it had to shrink. */
-const fitCell = (text: string, width: number, size: number): string => {
-  const clean = String(text ?? '')
-  if (textWidth(clean, size) <= width) return clean
-  let cut = clean
+/** Chop a string until it fits the width, keeping a trailing "...". */
+const trimToWidth = (text: string, width: number, size: number): string => {
+  if (textWidth(text, size) <= width) return text
+  let cut = text
   while (cut.length > 3 && textWidth(`${cut}...`, size) > width) cut = cut.slice(0, -1)
   return `${cut.trimEnd()}...`
+}
+
+/**
+ * Wrap a cell over as many lines as it needs (up to maxLines), so a long event
+ * title shows in full instead of being cut off.
+ */
+const wrapCell = (text: string, width: number, size: number, maxLines = 3): string[] => {
+  const clean = String(text ?? '').trim()
+  if (!clean) return ['']
+  const words = clean.split(/\s+/)
+  const lines: string[] = []
+  let current = ''
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word
+    if (!current || textWidth(candidate, size) <= width) {
+      current = candidate
+      continue
+    }
+    lines.push(current)
+    current = word
+  }
+  if (current) lines.push(current)
+
+  const trimmed = lines.map((line) => (textWidth(line, size) <= width ? line : trimToWidth(line, width, size)))
+  if (trimmed.length <= maxLines) return trimmed
+  const kept = trimmed.slice(0, maxLines)
+  kept[maxLines - 1] = trimToWidth(`${kept[maxLines - 1]} ...`, width, size)
+  return kept
 }
 
 interface DocState {
@@ -130,18 +157,30 @@ const addTableSection = (doc: DocState, section: PdfTableSection): void => {
 
   drawHeaderRow()
 
+  const columnOffsets: number[] = []
+  let runningX = MARGIN
+  section.columns.forEach((column) => {
+    columnOffsets.push(runningX)
+    runningX += column.width
+  })
+
   section.rows.forEach((row) => {
-    const rowHeight = 14
+    // Cells wrap onto extra lines when they need them, so nothing important is cut off.
+    const wrapped = row.map((cell, index) =>
+      wrapCell(cell, (section.columns[index]?.width ?? 60) - 6, 9, 3),
+    )
+    const lineCount = Math.max(1, ...wrapped.map((lines) => lines.length))
+    const rowHeight = lineCount * 11 + 5
     if (doc.y - rowHeight < MARGIN) {
       breakPage(doc)
       drawHeaderRow()
     }
-    let x = MARGIN
-    row.forEach((cell, index) => {
-      const column = section.columns[index]
-      if (!column) return
-      doc.ops.push(textOp(fitCell(cell, column.width - 6, 9), x, doc.y - 10, 9))
-      x += column.width
+    wrapped.forEach((lines, index) => {
+      const x = columnOffsets[index]
+      if (x === undefined) return
+      lines.forEach((line, lineIndex) => {
+        doc.ops.push(textOp(line, x, doc.y - 10 - lineIndex * 11, 9))
+      })
     })
     doc.y -= rowHeight
     doc.ops.push(ruleOp(doc.y, 0.3, 0.85))
