@@ -35,7 +35,6 @@ const PAGE_HEIGHT = 841.89
 const MARGIN = 48
 const LINE_HEIGHT = 16
 const MAX_LINES_PER_PAGE = 46
-const TEXT_WIDTH = PAGE_WIDTH - MARGIN * 2
 
 function escapeText(value: string): string {
   return String(value)
