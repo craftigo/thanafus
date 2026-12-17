@@ -7,7 +7,9 @@ import { downloadCsvFile } from '@/utils/export'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
+import { AGE_CATEGORY_LABELS, ageRangeSummary, categoryFromDob } from '@/config/ageCategories'
 import { cn } from '@/utils/cn'
+import type { AgeCategory } from '@/types'
 
 export const LeaderDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -128,6 +130,17 @@ export const LeaderDashboardPage: React.FC = () => {
   )
 }
 
+const categoryLabelFor = (category: AgeCategory): string =>
+  category === 'junior'
+    ? 'Junior'
+    : category === 'senior'
+      ? 'Senior'
+      : category === 'kids'
+        ? 'Kids'
+        : category === 'sub_junior'
+          ? 'Sub Junior'
+          : 'General'
+
 export const LeaderParticipantsPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
@@ -140,7 +153,8 @@ export const LeaderParticipantsPage: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [csvPreview, setCsvPreview] = useState<string[]>([])
   const [fullName, setFullName] = useState('')
-  const [ageCategory, setAgeCategory] = useState<'junior' | 'senior' | 'general'>('junior')
+  const [dob, setDob] = useState('')
+  const [storedCategory, setStoredCategory] = useState<AgeCategory | null>(null)
   const [memberId, setMemberId] = useState('')
   const [photoName, setPhotoName] = useState('')
   const [photoUrl, setPhotoUrl] = useState('')
@@ -148,18 +162,26 @@ export const LeaderParticipantsPage: React.FC = () => {
 
   const myRoster = participants.filter((p) => p.collegeId === currentCollegeId)
 
+  const derivedCategory = categoryFromDob(dob)
+  const derivedLabel = derivedCategory ? AGE_CATEGORY_LABELS[derivedCategory] : null
+
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!fullName.trim() || !memberId.trim()) return
+    if (!fullName.trim() || !memberId.trim() || !dob) return
     const cleanChest = memberId.trim().toUpperCase()
-    const categoryLabel =
-      ageCategory === 'junior' ? 'Junior' : ageCategory === 'senior' ? 'Senior' : 'General'
+    // The date of birth decides the category. A DOB that falls in no configured
+    // range cannot be added at all; an edited member keeps the category already
+    // stored on them.
+    if (!derivedCategory && !editingId) return
+    const ageCategory: AgeCategory = derivedCategory ?? storedCategory ?? 'general'
+    const categoryLabel = categoryLabelFor(ageCategory)
     if (editingId) {
       updateParticipant(editingId, {
         fullName: fullName.trim(),
         ageCategory,
         course: categoryLabel,
         chestNumber: cleanChest,
+        dob,
         ...(photoUrl ? { photoUrl } : {}),
       })
       setEditingId(null)
@@ -168,7 +190,7 @@ export const LeaderParticipantsPage: React.FC = () => {
         fullName: fullName.trim(),
         chestNumber: cleanChest,
         gender: 'Male',
-        dob: '2006-01-01',
+        dob,
         phone: '',
         email: '',
         collegeId: currentCollegeId,
@@ -183,6 +205,8 @@ export const LeaderParticipantsPage: React.FC = () => {
       })
     }
     setFullName('')
+    setDob('')
+    setStoredCategory(null)
     setMemberId('')
     setPhotoName('')
     setPhotoUrl('')
@@ -226,7 +250,8 @@ export const LeaderParticipantsPage: React.FC = () => {
             onClick={() => {
               setEditingId(null)
               setFullName('')
-              setAgeCategory('junior')
+              setDob('')
+              setStoredCategory(null)
               setMemberId('')
               setPhotoName('')
               setPhotoUrl('')
@@ -264,7 +289,8 @@ export const LeaderParticipantsPage: React.FC = () => {
                 onClick={() => {
                   setEditingId(p.id)
                   setFullName(p.fullName)
-                  setAgeCategory(p.ageCategory === 'senior' ? 'senior' : p.ageCategory === 'general' ? 'general' : 'junior')
+                  setDob(p.dob || '')
+                  setStoredCategory(p.ageCategory)
                   setMemberId(p.chestNumber)
                   setPhotoName('')
                   setPhotoUrl(p.photoUrl || '')
@@ -298,17 +324,32 @@ export const LeaderParticipantsPage: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold opacity-85">Category *</label>
-              <CustomSelect
-                value={ageCategory}
-                onChange={(v) => setAgeCategory(v as 'junior' | 'senior' | 'general')}
-                ariaLabel="Category"
-                options={[
-                  { value: 'junior', label: 'Junior' },
-                  { value: 'senior', label: 'Senior' },
-                  { value: 'general', label: 'General' },
-                ]}
+              <label className="block text-xs font-semibold opacity-85">Date of Birth *</label>
+              <input
+                type="date"
+                required
+                value={dob}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(e) => setDob(e.target.value)}
+                aria-label="Date of Birth"
+                className={cn(
+                  'w-full rounded-xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#38BDF8]',
+                  !light && '[color-scheme:dark]',
+                )}
               />
+              {derivedLabel ? (
+                <p className="text-[11px] opacity-75">
+                  Category: <span className="font-semibold text-[#38BDF8]">{derivedLabel}</span>
+                </p>
+              ) : dob ? (
+                <p className="text-[11px] font-semibold text-rose-400" role="alert">
+                  This age is not suitable for either category.
+                  {editingId && storedCategory ? ` This member keeps ${categoryLabelFor(storedCategory)}.` : ''}
+                </p>
+              ) : (
+                <p className="text-[11px] opacity-75">Category: set from the date of birth</p>
+              )}
+              <p className="text-[10px] opacity-50">{ageRangeSummary()}</p>
             </div>
           </div>
 
@@ -353,7 +394,8 @@ export const LeaderParticipantsPage: React.FC = () => {
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              className="rounded-xl bg-[#38BDF8] hover:brightness-110 text-[#090D1F] px-5 py-2.5 text-xs font-extrabold cursor-pointer transition"
+              disabled={!derivedCategory && !editingId}
+              className="rounded-xl bg-[#38BDF8] hover:brightness-110 text-[#090D1F] px-5 py-2.5 text-xs font-extrabold cursor-pointer transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:brightness-100"
             >
               {editingId ? 'Save Member' : 'Add Member'}
             </button>
