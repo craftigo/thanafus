@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
+import { collegeGateway } from '@/utils/gateways'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
@@ -238,13 +239,17 @@ function recalculateColleges(colleges: College[], scores: ScoreEntry[], penaltie
     }
   })
 
-  return updated
-    .sort((a, b) => b.totalPoints - a.totalPoints)
-    .map((col, idx) => ({
-      ...col,
-      previousRank: col.rank,
-      rank: idx + 1,
-    }))
+  // Ranks are gateway-wise: each gateway is its own competition, so a college is
+  // ranked only against the colleges in its gateway and every gateway has a #1.
+  const sorted = [...updated].sort((a, b) => b.totalPoints - a.totalPoints)
+  const nextRankInGateway = new Map<string, number>()
+  const ranked = sorted.map((col) => {
+    const gateway = collegeGateway(col)
+    const next = (nextRankInGateway.get(gateway) ?? 0) + 1
+    nextRankInGateway.set(gateway, next)
+    return { ...col, previousRank: col.rank, rank: next }
+  })
+  return ranked
 }
 
 const getInitialState = () => ({

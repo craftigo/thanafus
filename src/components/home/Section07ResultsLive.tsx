@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Trophy } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { collegeGateway, gatewayShort } from '@/utils/gateways'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -112,6 +113,9 @@ export const Section07ResultsLive: React.FC<Props> = ({ reducedMotion }) => {
                 <div className="flex items-center gap-3">
                   <span className="font-display font-black text-[#F4A629]">#{c.rank}</span>
                   <span className="font-bold text-sm">{c.name}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {gatewayShort(collegeGateway(c))}
+                  </span>
                 </div>
                 <span className="font-display font-black text-lg text-[#25A6CD]">{c.totalPoints} pts</span>
               </div>

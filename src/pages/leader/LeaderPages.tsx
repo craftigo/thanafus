@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { PhotoCropper } from '@/components/ui/PhotoCropper'
 import { AGE_CATEGORY_LABELS, ageRangeSummary, categoryFromDob } from '@/config/ageCategories'
+import { collegeGateway, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import type { AgeCategory, Registration } from '@/types'
 
@@ -27,6 +28,10 @@ export const LeaderDashboardPage: React.FC = () => {
   }
   const myParticipants = participants.filter((p) => p.collegeId === college.id)
   const myRegs = registrations.filter((r) => r.collegeId === college.id)
+
+  // Rank is gateway-wise: the leader is ranked only against the colleges competing in their gateway.
+  const myGateway = collegeGateway(college)
+  const gatewayPool = colleges.filter((c) => collegeGateway(c) === myGateway)
 
   const card = cn(
     'rounded-2xl border p-5 transition-all',
@@ -57,7 +62,13 @@ export const LeaderDashboardPage: React.FC = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Current Rank', val: `#${college.rank}`, badge: college.district, to: '/leaderboard', color: '#38BDF8' },
+          {
+            label: 'Current Rank',
+            val: `#${college.rank}`,
+            badge: `of ${gatewayPool.length} in ${gatewayShort(myGateway)}`,
+            to: '/leaderboard',
+            color: '#38BDF8',
+          },
           { label: 'Total Points', val: college.totalPoints, badge: 'Net Score', to: '/leaderboard', color: '#F5A623' },
           { label: 'Participants', val: myParticipants.length, badge: 'Roster', to: '/leader/participants', color: '#FFFFFF' },
           { label: 'Event Entries', val: `${myRegs.length}/${college.entryLimit}`, badge: 'Quota', to: '/leader/register', color: '#E85432' },

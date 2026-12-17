@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Calendar, Pause, Play, Radio, Search, Trophy, UserCheck } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { collegeGateway, gatewayShort } from '@/utils/gateways'
 
 export const TvDisplayPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
@@ -86,7 +87,7 @@ export const TvDisplayPage: React.FC = () => {
                       <span className="font-display text-2xl font-bold text-[#38BDF8]">#{c.rank}</span>
                       <div>
                         <p className="font-heading font-semibold">{c.shortName}</p>
-                        <p className="text-xs text-[#8E8E86]">{c.city}</p>
+                        <p className="text-xs text-[#8E8E86]">{c.city} · {gatewayShort(collegeGateway(c))} rank</p>
                       </div>
                     </div>
                     <span className="font-display text-2xl font-bold">{c.totalPoints}</span>
@@ -284,7 +285,7 @@ export const KioskModePage: React.FC = () => {
                 <div key={c.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-5 flex items-center justify-between">
                   <div>
                     <p className="font-heading font-bold">{c.name}</p>
-                    <p className="text-xs text-[#8E8E86]">{c.city}</p>
+                    <p className="text-xs text-[#8E8E86]">{c.city} · {gatewayShort(collegeGateway(c))}</p>
                   </div>
                   <div className="text-right">
                     <span className="font-display text-2xl font-bold text-[#38BDF8]">#{c.rank}</span>

@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Download, Eye, Lock, Pencil, RotateCcw, Save, ScanLine, ShieldAlert, Trash2, Unlock } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { collegeGateway, gatewayOrder } from '@/utils/gateways'
 import { downloadCsvFile } from '@/utils/export'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
@@ -703,8 +704,19 @@ export const AdminReportsPage: React.FC = () => {
   const exportStandingsCsv = () => {
     downloadCsvFile(
       'thanafus-50-colleges-standings.csv',
-      ['Rank', 'Code', 'College', 'City', 'Earned', 'Penalty', 'Total'],
-      colleges.map((c) => [c.rank, c.code, c.name, c.city, c.earnedPoints, c.penaltyPoints, c.totalPoints])
+      ['Gateway', 'Gateway Rank', 'Code', 'College', 'City', 'Earned', 'Penalty', 'Total'],
+      [...colleges]
+        .sort((a, b) => gatewayOrder(collegeGateway(a)) - gatewayOrder(collegeGateway(b)) || a.rank - b.rank)
+        .map((c) => [
+          collegeGateway(c),
+          c.rank,
+          c.code,
+          c.name,
+          c.city,
+          c.earnedPoints,
+          c.penaltyPoints,
+          c.totalPoints,
+        ])
     )
     showToast('Exported real CSV report of 50 colleges')
   }

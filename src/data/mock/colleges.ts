@@ -45,9 +45,16 @@ const COLLEGE_SEEDS: Array<[string, string, string, string, string, string, stri
   ['Sayyid Mohammed Attakkoya Thangal Al-Bukhari Quran Study Centre', 'Al-Bukhari Study Centre', 'Calicut', 'Gateway 3 · Alakkode', '#F5A623', 'DSAHFZ040', '277741'],
 ]
 
+// Ranks are gateway-wise: every gateway has its own #1, so the seed numbers colleges
+// inside their own gateway instead of across the full list.
+const seedRankInGateway = new Map<string, number>()
+
 export const INITIAL_COLLEGES: College[] = COLLEGE_SEEDS.map((seed, idx) => {
   const num = idx + 1
   const code = `COL-${String(num).padStart(2, '0')}`
+  const gateway = seed[3]
+  const gatewayRank = (seedRankInGateway.get(gateway) ?? 0) + 1
+  seedRankInGateway.set(gateway, gatewayRank)
 
   return {
     id: `col-${num}`,
@@ -67,8 +74,8 @@ export const INITIAL_COLLEGES: College[] = COLLEGE_SEEDS.map((seed, idx) => {
     earnedPoints: 0,
     penaltyPoints: 0,
     totalPoints: 0,
-    rank: num,
-    previousRank: num,
+    rank: gatewayRank,
+    previousRank: gatewayRank,
     goldMedals: 0,
     silverMedals: 0,
     bronzeMedals: 0,

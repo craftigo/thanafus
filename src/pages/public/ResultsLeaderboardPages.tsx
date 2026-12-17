@@ -20,6 +20,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { CustomSelect } from '@/components/ui/CustomSelect'
+import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/gateways'
 
 export const ResultsListPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
@@ -173,33 +174,63 @@ export const EventResultDetailPage: React.FC = () => {
 
 export const LeaderboardPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
-  const [zone, setZone] = useState('all')
+  const currentCollegeId = useFestStore((s) => s.currentCollegeId)
+  const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
+  // A signed-in leader lands on their own gateway: ranks are counted inside a gateway.
+  const [zone, setZone] = useState(() => {
+    if (!lockedCollegeSession) return 'all'
+    const own = colleges.find((c) => c.id === currentCollegeId)
+    return own ? collegeGateway(own) : 'all'
+  })
   const [query, setQuery] = useState('')
   const [viewMode, setViewMode] = useState<'table' | 'chart'>('table')
   const [sortBy, setSortBy] = useState<'rank' | 'totalPoints' | 'goldMedals'>('rank')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
 
-  const zones = useMemo(() => Array.from(new Set(colleges.map((c) => c.district))), [colleges])
+  const zones = useMemo(
+    () =>
+      Array.from(new Set([...GATEWAYS, ...colleges.map((c) => collegeGateway(c))])).filter((gw) =>
+        colleges.some((c) => collegeGateway(c) === gw)
+      ),
+    [colleges]
+  )
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const list = colleges.filter((c) => {
-      if (zone !== 'all' && c.district !== zone) return false
+      if (zone !== 'all' && collegeGateway(c) !== zone) return false
       if (q && !c.name.toLowerCase().includes(q) && !c.city.toLowerCase().includes(q)) return false
       return true
     })
+    const mul = sortDir === 'asc' ? 1 : -1
     return [...list].sort((a, b) => {
-      const mul = sortDir === 'asc' ? 1 : -1
+      // Ranks only compare inside a gateway, so keep gateways together and rank within each.
+      const byGateway = gatewayOrder(collegeGateway(a)) - gatewayOrder(collegeGateway(b))
+      if (zone === 'all' && byGateway !== 0) return byGateway
       return (a[sortBy] - b[sortBy]) * mul
     })
   }, [colleges, zone, query, sortBy, sortDir])
 
-  const topThree = useMemo(() => {
-    const pool = zone === 'all' ? colleges : colleges.filter((c) => c.district === zone)
-    return [...pool].sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 3)
-  }, [colleges, zone])
+  // Every gateway has its own champion, so "All Gateways" shows one card per gateway.
+  const podium = useMemo(() => {
+    if (zone === 'all') {
+      return zones
+        .map((gw) => {
+          const champion = [...colleges]
+            .filter((c) => collegeGateway(c) === gw)
+            .sort((a, b) => b.totalPoints - a.totalPoints || a.rank - b.rank)[0]
+          return champion ? { college: champion, label: `${gatewayShort(gw)} Champion` } : null
+        })
+        .filter((entry): entry is { college: (typeof colleges)[number]; label: string } => entry !== null)
+    }
+    return [...colleges]
+      .filter((c) => collegeGateway(c) === zone)
+      .sort((a, b) => b.totalPoints - a.totalPoints || a.rank - b.rank)
+      .slice(0, 3)
+      .map((college, idx) => ({ college, label: ['1st Place', '2nd Place', '3rd Place'][idx] }))
+  }, [colleges, zone, zones])
   const chartData = useMemo(() => {
-    const pool = zone === 'all' ? colleges : colleges.filter((c) => c.district === zone)
+    const pool = zone === 'all' ? colleges : colleges.filter((c) => collegeGateway(c) === zone)
     return [...pool]
       .sort((a, b) => b.totalPoints - a.totalPoints)
       .slice(0, 10)
@@ -276,19 +307,27 @@ export const LeaderboardPage: React.FC = () => {
                 : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
             }`}
           >
-            {z} ({colleges.filter((c) => c.district === z).length})
+            {z} ({colleges.filter((c) => collegeGateway(c) === z).length})
           </button>
         ))}
       </div>
 
-      {/* Top 3 Podium Cards (like tharqium-fest-main Scoreboard) */}
+      {/* Podium: one card per gateway champion, or the top 3 of the selected gateway */}
+      <p className="text-xs text-slate-400">
+        Points and ranks are counted inside each gateway. {zone === 'all'
+          ? 'Each gateway crowns its own champion.'
+          : `Showing ${zone} only, ranked against the colleges in that gateway.`}
+      </p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {topThree.map((c, idx) => {
-          const accents = [
-            { border: 'border-[#F5A623]', badge: 'bg-[#F5A623] text-[#090D1F]', icon: Crown, label: '1st Place' },
-            { border: 'border-[#1D9FD8]', badge: 'bg-[#1D9FD8] text-white', icon: Medal, label: '2nd Place' },
-            { border: 'border-[#E85432]', badge: 'bg-[#E85432] text-white', icon: Star, label: '3rd Place' },
-          ][idx]
+        {podium.map(({ college: c, label }, idx) => {
+          const accents =
+            zone === 'all'
+              ? { border: 'border-[#F5A623]', badge: 'bg-[#F5A623] text-[#090D1F]', icon: Crown, label }
+              : [
+                  { border: 'border-[#F5A623]', badge: 'bg-[#F5A623] text-[#090D1F]', icon: Crown, label },
+                  { border: 'border-[#1D9FD8]', badge: 'bg-[#1D9FD8] text-white', icon: Medal, label },
+                  { border: 'border-[#E85432]', badge: 'bg-[#E85432] text-white', icon: Star, label },
+                ][idx]
           const Icon = accents.icon
           return (
             <motion.div
@@ -388,7 +427,15 @@ export const LeaderboardPage: React.FC = () => {
                 const delta = c.previousRank - c.rank
                 return (
                   <tr key={c.id} className="hover:bg-white/[0.04] transition">
-                    <td className="px-4 py-3 font-display font-black text-[#F5A623]">#{c.rank}</td>
+                    <td className="px-4 py-3 font-display font-black text-[#F5A623]">
+                      {c.rank === 1 ? (
+                        <span className="inline-flex items-center gap-1" title="Gateway champion">
+                          <Crown className="w-3.5 h-3.5" />#{c.rank}
+                        </span>
+                      ) : (
+                        `#${c.rank}`
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       {delta > 0 ? (
                         <span className="inline-flex items-center text-emerald-400 text-xs">
@@ -409,7 +456,7 @@ export const LeaderboardPage: React.FC = () => {
                         {c.name}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-400">{c.district}</td>
+                    <td className="px-4 py-3 text-xs text-slate-400">{collegeGateway(c)}</td>
                     <td className="px-4 py-3 text-xs">
                       🥇{c.goldMedals} 🥈{c.silverMedals} 🥉{c.bronzeMedals}
                     </td>
