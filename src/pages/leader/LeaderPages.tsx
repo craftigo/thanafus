@@ -740,9 +740,9 @@ export const LeaderEntriesPage: React.FC = () => {
   const participantById = (id: string) => participants.find((p) => p.id === id)
 
   /**
-   * An entry's category comes from the artists on it. A team that mixes
-   * categories, or an entry with no age category at all, belongs to General
-   * rather than being dropped.
+   * An entry sits under the category its event is open to. A General event, or
+   * a team that mixes age categories, belongs to General rather than being
+   * dropped.
    */
   const categoryOf = (reg: Registration): 'senior' | 'junior' | 'general' => {
     const eventCats = events.find((e) => e.id === reg.eventId)?.ageCategories ?? []
