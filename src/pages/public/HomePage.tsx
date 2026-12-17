@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import gsap from 'gsap'
+import { isLocalHostEnvironment } from '@/utils/hostGuard'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Section01Hero } from '@/components/home/Section01Hero'
 import { Section02UnlimitedData } from '@/components/home/Section02UnlimitedData'
@@ -14,6 +16,9 @@ import { DevAnimationPlayground } from '@/components/home/DevAnimationPlayground
 gsap.registerPlugin(ScrollTrigger)
 
 export const HomePage: React.FC = () => {
+  if (!isLocalHostEnvironment()) {
+    return <Navigate to="/login" replace />
+  }
   const [intensity, setIntensity] = useState(1)
   const [replayKey, setReplayKey] = useState(0)
   const [scrollProgress, setScrollProgress] = useState(0)

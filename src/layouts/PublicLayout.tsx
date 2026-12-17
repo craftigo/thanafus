@@ -18,6 +18,7 @@ import {
 import { LenisProvider, ScrollProgressBar } from '@/components/motion/MotionPrimitives'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
 import { useFestStore } from '@/store/useFestStore'
+import { isLocalHostEnvironment } from '@/utils/hostGuard'
 import { cn } from '@/utils/cn'
 
 const PUBLIC_NAV = [
@@ -36,6 +37,8 @@ export const PublicLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { pathname } = useLocation()
   const authenticatedRole = useFestStore((s) => s.authenticatedRole)
+  const isLocal = isLocalHostEnvironment()
+  const navItems = isLocal ? PUBLIC_NAV : PUBLIC_NAV.filter((item) => item.to !== '/')
   const dashboardTo =
     authenticatedRole === 'super_admin'
       ? '/admin'
@@ -60,12 +63,12 @@ export const PublicLayout: React.FC = () => {
             aria-label="Primary Navigation"
             className="mx-auto max-w-[1400px] px-4 sm:px-6 h-16 flex items-center justify-between gap-3"
           >
-            <Link to="/" className="shrink-0 flex items-center">
+            <Link to={isLocal ? '/' : authenticatedRole ? dashboardTo : '/login'} className="shrink-0 flex items-center">
               <ThanafusLogo size="sm" />
             </Link>
 
             <div className="hidden xl:flex items-center gap-0.5">
-              {PUBLIC_NAV.map((item) => {
+              {navItems.map((item) => {
                 const active = item.to === '/' ? pathname === '/' : pathname.startsWith(item.to)
                 const Icon = item.icon
                 return (
@@ -123,7 +126,7 @@ export const PublicLayout: React.FC = () => {
                 exit={{ opacity: 0, y: -10 }}
                 className="xl:hidden px-4 pb-4 pt-2 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-2 bg-[#091229]"
               >
-                {PUBLIC_NAV.map((item) => {
+                {navItems.map((item) => {
                   const Icon = item.icon
                   return (
                     <Link

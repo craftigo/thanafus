@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react'
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { isLocalHostEnvironment } from '@/utils/hostGuard'
 import { supabase } from '@/utils/supabase'
 import { checkRenderBackendHealth } from '@/lib/api'
 import { syncFestStateFromSupabase } from '@/store/useFestStore'
@@ -142,7 +143,10 @@ export function App() {
         <Routes>
           {/* Public Routes */}
           <Route element={<PublicLayout />}>
-            <Route path="/" element={<HomePage />} />
+            <Route
+              path="/"
+              element={isLocalHostEnvironment() ? <HomePage /> : <Navigate to="/login" replace />}
+            />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/theme" element={<ThemePage />} />
             <Route path="/events" element={<EventsListPage />} />
