@@ -769,6 +769,15 @@ export const LeaderEntriesPage: React.FC = () => {
 
   const counts = groups.map((g) => ({ ...g, count: myRegs.filter((r) => categoryOf(r) === g.key).length }))
 
+  // Tabs, one category on screen at a time. Start on the first category that
+  // actually has entries, so a college with only Junior entries does not land
+  // on an empty Senior tab.
+  const [activeTab, setActiveTab] = useState<'senior' | 'junior' | 'general'>(
+    () => counts.find((g) => g.count > 0)?.key ?? 'senior',
+  )
+  const activeGroup = groups.find((g) => g.key === activeTab) ?? groups[0]
+  const activeRegs = myRegs.filter((r) => categoryOf(r) === activeTab)
+
   return (
     <div className="space-y-5">
       <div>
@@ -780,22 +789,62 @@ export const LeaderEntriesPage: React.FC = () => {
       </div>
 
       {myRegs.length === 0 && (
-        <p className="text-sm opacity-70">No entries yet. Register for an event to see it here.</p>
+        <div className="rounded-2xl border border-current/15 px-4 py-3 space-y-1">
+          <p className="text-sm font-semibold">No entries saved in this browser yet.</p>
+          <p className="text-xs opacity-70">
+            Entries are kept in the browser they were registered from. An entry registered on another phone, laptop
+            or browser will not show up here until it is registered on this device.
+          </p>
+        </div>
       )}
 
-      {groups.map((group) => {
-        const regs = myRegs.filter((r) => categoryOf(r) === group.key)
-        if (regs.length === 0) return null
-        return (
-          <section key={group.key} className="space-y-3">
-            <div className="flex items-center gap-2">
-              <h2 className="font-heading text-sm font-bold uppercase tracking-wide">{group.label}</h2>
-              <span className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-semibold">
-                {regs.length}
+      <div
+        role="tablist"
+        aria-label="Entry categories"
+        className={cn(
+          'flex w-full items-center gap-1 rounded-2xl border p-1 md:w-fit',
+          light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#080F26] border-[#38BDF8]/15',
+        )}
+      >
+        {counts.map((tab) => {
+          const selected = tab.key === activeTab
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setActiveTab(tab.key)}
+              className={cn(
+                'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors cursor-pointer md:flex-none md:px-5',
+                selected
+                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  : light
+                    ? 'text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                    : 'text-[#F5F2EA]/70 hover:bg-white/5',
+              )}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={cn(
+                  'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
+                  selected ? 'bg-[#090D1F]/15' : 'border border-current/25',
+                )}
+              >
+                {tab.count}
               </span>
-            </div>
-            <p className="text-[11px] opacity-60">{group.note}</p>
-            {regs.map((r) => {
+            </button>
+          )
+        })}
+      </div>
+
+      {myRegs.length > 0 && (
+        <section className="space-y-3">
+          <p className="text-[11px] opacity-60">{activeGroup.note}</p>
+          {activeRegs.length === 0 && (
+            <p className="text-sm opacity-70">No {activeGroup.label} entries yet.</p>
+          )}
+          {activeRegs.map((r) => {
               const ev = events.find((e) => e.id === r.eventId)
               const artists = r.participantIds.map((id) => participantById(id)).filter(Boolean)
               const submitter = artists.find((a) => a?.id === r.captainId) ?? artists[0]
@@ -847,9 +896,8 @@ export const LeaderEntriesPage: React.FC = () => {
                 </div>
               )
             })}
-          </section>
-        )
-      })}
+        </section>
+      )}
     </div>
   )
 }
