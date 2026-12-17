@@ -131,6 +131,9 @@ export const LeaderDashboardPage: React.FC = () => {
   )
 }
 
+/** Largest profile photo a leader can pick, before cropping. */
+const MAX_PHOTO_BYTES = 1024 * 1024
+
 const categoryLabelFor = (category: AgeCategory): string =>
   category === 'junior'
     ? 'Junior'
@@ -406,10 +409,18 @@ export const LeaderParticipantsPage: React.FC = () => {
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0]
+                    e.target.value = ''
                     if (!file) return
+                    if (!file.type.startsWith('image/')) {
+                      setPhotoError('Photo must be an image file.')
+                      return
+                    }
+                    if (file.size > MAX_PHOTO_BYTES) {
+                      setPhotoError('Photo must be under 1 MB')
+                      return
+                    }
                     setPhotoError('')
                     setCropFile(file)
-                    e.target.value = ''
                   }}
                 />
               </label>
@@ -424,7 +435,7 @@ export const LeaderParticipantsPage: React.FC = () => {
             ) : editingId ? (
               <p className="text-[11px] opacity-60">This member has no photo yet. Add one, or save without.</p>
             ) : (
-              <p className="text-[11px] opacity-60">A photo is required. You can crop it to a square after choosing.</p>
+              <p className="text-[11px] opacity-60">A photo is required, up to 1 MB. You can crop it to a square after choosing.</p>
             )}
           </div>
 
