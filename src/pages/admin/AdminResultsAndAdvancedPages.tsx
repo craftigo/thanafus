@@ -65,7 +65,7 @@ export const AdminResultsPage: React.FC = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold">Scoring &amp; Result Publication</h1>
           <p className="text-xs opacity-70 mt-1">
-            Inspect judge-submitted scores, edit grades/positions, lock, or publish results. Publishing recalculates the {colleges.length}-college leaderboard.
+            Inspect judge-submitted scores, edit grades/positions, lock, or publish results. Publishing recalculates each gateway's leaderboard: a college is ranked only against the colleges in its own gateway.
           </p>
         </div>
 

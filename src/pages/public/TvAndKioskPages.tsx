@@ -78,7 +78,7 @@ export const TvDisplayPage: React.FC = () => {
           {slide === 0 && (
             <div className="space-y-5">
               <h2 className="font-heading text-3xl font-bold flex items-center gap-3 text-[#38BDF8]">
-                <Trophy className="w-7 h-7" /> Top 8 Championship Standings
+                <Trophy className="w-7 h-7" /> Top 8 by Points — ranked inside each gateway
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {colleges.slice(0, 8).map((c) => (

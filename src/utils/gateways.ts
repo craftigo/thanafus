@@ -27,3 +27,24 @@ export const entryGateway = (
   entry: { gateway?: string; collegeId: string },
   colleges: Array<{ id: string; district?: string }>
 ): string => entry.gateway || collegeGateway(colleges.find((c) => c.id === entry.collegeId) ?? {})
+
+/**
+ * Rank colleges inside their own gateway from their current points. Used when a
+ * saved browser state is loaded, so a college never keeps an overall rank from
+ * before the gateway-scoped ranking existed.
+ */
+export const rankCollegesInGateways = <
+  T extends { district?: string; totalPoints: number; rank: number },
+>(
+  colleges: T[],
+): T[] => {
+  const nextRank = new Map<string, number>()
+  return [...colleges]
+    .sort((a, b) => b.totalPoints - a.totalPoints)
+    .map((college) => {
+      const gateway = collegeGateway(college)
+      const rank = (nextRank.get(gateway) ?? 0) + 1
+      nextRank.set(gateway, rank)
+      return { ...college, rank }
+    })
+}

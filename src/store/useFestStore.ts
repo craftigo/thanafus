@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
-import { collegeGateway } from '@/utils/gateways'
+import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
@@ -1300,7 +1300,9 @@ export const useFestStore = create<FestState>()(
         return {
           ...currentState,
           ...persisted,
-          colleges: mergedColleges,
+          // Ranks are gateway-scoped: re-rank on load so a browser holding an older
+          // saved state cannot keep showing an overall rank like #39.
+          colleges: rankCollegesInGateways(mergedColleges),
         }
       },
     }

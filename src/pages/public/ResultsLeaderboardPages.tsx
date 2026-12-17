@@ -476,12 +476,26 @@ export const LeaderboardPage: React.FC = () => {
 
 export const LeaderboardAnalyticsPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
-  const topTen = colleges.slice(0, 10).map((c) => ({
-    name: c.shortName,
-    earned: c.earnedPoints,
-    penalty: c.penaltyPoints,
-    total: c.totalPoints,
-  }))
+  const [zone, setZone] = useState('all')
+  const zones = useMemo(
+    () =>
+      Array.from(new Set(colleges.map((c) => collegeGateway(c)))).sort(
+        (a, b) => gatewayOrder(a) - gatewayOrder(b),
+      ),
+    [colleges],
+  )
+  // Ranks only compare inside a gateway, so the chart follows the same rule.
+  const pool = zone === 'all' ? colleges : colleges.filter((c) => collegeGateway(c) === zone)
+  const topTen = [...pool]
+    .sort((a, b) => b.totalPoints - a.totalPoints || a.rank - b.rank)
+    .slice(0, 10)
+    .map((c) => ({
+      name: c.shortName,
+      earned: c.earnedPoints,
+      penalty: c.penaltyPoints,
+      total: c.totalPoints,
+      gateway: gatewayShort(collegeGateway(c)),
+    }))
 
   return (
     <section className="mx-auto max-w-[1400px] px-4 sm:px-8 py-14 space-y-8">
@@ -496,9 +510,33 @@ export const LeaderboardAnalyticsPage: React.FC = () => {
       </div>
 
       <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6 sm:p-8 shadow-xl">
-        <h2 className="font-heading text-xl font-bold mb-6 flex items-center gap-2">
-          <Trophy className="w-5 h-5 text-[#F5A623]" /> Top 10 Colleges — Earned vs Net Points
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <h2 className="font-heading text-xl font-bold flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-[#F5A623]" /> Top 10{' '}
+            {zone === 'all' ? 'Colleges' : `${gatewayShort(zone)} Colleges`} — Earned vs Net Points
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {[{ key: 'all', label: 'All Gateways' }, ...zones.map((z) => ({ key: z, label: gatewayShort(z) }))].map(
+              (tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setZone(tab.key)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                    zone === tab.key
+                      ? 'bg-[#38BDF8] text-[#090D1F]'
+                      : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ),
+            )}
+          </div>
+        </div>
+        <p className="text-xs text-slate-400 mb-4">
+          Points and ranks are counted inside each gateway; the chart lists the top colleges of the selected gateway.
+        </p>
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={topTen}>

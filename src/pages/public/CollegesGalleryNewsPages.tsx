@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { MapPin, Search, Trophy, Users } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { collegeGateway, gatewayShort } from '@/utils/gateways'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 
 export const CollegesDirectoryPage: React.FC = () => {
@@ -53,7 +54,12 @@ export const CollegesDirectoryPage: React.FC = () => {
                   <p className="text-xs text-[#8E8E86]">{col.city}, {col.district}</p>
                 </div>
               </div>
-              <span className="font-display font-bold text-xl text-[#38BDF8]">#{col.rank}</span>
+              <span className="font-display font-bold text-xl text-[#38BDF8]" title={`Gateway rank in ${col.district}`}>
+                #{col.rank}
+                <span className="block text-[10px] font-semibold text-[#8E8E86]">
+                  {gatewayShort(collegeGateway(col))}
+                </span>
+              </span>
             </div>
             <h2 className="font-heading text-lg font-bold">{col.name}</h2>
             <div className="flex items-center justify-between text-xs text-[#8E8E86] pt-2 border-t border-[#38BDF8]/10">
@@ -106,8 +112,12 @@ export const CollegeDetailPage: React.FC = () => {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="rounded-xl bg-[#070D1F] p-4">
-            <p className="text-xs text-[#8E8E86]">Current Rank</p>
+            <p className="text-xs text-[#8E8E86]">Gateway Rank</p>
             <p className="font-display text-3xl font-bold text-[#38BDF8] mt-1">#{college.rank}</p>
+            <p className="text-[11px] text-[#8E8E86]">
+              of {colleges.filter((c) => collegeGateway(c) === collegeGateway(college)).length} in{' '}
+              {gatewayShort(collegeGateway(college))}
+            </p>
           </div>
           <div className="rounded-xl bg-[#070D1F] p-4">
             <p className="text-xs text-[#8E8E86]">Net Points</p>
