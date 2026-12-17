@@ -10,7 +10,7 @@ import { CustomSelect } from '@/components/ui/CustomSelect'
 import { PhotoCropper } from '@/components/ui/PhotoCropper'
 import { AGE_CATEGORY_LABELS, ageRangeSummary, categoryFromDob } from '@/config/ageCategories'
 import { cn } from '@/utils/cn'
-import type { AgeCategory } from '@/types'
+import type { AgeCategory, Registration } from '@/types'
 
 export const LeaderDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -734,25 +734,122 @@ export const LeaderEntriesPage: React.FC = () => {
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
   const registrations = useFestStore((s) => s.registrations)
   const events = useFestStore((s) => s.events)
+  const participants = useFestStore((s) => s.participants)
   const myRegs = registrations.filter((r) => r.collegeId === currentCollegeId)
+
+  const participantById = (id: string) => participants.find((p) => p.id === id)
+
+  /**
+   * An entry sits under the category its event is open to. A General event, or
+   * a team that mixes age categories, belongs to General rather than being
+   * dropped.
+   */
+  const categoryOf = (reg: Registration): 'senior' | 'junior' | 'general' => {
+    const eventCats = events.find((e) => e.id === reg.eventId)?.ageCategories ?? []
+    const hasSenior = eventCats.includes('senior')
+    const hasJunior = eventCats.includes('junior')
+    // The event decides when it is open to one age category only, or is a
+    // General competition. Otherwise fall back to the artists on the entry.
+    if (hasSenior && !hasJunior) return 'senior'
+    if (hasJunior && !hasSenior) return 'junior'
+    if (!hasSenior && !hasJunior) return 'general'
+    const cats = reg.participantIds
+      .map((id) => participantById(id)?.ageCategory)
+      .filter((c): c is AgeCategory => Boolean(c))
+    const unique = Array.from(new Set(cats))
+    if (unique.length === 1 && (unique[0] === 'senior' || unique[0] === 'junior')) return unique[0]
+    return 'general'
+  }
+
+  const groups = [
+    { key: 'senior' as const, label: 'Senior', note: 'Senior category entries' },
+    { key: 'junior' as const, label: 'Junior', note: 'Junior category entries' },
+    { key: 'general' as const, label: 'General', note: 'Entries not tied to one age category' },
+  ]
+
+  const counts = groups.map((g) => ({ ...g, count: myRegs.filter((r) => categoryOf(r) === g.key).length }))
 
   return (
     <div className="space-y-5">
-      <h1 className="font-heading text-2xl font-bold">My Entries &amp; Document Status</h1>
-      <div className="space-y-3">
-        {myRegs.map((r) => {
-          const ev = events.find((e) => e.id === r.eventId)
-          return (
-            <div key={r.id} className={cn('rounded-2xl border p-4 flex items-center justify-between', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
-              <div>
-                <p className="font-semibold text-sm">{ev?.title}</p>
-                <p className="text-xs opacity-70">Code {r.codeLetter} • {r.participantIds.length} artist(s) • Files: {r.uploadedFiles.join(', ')}</p>
-              </div>
-              <StatusBadge label={r.status} variant={r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'danger' : 'gold'} />
-            </div>
-          )
-        })}
+      <div>
+        <h1 className="font-heading text-2xl font-bold">My Entries &amp; Document Status</h1>
+        <p className="text-xs opacity-70 mt-1">
+          {myRegs.length} entr{myRegs.length === 1 ? 'y' : 'ies'} ·{' '}
+          {counts.map((g) => `${g.label} ${g.count}`).join(' · ')}
+        </p>
       </div>
+
+      {myRegs.length === 0 && (
+        <p className="text-sm opacity-70">No entries yet. Register for an event to see it here.</p>
+      )}
+
+      {groups.map((group) => {
+        const regs = myRegs.filter((r) => categoryOf(r) === group.key)
+        if (regs.length === 0) return null
+        return (
+          <section key={group.key} className="space-y-3">
+            <div className="flex items-center gap-2">
+              <h2 className="font-heading text-sm font-bold uppercase tracking-wide">{group.label}</h2>
+              <span className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-semibold">
+                {regs.length}
+              </span>
+            </div>
+            <p className="text-[11px] opacity-60">{group.note}</p>
+            {regs.map((r) => {
+              const ev = events.find((e) => e.id === r.eventId)
+              const artists = r.participantIds.map((id) => participantById(id)).filter(Boolean)
+              const submitter = artists.find((a) => a?.id === r.captainId) ?? artists[0]
+              const others = artists.filter((a) => a?.id !== submitter?.id)
+              return (
+                <div
+                  key={r.id}
+                  className={cn(
+                    'rounded-2xl border p-4 space-y-3',
+                    light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18',
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm">{ev?.title ?? 'Event removed'}</p>
+                      <p className="text-xs opacity-70">
+                        Code {r.codeLetter} • {r.participantIds.length} artist{r.participantIds.length === 1 ? '' : 's'}
+                        {r.teamName ? ` • ${r.teamName}` : ''}
+                      </p>
+                    </div>
+                    <StatusBadge
+                      label={r.status}
+                      variant={r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'danger' : 'gold'}
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-current/15 px-3 py-2.5 space-y-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide opacity-55">Submitted by</p>
+                    <p className="text-sm font-semibold">{submitter?.fullName ?? 'Artist record missing'}</p>
+                    {submitter ? (
+                      <p className="text-[11px] opacity-70">
+                        {[
+                          submitter.chestNumber ? `Chest ${submitter.chestNumber}` : '',
+                          categoryLabelFor(submitter.ageCategory),
+                          submitter.phone || '',
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </p>
+                    ) : null}
+                    {others.length > 0 ? (
+                      <p className="text-[11px] opacity-60">
+                        With {others.map((o) => o?.fullName).filter(Boolean).join(', ')}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <p className="text-[11px] opacity-70">Files: {r.uploadedFiles.join(', ') || 'None uploaded'}</p>
+                </div>
+              )
+            })}
+          </section>
+        )
+      })}
     </div>
   )
 }
