@@ -62,6 +62,7 @@ const AdminCertificatesPage = lazy(() => import('@/pages/admin/AdminExtendedPage
 const AdminCommitteesSupportPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminCommitteesSupportPage })))
 const AdminParticipationLimitsPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminParticipationLimitsPage })))
 const AdminCodeLettersPage = lazy(() => import('@/pages/admin/AdminCodeLettersPage').then((m) => ({ default: m.AdminCodeLettersPage })))
+const AdminPasswordsPage = lazy(() => import('@/pages/admin/AdminPasswordsPage').then((m) => ({ default: m.AdminPasswordsPage })))
 
 // Leader pages
 const LeaderDashboardPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderDashboardPage })))
@@ -197,6 +198,7 @@ export function App() {
             <Route path="reports" element={<AdminReportsPage />} />
             <Route path="settings" element={<AdminSettingsPage />} />
             <Route path="users" element={<AdminUsersPage />} />
+            <Route path="passwords" element={<AdminPasswordsPage />} />
             <Route path="intelligence" element={<AdminIntelligencePage />} />
             <Route path="certificates" element={<AdminCertificatesPage />} />
             <Route path="support" element={<AdminCommitteesSupportPage />} />

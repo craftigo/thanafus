@@ -15,9 +15,11 @@ import {
   FileText,
   Gavel,
   Home,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -53,6 +55,7 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
     { label: 'Command Dashboard', to: '/admin', icon: LayoutDashboard },
     { label: 'Colleges (50)', to: '/admin/colleges', icon: Building2 },
     { label: 'Users & Roles', to: '/admin/users', icon: Users },
+    { label: 'Password Vault', to: '/admin/passwords', icon: KeyRound },
     { label: 'Events & Rules', to: '/admin/events', icon: Trophy },
     { label: 'Participation Limits', to: '/admin/limits', icon: ShieldAlert },
     { label: 'Registrations', to: '/admin/registrations', icon: ClipboardList },
@@ -128,6 +131,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const [cmdOpen, setCmdOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [cmdQuery, setCmdQuery] = useState('')
+  const [supportOpen, setSupportOpen] = useState(false)
 
   const light = dashboardTheme === 'light'
   const isLocal = isLocalHostEnvironment()
@@ -430,6 +434,82 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
           ))}
         </div>
       </Modal>
+
+      {/* Floating WhatsApp Support Popup (Bottom-Right on all dashboards) */}
+      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
+        <AnimatePresence>
+          {supportOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: 10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.96 }}
+              className={cn(
+                'w-72 rounded-2xl border p-4 shadow-2xl space-y-3',
+                light
+                  ? 'bg-white border-slate-200 text-slate-900'
+                  : 'bg-[#0B1430]/95 border-[#38BDF8]/30 text-white backdrop-blur-xl'
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#38BDF8]">
+                    WhatsApp Support
+                  </p>
+                  <p className="text-[11px] opacity-80 mt-0.5">
+                    Please contact via WhatsApp only.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSupportOpen(false)}
+                  className="rounded-lg p-1 opacity-60 hover:opacity-100 cursor-pointer"
+                  aria-label="Close support"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {[
+                  { label: '+91 86067 06078', href: 'https://wa.me/918606706078' },
+                  { label: '+91 94462 95324', href: 'https://wa.me/919446295324' },
+                ].map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(
+                      'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold transition',
+                      light
+                        ? 'border-[#25A6CD]/40 bg-[#25A6CD]/10 text-[#090D1F] hover:bg-[#25A6CD]/20'
+                        : 'border-[#38BDF8]/30 bg-[#33359B]/25 text-white hover:bg-[#33359B]/45'
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-2 font-mono">
+                      <MessageCircle className="w-4 h-4 text-[#F4A629]" />
+                      {item.label}
+                    </span>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#38BDF8]">
+                      WhatsApp →
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <button
+          type="button"
+          onClick={() => setSupportOpen((v) => !v)}
+          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#33359B] via-[#25A6CD] to-[#F4A629] hover:brightness-110 text-white px-4 py-2.5 text-xs font-extrabold shadow-xl border border-white/15 cursor-pointer transition"
+          aria-label="Open WhatsApp Support"
+        >
+          <MessageCircle className="w-4 h-4" />
+          <span>Support</span>
+        </button>
+      </div>
     </div>
   )
 }

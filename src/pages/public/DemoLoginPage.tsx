@@ -1,6 +1,9 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  ArrowLeft,
+  Bell,
+  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
@@ -8,12 +11,27 @@ import {
   LogIn,
   LogOut,
   ShieldCheck,
+  XCircle,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
+import { CustomSelect } from '@/components/ui/CustomSelect'
 
 const ADMIN_USERNAME = 'admin'
 const ADMIN_PASSWORD = 'Thanafus@#111%'
+const DEVICE_ID_KEY = 'thanafus_device_id'
+
+const getDeviceId = (): string => {
+  try {
+    const existing = localStorage.getItem(DEVICE_ID_KEY)
+    if (existing) return existing
+    const created = `dev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    localStorage.setItem(DEVICE_ID_KEY, created)
+    return created
+  } catch {
+    return 'dev-browser'
+  }
+}
 
 export const DemoLoginPage: React.FC = () => {
   const navigate = useNavigate()
@@ -22,16 +40,33 @@ export const DemoLoginPage: React.FC = () => {
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const colleges = useFestStore((s) => s.colleges)
   const judges = useFestStore((s) => s.judges)
+  const passwordResetRequests = useFestStore((s) => s.passwordResetRequests)
   const loginAdminSession = useFestStore((s) => s.loginAdminSession)
   const loginCollegeSession = useFestStore((s) => s.loginCollegeSession)
   const loginJudgeSession = useFestStore((s) => s.loginJudgeSession)
   const logoutSession = useFestStore((s) => s.logoutSession)
+  const requestPasswordReset = useFestStore((s) => s.requestPasswordReset)
   const showToast = useFestStore((s) => s.showToast)
+
+  const [deviceId] = useState(() => getDeviceId())
+  const [dismissedNotifIds, setDismissedNotifIds] = useState<string[]>([])
 
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPwd, setShowPwd] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
+
+  const [forgotMode, setForgotMode] = useState(false)
+  const [resetCollegeId, setResetCollegeId] = useState(() => (colleges[0]?.id ?? INITIAL_COLLEGES[0]?.id ?? ''))
+  const [resetNewPass, setResetNewPass] = useState('')
+  const [resetConfirmPass, setResetConfirmPass] = useState('')
+  const [resetError, setResetError] = useState<string | null>(null)
+  const [resetSuccessMsg, setResetSuccessMsg] = useState<string | null>(null)
+
+  const allCollegesList = colleges.length > 0 ? colleges : INITIAL_COLLEGES
+  const deviceNotification = passwordResetRequests.find(
+    (r) => r.deviceId === deviceId && !dismissedNotifIds.includes(r.id)
+  )
 
   const activeLockedCollege = lockedCollegeSession
     ? (colleges.find((c) => c.id === lockedCollegeSession) ??
@@ -58,20 +93,20 @@ export const DemoLoginPage: React.FC = () => {
     }
 
     // 2. Official College Leader Login (DSAHFZ001..DSAHFZ040)
+    // Always prefer live `colleges` state so changed/reset passwords take effect immediately.
     const upperUser = cleanInput.toUpperCase()
-    const matched =
-      INITIAL_COLLEGES.find(
-        (c) =>
-          (c.username?.toUpperCase() === upperUser ||
-            (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())) &&
-          c.password === cleanPass
-      ) ??
+    const collegeByIdentity =
       colleges.find(
         (c) =>
-          (c.username?.toUpperCase() === upperUser ||
-            (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())) &&
-          c.password === cleanPass
+          c.username?.toUpperCase() === upperUser ||
+          (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())
+      ) ??
+      INITIAL_COLLEGES.find(
+        (c) =>
+          c.username?.toUpperCase() === upperUser ||
+          (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())
       )
+    const matched = collegeByIdentity && collegeByIdentity.password === cleanPass ? collegeByIdentity : undefined
 
     if (matched) {
       setLoginError(null)
@@ -98,6 +133,43 @@ export const DemoLoginPage: React.FC = () => {
     }
 
     setLoginError('Invalid username/email or password.')
+  }
+
+  const handleForgotSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setResetError(null)
+    setResetSuccessMsg(null)
+
+    const cleanNewPwd = resetNewPass.trim()
+    const cleanConfirm = resetConfirmPass.trim()
+    const selectedCollege = allCollegesList.find((c) => c.id === resetCollegeId)
+
+    if (!selectedCollege) {
+      setResetError('Please select your college name.')
+      return
+    }
+    if (cleanNewPwd.length < 4) {
+      setResetError('New password must be at least 4 characters.')
+      return
+    }
+    if (cleanNewPwd !== cleanConfirm) {
+      setResetError('New passwords do not match.')
+      return
+    }
+
+    requestPasswordReset({
+      targetType: 'college',
+      targetId: selectedCollege.id,
+      username: selectedCollege.username || selectedCollege.code,
+      displayName: selectedCollege.name,
+      deviceId,
+      requestedPassword: cleanNewPwd,
+    })
+    setResetSuccessMsg(
+      `Reset request sent for ${selectedCollege.name} (${selectedCollege.username || selectedCollege.code}). Once Super Admin approves it, you will receive a notification on this device and can sign in with your new password.`
+    )
+    setResetNewPass('')
+    setResetConfirmPass('')
   }
 
   const dashboardRoute =
@@ -159,6 +231,113 @@ export const DemoLoginPage: React.FC = () => {
             </button>
           </div>
         </div>
+      ) : forgotMode ? (
+        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#0B1430]/95 p-7 sm:p-9 shadow-2xl space-y-6">
+          <button
+            type="button"
+            onClick={() => {
+              setForgotMode(false)
+              setResetError(null)
+              setResetSuccessMsg(null)
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Sign In
+          </button>
+
+          <div className="text-center space-y-2">
+            <div className="mx-auto w-14 h-14 rounded-full bg-[#F5A623]/15 border border-[#F5A623]/30 flex items-center justify-center text-[#F5A623]">
+              <KeyRound className="w-6 h-6" />
+            </div>
+            <h1 className="font-heading text-2xl font-extrabold text-white">
+              Forgot Password
+            </h1>
+            <p className="text-xs text-slate-400">
+              Select your College Name and enter your new password. Once Super Admin approves, you will get a notification on this device.
+            </p>
+          </div>
+
+          <form onSubmit={handleForgotSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-300">
+                Select College Name
+              </label>
+              <CustomSelect
+                value={resetCollegeId}
+                onChange={(val) => {
+                  setResetCollegeId(val)
+                  if (resetError) setResetError(null)
+                }}
+                ariaLabel="Select College Name"
+                className="w-full"
+                options={allCollegesList.map((c) => ({
+                  value: c.id,
+                  label: `${c.name} (${c.code})`,
+                  group: c.district,
+                }))}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-300">
+                New Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="password"
+                  value={resetNewPass}
+                  onChange={(e) => {
+                    setResetNewPass(e.target.value)
+                    if (resetError) setResetError(null)
+                  }}
+                  placeholder="Enter new password (min 4 chars)"
+                  className="w-full rounded-xl border border-white/15 bg-[#121D3A] pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#38BDF8]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-300">
+                Confirm New Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="password"
+                  value={resetConfirmPass}
+                  onChange={(e) => {
+                    setResetConfirmPass(e.target.value)
+                    if (resetError) setResetError(null)
+                  }}
+                  placeholder="Re-enter new password"
+                  className="w-full rounded-xl border border-white/15 bg-[#121D3A] pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#38BDF8]"
+                />
+              </div>
+            </div>
+
+            {resetError && (
+              <p className="text-xs font-medium text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3.5 py-2.5">
+                {resetError}
+              </p>
+            )}
+
+            {resetSuccessMsg && (
+              <div className="text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-3 flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                <span>{resetSuccessMsg}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-gradient-to-r from-[#F5A623] to-[#E45231] hover:brightness-110 text-[#090D1F] font-extrabold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>Send Password Reset Request</span>
+            </button>
+          </form>
+        </div>
       ) : (
         <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#0B1430]/95 p-7 sm:p-9 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
@@ -172,6 +351,67 @@ export const DemoLoginPage: React.FC = () => {
               THANAFUS 7.0 • Enter your official username or email and password
             </p>
           </div>
+
+          {deviceNotification && (
+            <div
+              className={
+                deviceNotification.status === 'approved'
+                  ? 'rounded-2xl border border-emerald-500/40 bg-emerald-500/15 p-3.5 text-xs text-emerald-200 space-y-2'
+                  : deviceNotification.status === 'dismissed'
+                    ? 'rounded-2xl border border-rose-500/40 bg-rose-500/15 p-3.5 text-xs text-rose-200 space-y-2'
+                    : 'rounded-2xl border border-[#F5A623]/40 bg-[#F5A623]/10 p-3.5 text-xs text-amber-200 space-y-1'
+              }
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  {deviceNotification.status === 'approved' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  ) : deviceNotification.status === 'dismissed' ? (
+                    <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  ) : (
+                    <Bell className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <p className="font-bold">
+                      {deviceNotification.status === 'approved'
+                        ? `Password Approved — ${deviceNotification.displayName}`
+                        : deviceNotification.status === 'dismissed'
+                          ? `Request Dismissed — ${deviceNotification.displayName}`
+                          : `Pending Admin Approval — ${deviceNotification.displayName}`}
+                    </p>
+                    <p className="opacity-85 mt-0.5">
+                      {deviceNotification.status === 'approved'
+                        ? `Your new password is now active. Sign in with username ${deviceNotification.username}.`
+                        : deviceNotification.status === 'dismissed'
+                          ? 'Your password reset request was dismissed by Super Admin.'
+                          : `Waiting for Super Admin approval for ${deviceNotification.username}.`}
+                    </p>
+                  </div>
+                </div>
+                {deviceNotification.status !== 'pending' && (
+                  <button
+                    type="button"
+                    onClick={() => setDismissedNotifIds((prev) => [...prev, deviceNotification.id])}
+                    className="text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
+                  >
+                    Hide
+                  </button>
+                )}
+              </div>
+              {deviceNotification.status === 'approved' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIdentifier(deviceNotification.username)
+                    setDismissedNotifIds((prev) => [...prev, deviceNotification.id])
+                  }}
+                  className="rounded-lg bg-emerald-500 text-[#090D1F] px-3 py-1 text-[11px] font-extrabold cursor-pointer"
+                >
+                  Fill Username ({deviceNotification.username})
+                </button>
+              )}
+            </div>
+          )}
 
           <form onSubmit={handleSignIn} className="space-y-4">
             <div className="space-y-1.5">
@@ -195,9 +435,22 @@ export const DemoLoginPage: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
-                Password
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-slate-300">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetError(null)
+                    setResetSuccessMsg(null)
+                    setForgotMode(true)
+                  }}
+                  className="text-xs font-semibold text-[#38BDF8] hover:underline cursor-pointer"
+                >
+                  Forgot Password?
+                </button>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowUpRight, CheckCircle2, Download, FileDown, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, Download, FileDown, KeyRound, Lock, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
@@ -19,9 +19,17 @@ export const LeaderDashboardPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
   const setCurrentCollege = useFestStore((s) => s.setCurrentCollege)
+  const updateCollege = useFestStore((s) => s.updateCollege)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const participants = useFestStore((s) => s.participants)
   const registrations = useFestStore((s) => s.registrations)
+
+  const [showPasswordModal, setShowPasswordModal] = useState(false)
+  const [currentPass, setCurrentPass] = useState('')
+  const [newPass, setNewPass] = useState('')
+  const [confirmPass, setConfirmPass] = useState('')
+  const [passError, setPassError] = useState<string | null>(null)
+  const [passSuccess, setPassSuccess] = useState(false)
 
   const college = colleges.find((c) => c.id === currentCollegeId) ?? colleges[0]
   if (!college) {
@@ -46,19 +54,40 @@ export const LeaderDashboardPage: React.FC = () => {
           <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#38BDF8]">THANAFUS 7.0 Leader Command</p>
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">{college.name}</h1>
         </div>
-        {!lockedCollegeSession && (
-          <CustomSelect
-            value={college.id}
-            onChange={setCurrentCollege}
-            ariaLabel="Switch college"
-            className="w-60"
-            options={colleges.map((c) => ({
-              value: c.id,
-              label: `${c.shortName} (${c.code})`,
-              group: c.district,
-            }))}
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentPass('')
+              setNewPass('')
+              setConfirmPass('')
+              setPassError(null)
+              setPassSuccess(false)
+              setShowPasswordModal(true)
+            }}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer transition',
+              light
+                ? 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                : 'border-white/15 bg-white/5 text-white hover:bg-white/10'
+            )}
+          >
+            <KeyRound className="w-3.5 h-3.5 text-[#38BDF8]" /> Change Password
+          </button>
+          {!lockedCollegeSession && (
+            <CustomSelect
+              value={college.id}
+              onChange={setCurrentCollege}
+              ariaLabel="Switch college"
+              className="w-60"
+              options={colleges.map((c) => ({
+                value: c.id,
+                label: `${c.shortName} (${c.code})`,
+                group: c.district,
+              }))}
+            />
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -139,6 +168,113 @@ export const LeaderDashboardPage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      <Modal
+        open={showPasswordModal}
+        onClose={() => setShowPasswordModal(false)}
+        title="Change Password"
+        subtitle={`${college.name} (${college.code})`}
+        light={light}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            setPassError(null)
+            if (currentPass !== (college.password ?? '')) {
+              setPassError('Current password is incorrect.')
+              return
+            }
+            if (newPass.trim().length < 4) {
+              setPassError('New password must be at least 4 characters.')
+              return
+            }
+            if (newPass !== confirmPass) {
+              setPassError('New passwords do not match.')
+              return
+            }
+            updateCollege(college.id, { password: newPass.trim() })
+            setPassSuccess(true)
+            setTimeout(() => setShowPasswordModal(false), 900)
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="text-xs font-semibold block mb-1.5">Username (Locked)</label>
+            <div className="relative">
+              <Lock className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+              <input
+                type="text"
+                value={college.username || college.code}
+                readOnly
+                disabled
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-current/15 bg-current/5 text-sm font-mono opacity-75 cursor-not-allowed"
+              />
+            </div>
+            <p className="text-[11px] opacity-60 mt-1">Username cannot be changed. Only password can be updated.</p>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold block mb-1.5">Current Password</label>
+            <input
+              type="password"
+              required
+              value={currentPass}
+              onChange={(e) => setCurrentPass(e.target.value)}
+              placeholder="Enter current password"
+              className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold block mb-1.5">New Password</label>
+            <input
+              type="password"
+              required
+              value={newPass}
+              onChange={(e) => setNewPass(e.target.value)}
+              placeholder="Enter new password"
+              className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold block mb-1.5">Confirm New Password</label>
+            <input
+              type="password"
+              required
+              value={confirmPass}
+              onChange={(e) => setConfirmPass(e.target.value)}
+              placeholder="Re-enter new password"
+              className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm outline-none"
+            />
+          </div>
+
+          {passError && (
+            <p className="text-xs font-semibold text-rose-400">{passError}</p>
+          )}
+          {passSuccess && (
+            <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4" /> Password updated successfully!
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowPasswordModal(false)}
+              className="rounded-xl border border-current/15 px-4 py-2 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-extrabold cursor-pointer"
+            >
+              Update Password
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }

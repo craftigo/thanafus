@@ -55,6 +55,19 @@ export interface ScheduleConflict {
   message: string
 }
 
+export interface PasswordResetRequest {
+  id: string
+  targetType: 'college' | 'judge'
+  targetId: string
+  username: string
+  displayName: string
+  phone?: string
+  deviceId?: string
+  requestedPassword: string
+  status: 'pending' | 'approved' | 'dismissed'
+  createdAt: string
+}
+
 export interface ParticipationLimits {
   maxIndividualPerStudent: number
   maxGroupPerStudent: number
@@ -117,6 +130,7 @@ interface FestState {
   users: DemoUserAccount[]
   tickets: SupportTicket[]
   incidents: IncidentReport[]
+  passwordResetRequests: PasswordResetRequest[]
 
   // Actions
   setRole: (role: DemoRole) => void
@@ -164,6 +178,9 @@ interface FestState {
   updateStageCall: (slotId: string, message: string) => void
   requestReplacement: (req: Omit<ReplacementRequest, 'id' | 'status' | 'submittedAt'>) => void
   publishNewsItem: (newsId: string) => void
+  requestPasswordReset: (input: Omit<PasswordResetRequest, 'id' | 'status' | 'createdAt'>) => void
+  approvePasswordReset: (requestId: string, customPassword?: string) => void
+  dismissPasswordReset: (requestId: string) => void
 
   // Registrations
   submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
@@ -288,6 +305,7 @@ const getInitialState = () => ({
   news: INITIAL_NEWS,
   certificates: INITIAL_CERTIFICATES,
   auditLogs: INITIAL_AUDIT_LOGS,
+  passwordResetRequests: [] as PasswordResetRequest[],
   announcements: INITIAL_ANNOUNCEMENTS,
   users: [
     { id: 'usr-1', name: 'Controller Imtiaz Ali', email: 'admin@demo.thanafus.edu', role: 'super_admin' as DemoRole, collegeOrUnit: 'University Secretariat', status: 'active' as const, lastActive: 'Just now' },
@@ -1197,6 +1215,51 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           users: [{ ...user, id: `usr-${Date.now()}`, lastActive: 'Just created' }, ...state.users],
           toastMessage: `Created demo user ${user.name}`,
+        })),
+
+      requestPasswordReset: (input) =>
+        set((state) => ({
+          passwordResetRequests: [
+            {
+              ...input,
+              id: `pwr-${Date.now()}`,
+              status: 'pending',
+              createdAt: new Date().toISOString(),
+            },
+            ...state.passwordResetRequests.filter(
+              (r) => !(r.targetId === input.targetId && r.status === 'pending')
+            ),
+          ],
+          toastMessage: `Password reset request submitted for ${input.username}`,
+        })),
+
+      approvePasswordReset: (requestId, customPassword) =>
+        set((state) => {
+          const req = state.passwordResetRequests.find((r) => r.id === requestId)
+          if (!req) return state
+          const nextPwd = (customPassword ?? req.requestedPassword).trim()
+          return {
+            colleges:
+              req.targetType === 'college'
+                ? state.colleges.map((c) => (c.id === req.targetId ? { ...c, password: nextPwd } : c))
+                : state.colleges,
+            judges:
+              req.targetType === 'judge'
+                ? state.judges.map((j) => (j.id === req.targetId ? { ...j, password: nextPwd } : j))
+                : state.judges,
+            passwordResetRequests: state.passwordResetRequests.map((r) =>
+              r.id === requestId ? { ...r, status: 'approved' } : r
+            ),
+            toastMessage: `Password updated for ${req.displayName} (${req.username})`,
+          }
+        }),
+
+      dismissPasswordReset: (requestId) =>
+        set((state) => ({
+          passwordResetRequests: state.passwordResetRequests.map((r) =>
+            r.id === requestId ? { ...r, status: 'dismissed' } : r
+          ),
+          toastMessage: 'Password reset request dismissed',
         })),
 
       toggleUserStatus: (userId) =>
