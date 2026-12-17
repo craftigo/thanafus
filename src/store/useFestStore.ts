@@ -166,6 +166,10 @@ interface FestState {
   // Registrations
   submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
   deleteRegistration: (regId: string) => void
+  updateRegistration: (
+    regId: string,
+    patch: Partial<Pick<Registration, 'eventId' | 'participantIds' | 'captainId' | 'teamName' | 'codeLetter' | 'accompanistsCount'>>,
+  ) => void
   updateRegistrationCodeLetters: (updates: Array<{ registrationId: string; codeLetter: string }>) => void
   reviewRegistration: (regId: string, status: 'approved' | 'rejected', remarks?: string) => void
 
@@ -935,6 +939,12 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           registrations: state.registrations.filter((r) => r.id !== regId),
           toastMessage: 'Registration entry deleted',
+        })),
+
+      updateRegistration: (regId, patch) =>
+        set((state) => ({
+          registrations: state.registrations.map((r) => (r.id === regId ? { ...r, ...patch } : r)),
+          toastMessage: 'Registration updated',
         })),
 
       updateRegistrationCodeLetters: (updates) =>

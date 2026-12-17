@@ -16,7 +16,6 @@ import {
 import {
   AlertTriangle,
   ArrowUpRight,
-  CheckCircle2,
   Lightbulb,
   Lock,
   Pencil,
@@ -27,7 +26,7 @@ import {
   Unlock,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
-import type { College, EventItem } from '@/types'
+import type { College, EventItem, Registration } from '@/types'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
@@ -860,11 +859,85 @@ export const AdminRegistrationsPage: React.FC = () => {
   const registrations = useFestStore((s) => s.registrations)
   const events = useFestStore((s) => s.events)
   const colleges = useFestStore((s) => s.colleges)
+  const participants = useFestStore((s) => s.participants)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
   const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
-  const reviewRegistration = useFestStore((s) => s.reviewRegistration)
   const deleteRegistration = useFestStore((s) => s.deleteRegistration)
+  const updateRegistration = useFestStore((s) => s.updateRegistration)
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
+
+  // Edit dialog state. Everything the entry holds can be corrected here: the
+  // event, the artists on it, the captain, the team name and the code letter.
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editEventId, setEditEventId] = useState('')
+  const [editParticipantIds, setEditParticipantIds] = useState<string[]>([])
+  const [editCaptainId, setEditCaptainId] = useState('')
+  const [editTeamName, setEditTeamName] = useState('')
+  const [editCodeLetter, setEditCodeLetter] = useState('')
+  const [editError, setEditError] = useState<string | null>(null)
+
+  const editingReg = registrations.find((r) => r.id === editingId) ?? null
+  const editEvent = events.find((e) => e.id === editEventId)
+  const editCollegeParticipants = editingReg
+    ? participants.filter((p) => p.collegeId === editingReg.collegeId)
+    : []
+  const editMaxMembers = editEvent?.maxMembers ?? 1
+  const editMinMembers = editEvent?.minMembers ?? 1
+
+  const openEdit = (reg: Registration) => {
+    setEditingId(reg.id)
+    setEditEventId(reg.eventId)
+    setEditParticipantIds(reg.participantIds)
+    setEditCaptainId(reg.captainId ?? reg.participantIds[0] ?? '')
+    setEditTeamName(reg.teamName ?? '')
+    setEditCodeLetter(reg.codeLetter)
+    setEditError(null)
+  }
+
+  const closeEdit = () => {
+    setEditingId(null)
+    setEditError(null)
+  }
+
+  const toggleEditParticipant = (pid: string) => {
+    setEditError(null)
+    setEditParticipantIds((prev) => {
+      if (prev.includes(pid)) {
+        const next = prev.filter((x) => x !== pid)
+        if (editCaptainId === pid) setEditCaptainId(next[0] ?? '')
+        return next
+      }
+      if (prev.length >= editMaxMembers) {
+        setEditError(`${editEvent?.title ?? 'This event'} allows a maximum of ${editMaxMembers} participant(s).`)
+        return prev
+      }
+      return [...prev, pid]
+    })
+  }
+
+  const saveEdit = () => {
+    if (!editingReg || !editEvent) return
+    if (editParticipantIds.length < editMinMembers || editParticipantIds.length > editMaxMembers) {
+      setEditError(
+        `${editEvent.title} needs ${
+          editMinMembers === editMaxMembers ? `exactly ${editMinMembers}` : `${editMinMembers} to ${editMaxMembers}`
+        } participant(s).`,
+      )
+      return
+    }
+    if (!editCodeLetter.trim()) {
+      setEditError('Code letter cannot be empty.')
+      return
+    }
+    updateRegistration(editingReg.id, {
+      eventId: editEventId,
+      participantIds: editParticipantIds,
+      captainId: editCaptainId || editParticipantIds[0],
+      teamName: editEvent.participationType === 'individual' ? undefined : editTeamName.trim() || undefined,
+      codeLetter: editCodeLetter.trim().toUpperCase(),
+    })
+    closeEdit()
+  }
 
   const filteredRegs = registrations.filter((reg) => {
     const col = colleges.find((c) => c.id === reg.collegeId)
@@ -877,7 +950,10 @@ export const AdminRegistrationsPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold">Registration Control</h1>
-          <p className="text-xs opacity-70 mt-1">Open/close registration window and approve or reject college entries.</p>
+          <p className="text-xs opacity-70 mt-1">
+            Entries are approved automatically when a college registers. Use Edit to correct an entry or Delete to
+            remove it.
+          </p>
         </div>
         <button
           type="button"
@@ -919,38 +995,30 @@ export const AdminRegistrationsPage: React.FC = () => {
             <div
               key={reg.id}
               className={cn(
-                'rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4',
+                'rounded-2xl border p-5 flex flex-wrap items-start justify-between gap-4',
                 light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
               )}
             >
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs text-[#38BDF8]">Code {reg.codeLetter}</span>
                   <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">{gw}</span>
                   <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
                 </div>
                 <p className="font-heading font-semibold text-base mt-1">{ev?.title}</p>
-                <p className="text-xs opacity-70">{col?.name} • {reg.participantIds.length} participant(s) • Docs: {reg.uploadedFiles.join(', ') || 'None'}</p>
+                <p className="text-xs opacity-70">
+                  {col?.name} • {reg.participantIds.length} participant(s) • Docs: {reg.uploadedFiles.join(', ') || 'None'}
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                {reg.status !== 'approved' && (
-                  <button
-                    type="button"
-                    onClick={() => reviewRegistration(reg.id, 'approved')}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/20 text-emerald-400 px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Approve
-                  </button>
-                )}
-                {reg.status !== 'rejected' && (
-                  <button
-                    type="button"
-                    onClick={() => reviewRegistration(reg.id, 'rejected', 'Review document clarity')}
-                    className="rounded-xl bg-rose-500/20 text-rose-400 px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    Reject
-                  </button>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openEdit(reg)}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#38BDF8]/20 text-[#38BDF8] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  aria-label={`Edit registration ${reg.codeLetter}`}
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit
+                </button>
                 <button
                   type="button"
                   onClick={() => deleteRegistration(reg.id)}
@@ -964,6 +1032,132 @@ export const AdminRegistrationsPage: React.FC = () => {
           )
         })}
       </div>
+
+      <Modal
+        open={Boolean(editingReg)}
+        onClose={closeEdit}
+        title="Edit registration"
+        subtitle={
+          editingReg
+            ? `${colleges.find((c) => c.id === editingReg.collegeId)?.name ?? 'College'} • Code ${editingReg.codeLetter}`
+            : undefined
+        }
+        light={light}
+      >
+        {editingReg && (
+          <div className="space-y-4">
+            <div>
+              <label className="text-xs font-semibold block mb-1.5">Event</label>
+              <select
+                value={editEventId}
+                onChange={(e) => {
+                  setEditEventId(e.target.value)
+                  setEditError(null)
+                }}
+                className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+              >
+                {events.map((ev) => (
+                  <option key={ev.id} value={ev.id} className="text-black">
+                    {ev.code} — {ev.title} ({ev.ageCategories.join('/')})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold block mb-1.5">
+                Artists ({editParticipantIds.length}/{editMaxMembers})
+              </label>
+              <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-current/15 p-2">
+                {editCollegeParticipants.length === 0 && (
+                  <p className="text-xs opacity-70 p-2">No participants registered for this college yet.</p>
+                )}
+                {editCollegeParticipants.map((p) => {
+                  const selected = editParticipantIds.includes(p.id)
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => toggleEditParticipant(p.id)}
+                      className={cn(
+                        'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs cursor-pointer',
+                        selected ? 'bg-[#38BDF8]/20 text-[#38BDF8]' : 'hover:bg-current/5',
+                      )}
+                    >
+                      <span className="min-w-0 truncate">
+                        {p.fullName} • Chest {p.chestNumber} • {p.ageCategory}
+                      </span>
+                      <span className="shrink-0 font-semibold">{selected ? 'Selected' : 'Add'}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold block mb-1.5">Captain (submitter)</label>
+                <select
+                  value={editCaptainId}
+                  onChange={(e) => setEditCaptainId(e.target.value)}
+                  className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+                >
+                  <option value="" className="text-black">No captain</option>
+                  {editParticipantIds.map((pid) => {
+                    const p = participants.find((x) => x.id === pid)
+                    return (
+                      <option key={pid} value={pid} className="text-black">
+                        {p?.fullName ?? pid}
+                      </option>
+                    )
+                  })}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold block mb-1.5">Code letter</label>
+                <input
+                  type="text"
+                  value={editCodeLetter}
+                  onChange={(e) => setEditCodeLetter(e.target.value)}
+                  className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            {editEvent && editEvent.participationType !== 'individual' && (
+              <div>
+                <label className="text-xs font-semibold block mb-1.5">Team name</label>
+                <input
+                  type="text"
+                  value={editTeamName}
+                  onChange={(e) => setEditTeamName(e.target.value)}
+                  placeholder="Optional team name"
+                  className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+                />
+              </div>
+            )}
+
+            {editError && <p className="text-xs font-semibold text-rose-400">{editError}</p>}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={closeEdit}
+                className="rounded-xl border border-current/20 px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveEdit}
+                className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Save changes
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }
