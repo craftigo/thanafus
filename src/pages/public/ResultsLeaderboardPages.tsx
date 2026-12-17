@@ -20,7 +20,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { CustomSelect } from '@/components/ui/CustomSelect'
-import { GATEWAYS, collegeGateway } from '@/utils/gateways'
+import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/gateways'
 
 export const ResultsListPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
