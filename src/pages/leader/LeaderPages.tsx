@@ -783,11 +783,20 @@ export const LeaderEntriesPage: React.FC = () => {
         <p className="text-sm opacity-70">No entries yet. Register for an event to see it here.</p>
       )}
 
-      {groups.map((group) => {
+      {/* Columns side by side: three equal columns from tablet width up, and a
+          swipeable row of full-width columns on a phone. */}
+      <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+        {groups.map((group) => {
         const regs = myRegs.filter((r) => categoryOf(r) === group.key)
         if (regs.length === 0) return null
         return (
-          <section key={group.key} className="space-y-3">
+          <section
+            key={group.key}
+            className={cn(
+              'w-[86%] shrink-0 snap-start space-y-3 rounded-2xl border p-3 md:w-auto md:shrink',
+              light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#080F26] border-[#38BDF8]/15',
+            )}
+          >
             <div className="flex items-center gap-2">
               <h2 className="font-heading text-sm font-bold uppercase tracking-wide">{group.label}</h2>
               <span className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-semibold">
@@ -849,7 +858,8 @@ export const LeaderEntriesPage: React.FC = () => {
             })}
           </section>
         )
-      })}
+        })}
+      </div>
     </div>
   )
 }
