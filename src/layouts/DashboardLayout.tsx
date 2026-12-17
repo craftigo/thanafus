@@ -39,6 +39,7 @@ import type { DemoRole } from '@/types'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
+import { isLocalHostEnvironment } from '@/utils/hostGuard'
 import { cn } from '@/utils/cn'
 
 interface NavItem {
@@ -129,6 +130,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const [cmdQuery, setCmdQuery] = useState('')
 
   const light = dashboardTheme === 'light'
+  const isLocal = isLocalHostEnvironment()
   const navItems = ROLE_NAV[role]
   const hideSidebar = role === 'judge'
 
@@ -179,7 +181,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
         >
         <div className="p-4 flex items-center justify-between border-b border-current/10">
           {!collapsed && (
-            <Link to="/" className="flex items-center gap-2.5">
+            <Link to={isLocal ? '/' : ROLE_LABELS[role].home} className="flex items-center gap-2.5">
               <ThanafusLogo size="sm" />
             </Link>
           )}
@@ -227,11 +229,11 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
 
         <div className="p-3 border-t border-current/10 space-y-1.5">
           <Link
-            to="/"
+            to={isLocal ? '/' : '/candidate'}
             className="flex items-center gap-3 rounded-xl px-3 py-2 text-xs opacity-75 hover:opacity-100 hover:bg-current/5"
           >
             <Home className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Public Website</span>}
+            {!collapsed && <span>{isLocal ? 'Public Website' : 'Candidate Portal'}</span>}
           </Link>
           <button
             type="button"

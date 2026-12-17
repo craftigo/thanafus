@@ -751,7 +751,14 @@ export const AdminReportsPage: React.FC = () => {
 export const AdminSettingsPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const addAnnouncement = useFestStore((s) => s.addAnnouncement)
+  const showToast = useFestStore((s) => s.showToast)
   const auditLogs = useFestStore((s) => s.auditLogs)
+  const participants = useFestStore((s) => s.participants)
+  const registrations = useFestStore((s) => s.registrations)
+  const scores = useFestStore((s) => s.scores)
+  const judges = useFestStore((s) => s.judges)
+  const events = useFestStore((s) => s.events)
+  const colleges = useFestStore((s) => s.colleges)
   const [title, setTitle] = useState('')
   const [message, setMessage] = useState('')
 
@@ -763,9 +770,87 @@ export const AdminSettingsPage: React.FC = () => {
     setMessage('')
   }
 
+  const handleExportBackup = () => {
+    const state = useFestStore.getState()
+    const snapshot = {
+      exportedAt: new Date().toISOString(),
+      colleges: state.colleges,
+      participants: state.participants,
+      events: state.events,
+      registrations: state.registrations,
+      scores: state.scores,
+      judges: state.judges,
+      penalties: state.penalties,
+      appeals: state.appeals,
+      participationLimits: state.participationLimits,
+    }
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `THANAFUS-Backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    showToast('Downloaded full database backup JSON')
+  }
+
+  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'))
+        useFestStore.setState((prev) => ({
+          ...prev,
+          ...(Array.isArray(parsed.colleges) && parsed.colleges.length > 0 ? { colleges: parsed.colleges } : {}),
+          ...(Array.isArray(parsed.participants) ? { participants: parsed.participants } : {}),
+          ...(Array.isArray(parsed.events) && parsed.events.length > 0 ? { events: parsed.events } : {}),
+          ...(Array.isArray(parsed.registrations) ? { registrations: parsed.registrations } : {}),
+          ...(Array.isArray(parsed.scores) ? { scores: parsed.scores } : {}),
+          ...(Array.isArray(parsed.judges) && parsed.judges.length > 0 ? { judges: parsed.judges } : {}),
+          ...(Array.isArray(parsed.penalties) ? { penalties: parsed.penalties } : {}),
+          ...(Array.isArray(parsed.appeals) ? { appeals: parsed.appeals } : {}),
+          ...(parsed.participationLimits ? { participationLimits: parsed.participationLimits } : {}),
+        }))
+        showToast('Backup restored & synced to Supabase database!')
+      } catch {
+        showToast('Invalid backup JSON file')
+      }
+    }
+    reader.readAsText(file)
+    e.target.value = ''
+  }
+
   return (
     <div className="space-y-6">
-      <h1 className="font-heading text-2xl font-bold">System Settings, Broadcasts &amp; Audit Logs</h1>
+      <h1 className="font-heading text-2xl font-bold">System Settings, Database Backup &amp; Audit Logs</h1>
+
+      {/* Database Backup & Restore */}
+      <div className={cn('rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-heading font-semibold text-[#38BDF8]">Supabase Cloud Sync &amp; JSON Backup</h2>
+            <p className="text-xs opacity-70 mt-0.5">
+              Live Database: <strong>{colleges.length}</strong> colleges • <strong>{events.length}</strong> programs • <strong>{participants.length}</strong> participants • <strong>{registrations.length}</strong> registrations • <strong>{scores.length}</strong> scores • <strong>{judges.length}</strong> judges
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="rounded-xl bg-[#F4A629] text-[#091229] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Download Backup (JSON)
+            </button>
+            <label className="rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/15 text-[#38BDF8] px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              Restore Backup (JSON)
+              <input type="file" accept=".json,application/json" onChange={handleImportBackup} className="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
       <form onSubmit={handleBroadcast} className={cn('rounded-2xl border p-5 space-y-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
         <h2 className="font-heading font-semibold">Broadcast Live Announcement</h2>
         <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Announcement title..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
