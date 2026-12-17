@@ -785,7 +785,7 @@ export const LeaderEntriesPage: React.FC = () => {
 
       {/* Columns side by side: three equal columns from tablet width up, and a
           swipeable row of full-width columns on a phone. */}
-      <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+      <div className="-mx-1 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-1 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
         {groups.map((group) => {
         const regs = myRegs.filter((r) => categoryOf(r) === group.key)
         if (regs.length === 0) return null
