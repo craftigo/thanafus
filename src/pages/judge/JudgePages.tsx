@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Save, Search } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Phone, Save, Search, User } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
@@ -27,7 +27,8 @@ const JudgeCommandCenter: React.FC = () => {
   const judge = judges.find((j) => j.id === currentJudgeId) ?? judges[0]
 
   const [query, setQuery] = useState('')
-  const [judgeNameInput, setJudgeNameInput] = useState(() => judge?.name || '')
+  const [judgeNameByEvent, setJudgeNameByEvent] = useState<Record<string, string>>({})
+  const [judgePhoneByEvent, setJudgePhoneByEvent] = useState<Record<string, string>>({})
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
   const [catFilter, setCatFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
   const [typeFilter, setTypeFilter] = useState<'all' | 'stage' | 'off_stage' | 'individual' | 'group'>('all')
@@ -85,14 +86,21 @@ const JudgeCommandCenter: React.FC = () => {
     return gp + (pMap[pos] || 0)
   }
 
+  const currentJudgeName = judgeNameByEvent[event.id] ?? ''
+  const currentJudgePhone = judgePhoneByEvent[event.id] ?? ''
+
   const handleSaveAll = () => {
     entries.forEach((entry) => {
       const existing = scores.find((s) => s.eventId === event.id && s.registrationId === entry.id)
       const grade = gradeDraft[entry.id] ?? ((existing?.grade as GradeVal) || '')
       const posStr = posDraft[entry.id] ?? (existing?.position ? (String(existing.position) as '1' | '2' | '3') : '')
       const pts = calcPoints(grade, posStr)
-      const remarksWithJudge = judgeNameInput.trim()
-        ? `[Judge: ${judgeNameInput.trim()}] ${feedback || existing?.remarks || ''}`.trim()
+      const judgeMeta =
+        currentJudgeName.trim() || currentJudgePhone.trim()
+          ? `[Judge: ${currentJudgeName.trim() || 'N/A'}${currentJudgePhone.trim() ? ` | ${currentJudgePhone.trim()}` : ''}]`
+          : ''
+      const remarksWithJudge = judgeMeta
+        ? `${judgeMeta} ${feedback || existing?.remarks || ''}`.trim()
         : feedback || existing?.remarks || ''
       saveScore({
         eventId: event.id,
@@ -146,19 +154,6 @@ const JudgeCommandCenter: React.FC = () => {
                 { value: 'Gateway 2 · Athinhal', label: 'Gateway 2 · Athinhal' },
                 { value: 'Gateway 3 · Alakkode', label: 'Gateway 3 · Alakkode' },
               ]}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#F4A629] block">
-              Controlling Judge Name
-            </label>
-            <input
-              type="text"
-              value={judgeNameInput}
-              onChange={(e) => setJudgeNameInput(e.target.value)}
-              placeholder="Enter Judge Name..."
-              className="w-full px-3 py-2 rounded-xl bg-white/[0.06] border border-[#F4A629]/30 text-xs font-semibold text-white placeholder:text-slate-400 outline-none focus:border-[#F4A629]"
             />
           </div>
 
@@ -316,6 +311,47 @@ const JudgeCommandCenter: React.FC = () => {
             )}
           </div>
         </motion.div>
+
+        {/* Judge Name & Phone Number Bar for this Program */}
+        <div
+          className={cn(
+            'rounded-2xl border p-4 grid grid-cols-1 sm:grid-cols-2 gap-3',
+            light ? 'bg-white border-slate-200' : 'bg-[#091229] border-[#F4A629]/25'
+          )}
+        >
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[#F4A629] flex items-center gap-1.5">
+              <User className="w-3 h-3" />
+              <span>Judge Name ({event.code})</span>
+            </label>
+            <input
+              type="text"
+              disabled={isLocked}
+              value={currentJudgeName}
+              onChange={(e) =>
+                setJudgeNameByEvent((prev) => ({ ...prev, [event.id]: e.target.value }))
+              }
+              placeholder="Type Judge Name..."
+              className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-semibold text-white placeholder:text-slate-400 outline-none focus:border-[#F4A629] disabled:opacity-50"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[#38BDF8] flex items-center gap-1.5">
+              <Phone className="w-3 h-3" />
+              <span>Judge Phone Number</span>
+            </label>
+            <input
+              type="tel"
+              disabled={isLocked}
+              value={currentJudgePhone}
+              onChange={(e) =>
+                setJudgePhoneByEvent((prev) => ({ ...prev, [event.id]: e.target.value }))
+              }
+              placeholder="+91 98765 43210"
+              className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-semibold text-white placeholder:text-slate-400 outline-none focus:border-[#38BDF8] disabled:opacity-50"
+            />
+          </div>
+        </div>
 
         {/* Participants Scoring Sheet Table */}
         <div

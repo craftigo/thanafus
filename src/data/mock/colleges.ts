@@ -51,7 +51,7 @@ const seedRankInGateway = new Map<string, number>()
 
 export const INITIAL_COLLEGES: College[] = COLLEGE_SEEDS.map((seed, idx) => {
   const num = idx + 1
-  const code = `COL-${String(num).padStart(2, '0')}`
+  const code = seed[5]
   const gateway = seed[3]
   const gatewayRank = (seedRankInGateway.get(gateway) ?? 0) + 1
   seedRankInGateway.set(gateway, gatewayRank)

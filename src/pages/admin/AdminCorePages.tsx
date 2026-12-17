@@ -32,6 +32,7 @@ import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/utils/cn'
+import { GATEWAYS, collegeGateway } from '@/utils/gateways'
 
 export const AdminDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -524,6 +525,20 @@ export const AdminCollegesPage: React.FC = () => {
   const [username, setUsername] = React.useState('')
   const [password, setPassword] = React.useState('')
 
+  const gateways = useMemo(
+    () =>
+      Array.from(new Set([...GATEWAYS, ...colleges.map((c) => collegeGateway(c))])).filter((gw) =>
+        colleges.some((c) => collegeGateway(c) === gw)
+      ),
+    [colleges]
+  )
+  const [selectedGateway, setSelectedGateway] = React.useState(() => gateways[0] ?? 'Gateway 1 · Azhiyur')
+  const activeGateway = gateways.includes(selectedGateway) ? selectedGateway : (gateways[0] ?? '')
+  const gatewayColleges = useMemo(
+    () => colleges.filter((c) => !activeGateway || collegeGateway(c) === activeGateway),
+    [colleges, activeGateway]
+  )
+
   const columns: DataTableColumn<College>[] = [
     { accessorKey: 'code', header: 'Code' },
     { accessorKey: 'name', header: 'College Name' },
@@ -598,8 +613,12 @@ export const AdminCollegesPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold">College Management ({colleges.length} Campuses)</h1>
-          <p className="text-xs opacity-70 mt-1">Add, approve, suspend, or extend deadlines for affiliated colleges.</p>
+          <h1 className="font-heading text-2xl font-bold">
+            College Management ({gatewayColleges.length} Campuses)
+          </h1>
+          <p className="text-xs opacity-70 mt-1">
+            Showing {activeGateway || 'Gateway'} • Add, approve, suspend, or extend deadlines for affiliated colleges.
+          </p>
         </div>
         <button
           type="button"
@@ -608,7 +627,7 @@ export const AdminCollegesPage: React.FC = () => {
             setName('')
             setShortName('')
             setCity('')
-            setDistrict('')
+            setDistrict(activeGateway || 'Gateway 1 · Azhiyur')
             setLeaderName('')
             setUsername('')
             setPassword('')
@@ -618,6 +637,26 @@ export const AdminCollegesPage: React.FC = () => {
         >
           {showAdd ? 'Close Form' : '+ Add College'}
         </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {gateways.map((gw) => (
+          <button
+            key={gw}
+            type="button"
+            onClick={() => setSelectedGateway(gw)}
+            className={cn(
+              'px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition',
+              activeGateway === gw
+                ? 'bg-[#38BDF8] text-[#090D1F]'
+                : light
+                  ? 'border border-[#0D0D0D]/20 bg-white text-[#0D0D0D] hover:bg-slate-100'
+                  : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+            )}
+          >
+            {gw} ({colleges.filter((c) => collegeGateway(c) === gw).length})
+          </button>
+        ))}
       </div>
 
       {showAdd && (
@@ -641,7 +680,7 @@ export const AdminCollegesPage: React.FC = () => {
                 name: name.trim(),
                 shortName: shortName.trim() || name.slice(0, 10),
                 city: city.trim() || 'Kozhikode',
-                district: district.trim() || 'Malabar',
+                district: district.trim() || activeGateway || 'Gateway 1 · Azhiyur',
                 principal: '',
                 leaderName: leaderName.trim(),
               })
@@ -675,12 +714,17 @@ export const AdminCollegesPage: React.FC = () => {
 
       <div className="flex items-center gap-2 text-xs">
         <span className="opacity-70">Quick Deadline Extension:</span>
-        <button type="button" disabled={!colleges[0]} onClick={() => colleges[0] && extendCollegeDeadline(colleges[0].id, '2026-12-22')} className="rounded-lg border border-current/20 px-3 py-1 cursor-pointer disabled:opacity-40">
-          Extend {colleges[0]?.shortName ?? 'College'} to Dec 22
+        <button type="button" disabled={!gatewayColleges[0]} onClick={() => gatewayColleges[0] && extendCollegeDeadline(gatewayColleges[0].id, '2026-12-22')} className="rounded-lg border border-current/20 px-3 py-1 cursor-pointer disabled:opacity-40">
+          Extend {gatewayColleges[0]?.shortName ?? 'College'} to Dec 22
         </button>
       </div>
 
-      <DataTable data={colleges} columns={columns} searchPlaceholder="Search 40 colleges..." light={light} />
+      <DataTable
+        data={gatewayColleges}
+        columns={columns}
+        searchPlaceholder={`Search ${gatewayColleges.length} colleges in ${activeGateway}...`}
+        light={light}
+      />
     </div>
   )
 }

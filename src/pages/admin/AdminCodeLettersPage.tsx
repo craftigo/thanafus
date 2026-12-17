@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
+import { motion } from 'motion/react'
 import {
   ArrowLeft,
   Camera,
@@ -53,11 +54,15 @@ export const AdminCodeLettersPage: React.FC = () => {
   const [customBatch, setCustomBatch] = useState<number>(6)
   const [manualCandidateQuery, setManualCandidateQuery] = useState('')
   const [manualCodeLetter, setManualCodeLetter] = useState('')
+  const [isShuffling, setIsShuffling] = useState(false)
+  const [scrambleTick, setScrambleTick] = useState(0)
   const [shuffledSlots, setShuffledSlots] = useState<
     Array<{
       slotIdx: number
       codeLetter: string
       registrationId: string
+      cdicInput: string
+      assignedLabel?: string
       revealed: boolean
       editing: boolean
     }>
@@ -246,11 +251,66 @@ export const AdminCodeLettersPage: React.FC = () => {
       slotIdx: idx + 1,
       codeLetter,
       registrationId: unassignedShuffleRegs[idx]?.id || '',
+      cdicInput: '',
+      assignedLabel: undefined,
       revealed: false,
       editing: false,
     }))
+
     setShuffledSlots(slots)
-    showToast(`Shuffle complete! Click a card to reveal, click again to assign or customize.`)
+    setIsShuffling(true)
+    const scrambleInterval = setInterval(() => {
+      setScrambleTick((t) => t + 1)
+    }, 90)
+    setTimeout(() => {
+      clearInterval(scrambleInterval)
+      setIsShuffling(false)
+      showToast('Shuffle complete! Click a card to reveal, then enter CDIC Number.')
+    }, 950)
+  }
+
+  const normalizeCdic = (v: string) => v.replace(/\s+/g, '').trim().toUpperCase()
+
+  const handleAssignSlotByCdic = (idx: number) => {
+    const slot = shuffledSlots[idx]
+    if (!slot || !shuffleEvent) return
+    const queryNorm = normalizeCdic(slot.cdicInput)
+    if (!queryNorm) {
+      showToast('Please enter a CDIC Number (e.g. TH 001).')
+      return
+    }
+
+    const matchedParticipant = participants.find(
+      (p) => normalizeCdic(p.chestNumber) === queryNorm
+    )
+    if (!matchedParticipant) {
+      showToast(`No candidate found with CDIC Number "${slot.cdicInput.trim()}".`)
+      return
+    }
+
+    const matchedReg = shuffleEventRegs.find((r) =>
+      r.participantIds.includes(matchedParticipant.id)
+    )
+    if (!matchedReg) {
+      showToast(
+        `${matchedParticipant.fullName} (${matchedParticipant.chestNumber}) is not registered in ${shuffleEvent.title}.`
+      )
+      return
+    }
+
+    const letter = slot.codeLetter.trim().toUpperCase()
+    updateRegistrationCodeLetters([{ registrationId: matchedReg.id, codeLetter: letter }])
+    setShuffledSlots((prev) =>
+      prev.map((s, i) =>
+        i === idx
+          ? {
+              ...s,
+              registrationId: matchedReg.id,
+              assignedLabel: `${matchedParticipant.fullName} (${matchedParticipant.chestNumber})`,
+            }
+          : s
+      )
+    )
   }
 
   const handleStartShuffle = () => buildShuffledSlots(false)
@@ -544,13 +604,13 @@ export const AdminCodeLettersPage: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                   <div className="md:col-span-5 space-y-1">
                     <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Candidate (Chest No or Name)
+                      Candidate (CDIC Number or Name)
                     </label>
                     <input
                       type="text"
                       value={manualCandidateQuery}
                       onChange={(e) => setManualCandidateQuery(e.target.value)}
-                      placeholder="TYPE CHEST NO (E.G. TH001) OR NAME..."
+                      placeholder="TYPE CDIC NO (E.G. TH 001) OR NAME..."
                       className="w-full rounded-xl border border-white/15 bg-[#081026] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F4A629]"
                     />
                   </div>
@@ -583,20 +643,21 @@ export const AdminCodeLettersPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
+              disabled={isShuffling}
               onClick={handleStartShuffle}
-              className="rounded-xl bg-violet-600 hover:bg-violet-500 text-white px-5 py-2.5 text-xs font-extrabold inline-flex items-center gap-2 shadow-lg shadow-violet-950/50 cursor-pointer transition"
+              className="rounded-xl bg-violet-600 hover:bg-violet-500 text-white px-5 py-2.5 text-xs font-extrabold inline-flex items-center gap-2 shadow-lg shadow-violet-950/50 cursor-pointer transition disabled:opacity-60"
             >
-              <Shuffle className="w-4 h-4" />
-              <span>Start Shuffle ({effectiveBatchSize} Slots)</span>
+              <Shuffle className={cn('w-4 h-4', isShuffling && 'animate-spin')} />
+              <span>{isShuffling ? 'Shuffling...' : `Start Shuffle (${effectiveBatchSize} Slots)`}</span>
             </button>
 
             <button
               type="button"
-              disabled={shuffledSlots.length === 0}
+              disabled={shuffledSlots.length === 0 || isShuffling}
               onClick={handleReshuffleRemaining}
               className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 px-4 py-2.5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition disabled:opacity-40"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className={cn('w-3.5 h-3.5', isShuffling && 'animate-spin')} />
               <span>Re-shuffle Remaining</span>
             </button>
 
@@ -615,93 +676,139 @@ export const AdminCodeLettersPage: React.FC = () => {
           {shuffledSlots.length > 0 && (
             <div className="space-y-3">
               <p className="text-xs font-semibold text-[#38BDF8]">
-                Shuffle complete! Click a card to reveal, click again to assign or customize.
+                {isShuffling
+                  ? 'Shuffling secret code letters...'
+                  : 'Shuffle complete! Click a card to reveal, then enter CDIC Number to auto-add to this program.'}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {shuffledSlots.map((slot, idx) => (
-                  <div
-                    key={slot.slotIdx}
-                    onClick={() => {
-                      if (!slot.revealed) {
-                        setShuffledSlots((prev) =>
-                          prev.map((s, i) => (i === idx ? { ...s, revealed: true } : s))
-                        )
-                      } else if (!slot.editing) {
-                        setShuffledSlots((prev) =>
-                          prev.map((s, i) => (i === idx ? { ...s, editing: true } : s))
-                        )
-                      }
-                    }}
-                    className={cn(
-                      'rounded-2xl border p-4 min-h-[128px] flex flex-col items-center justify-center text-center transition cursor-pointer',
-                      slot.revealed
-                        ? 'border-violet-400/50 bg-[#0D1636]'
-                        : 'border-white/10 bg-[#091229] hover:border-violet-400/40'
-                    )}
-                  >
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                      SLOT {slot.slotIdx}
-                    </span>
-
-                    {!slot.revealed ? (
-                      <span className="mt-2 font-display text-4xl font-black text-slate-600">
-                        ?
-                      </span>
-                    ) : (
-                      <div className="w-full mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
-                        {slot.editing ? (
-                          <input
-                            type="text"
-                            value={slot.codeLetter}
-                            onChange={(e) => {
-                              const val = e.target.value.toUpperCase()
-                              setShuffledSlots((prev) =>
-                                prev.map((s, i) => (i === idx ? { ...s, codeLetter: val } : s))
-                              )
-                            }}
-                            className="w-16 mx-auto block rounded-lg border border-violet-400/50 bg-violet-500/20 px-2 py-1 text-center font-mono text-lg font-black text-white uppercase"
-                          />
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setShuffledSlots((prev) =>
-                                prev.map((s, i) => (i === idx ? { ...s, editing: true } : s))
-                              )
+                {shuffledSlots.map((slot, idx) => {
+                  const previewLetter = LETTERS[(scrambleTick + idx * 5) % LETTERS.length]
+                  return (
+                    <motion.div
+                      key={`${slot.slotIdx}-${isShuffling ? 'run' : 'idle'}`}
+                      initial={isShuffling ? { scale: 0.94, y: 0 } : { opacity: 0, scale: 0.85, rotateY: 90 }}
+                      animate={
+                        isShuffling
+                          ? {
+                              y: [0, -10, 0],
+                              rotate: [0, idx % 2 === 0 ? -4 : 4, 0],
+                              scale: [1, 1.05, 1],
                             }
-                            className="font-display text-3xl font-black text-[#F4A629] hover:scale-105 transition cursor-pointer"
-                          >
-                            {slot.codeLetter}
-                          </button>
-                        )}
+                          : { opacity: 1, scale: 1, rotateY: 0 }
+                      }
+                      transition={
+                        isShuffling
+                          ? { duration: 0.45, repeat: Infinity, delay: idx * 0.06 }
+                          : { type: 'spring', stiffness: 260, damping: 20, delay: idx * 0.05 }
+                      }
+                      onClick={() => {
+                        if (isShuffling) return
+                        if (!slot.revealed) {
+                          setShuffledSlots((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, revealed: true } : s))
+                          )
+                        }
+                      }}
+                      className={cn(
+                        'rounded-2xl border p-4 min-h-[156px] flex flex-col items-center justify-center text-center transition cursor-pointer',
+                        isShuffling
+                          ? 'border-violet-400 bg-violet-950/50 shadow-lg shadow-violet-900/40'
+                          : slot.assignedLabel
+                            ? 'border-emerald-400/50 bg-emerald-950/20'
+                            : slot.revealed
+                              ? 'border-violet-400/50 bg-[#0D1636]'
+                              : 'border-white/10 bg-[#091229] hover:border-violet-400/40'
+                      )}
+                    >
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                        SLOT {slot.slotIdx}
+                      </span>
 
-                        <CustomSelect
-                          value={slot.registrationId}
-                          placeholder="Assign..."
-                          onChange={(val) =>
-                            setShuffledSlots((prev) =>
-                              prev.map((s, i) => (i === idx ? { ...s, registrationId: val } : s))
-                            )
-                          }
-                          options={[
-                            { value: '', label: '— Unassigned —' },
-                            ...shuffleEventRegs.map((r) => {
-                              const col = colleges.find((c) => c.id === r.collegeId)
-                              const names = r.participantIds
-                                .map((pid) => participants.find((p) => p.id === pid)?.fullName)
-                                .filter(Boolean)
-                                .join(', ')
-                              return {
-                                value: r.id,
-                                label: `${names || r.teamName || 'Team'} (${col?.shortName || r.collegeId})`,
+                      {isShuffling ? (
+                        <span className="mt-2 font-display text-4xl font-black text-violet-300 animate-pulse">
+                          {previewLetter}
+                        </span>
+                      ) : !slot.revealed ? (
+                        <span className="mt-2 font-display text-4xl font-black text-slate-600">
+                          ?
+                        </span>
+                      ) : (
+                        <motion.div
+                          initial={{ scale: 0.6, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+                          className="w-full mt-2 space-y-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {slot.editing ? (
+                            <input
+                              type="text"
+                              value={slot.codeLetter}
+                              onChange={(e) => {
+                                const val = e.target.value.toUpperCase()
+                                setShuffledSlots((prev) =>
+                                  prev.map((s, i) => (i === idx ? { ...s, codeLetter: val } : s))
+                                )
+                              }}
+                              onBlur={() =>
+                                setShuffledSlots((prev) =>
+                                  prev.map((s, i) => (i === idx ? { ...s, editing: false } : s))
+                                )
                               }
-                            }),
-                          ]}
-                        />
-                      </div>
-                    )}
-                  </div>
-                ))}
+                              className="w-16 mx-auto block rounded-lg border border-violet-400/50 bg-violet-500/20 px-2 py-1 text-center font-mono text-lg font-black text-white uppercase"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              title="Click to customize code letter"
+                              onClick={() =>
+                                setShuffledSlots((prev) =>
+                                  prev.map((s, i) => (i === idx ? { ...s, editing: true } : s))
+                                )
+                              }
+                              className="font-display text-3xl font-black text-[#F4A629] hover:scale-105 transition cursor-pointer"
+                            >
+                              {slot.codeLetter}
+                            </button>
+                          )}
+
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault()
+                              handleAssignSlotByCdic(idx)
+                            }}
+                            className="space-y-1.5"
+                          >
+                            <input
+                              type="text"
+                              value={slot.cdicInput}
+                              onChange={(e) => {
+                                const val = e.target.value.toUpperCase()
+                                setShuffledSlots((prev) =>
+                                  prev.map((s, i) => (i === idx ? { ...s, cdicInput: val } : s))
+                                )
+                              }}
+                              placeholder="CDIC NO (E.G. TH 001)"
+                              className="w-full rounded-lg border border-white/15 bg-[#081026] px-2.5 py-1.5 text-center font-mono text-[11px] font-bold text-white placeholder:text-slate-500 uppercase focus:outline-none focus:border-[#38BDF8]"
+                            />
+                            <button
+                              type="submit"
+                              className="w-full rounded-lg bg-[#38BDF8] hover:brightness-110 text-[#091229] py-1 text-[10px] font-extrabold cursor-pointer transition"
+                            >
+                              Assign CDIC →
+                            </button>
+                          </form>
+
+                          {slot.assignedLabel && (
+                            <p className="text-[10px] font-bold text-emerald-300 truncate">
+                              ✓ {slot.assignedLabel}
+                            </p>
+                          )}
+                        </motion.div>
+                      )}
+                    </motion.div>
+                  )
+                })}
               </div>
             </div>
           )}

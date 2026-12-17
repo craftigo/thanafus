@@ -1099,9 +1099,12 @@ export const useFestStore = create<FestState>()(
       addCollege: (input) =>
         set((state) => {
           const num = state.colleges.length + 1
+          const code = `DSAHFZ${String(num).padStart(3, '0')}`
           const created: College = {
             id: `col-${Date.now()}`,
-            code: `COL-${String(num).padStart(2, '0')}`,
+            code,
+            username: code,
+            password: String(100000 + Math.floor(Math.random() * 900000)),
             name: input.name,
             shortName: input.shortName,
             city: input.city,
@@ -1294,7 +1297,7 @@ export const useFestStore = create<FestState>()(
         const mergedColleges = sourceColleges.map((col) => {
           const canonical = INITIAL_COLLEGES.find((ic) => ic.id === col.id)
           return canonical
-            ? { ...col, username: canonical.username, password: canonical.password }
+            ? { ...col, code: canonical.code, username: canonical.username, password: canonical.password }
             : col
         })
         return {
@@ -1373,7 +1376,9 @@ export async function syncFestStateFromSupabase(): Promise<void> {
         const remoteColleges = Array.isArray(remote.colleges) && remote.colleges.length > 0
           ? (remote.colleges as College[]).map((col) => {
               const canonical = INITIAL_COLLEGES.find((ic) => ic.id === col.id)
-              return canonical ? { ...col, username: canonical.username, password: canonical.password } : col
+              return canonical
+                ? { ...col, code: canonical.code, username: canonical.username, password: canonical.password }
+                : col
             })
           : prev.colleges
 
