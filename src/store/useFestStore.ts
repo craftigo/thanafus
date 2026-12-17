@@ -166,6 +166,7 @@ interface FestState {
   // Registrations
   submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
   deleteRegistration: (regId: string) => void
+  updateRegistrationCodeLetters: (updates: Array<{ registrationId: string; codeLetter: string }>) => void
   reviewRegistration: (regId: string, status: 'approved' | 'rejected', remarks?: string) => void
 
   // Scheduling & Conflict Detection
@@ -513,17 +514,19 @@ export const useFestStore = create<FestState>()(
           }
         }
 
+        const college = state.colleges.find((c) => c.id === reg.collegeId)
         const codeLetter = `${event.code.slice(0, 1)}${String(state.registrations.length + 11).padStart(2, '0')}`
         const newReg: Registration = {
           ...reg,
+          gateway: reg.gateway || college?.district || 'Gateway 1 · Azhiyur',
           id: `reg-${Date.now()}`,
           codeLetter,
-          status: 'pending',
+          status: 'approved',
           submittedAt: new Date().toLocaleString(),
         }
         set({
           registrations: [newReg, ...state.registrations],
-          toastMessage: `Registration submitted for ${event.title} (Code ${codeLetter})`,
+          toastMessage: `Registration approved & live for ${event.title} (Code ${codeLetter})`,
         })
         return { ok: true }
       },
@@ -597,12 +600,15 @@ export const useFestStore = create<FestState>()(
           const existing = state.scores.find(
             (s) => s.eventId === entry.eventId && s.registrationId === entry.registrationId
           )
+          const reg = state.registrations.find((r) => r.id === entry.registrationId)
+          const col = state.colleges.find((c) => c.id === entry.collegeId)
+          const resolvedGateway = entry.gateway || reg?.gateway || col?.district || 'Gateway 1 · Azhiyur'
           const now = new Date().toLocaleTimeString()
           const nextScores = existing
             ? state.scores.map((s) =>
-                s.id === existing.id ? { ...s, ...entry, updatedAt: now } : s
+                s.id === existing.id ? { ...s, ...entry, gateway: resolvedGateway, updatedAt: now } : s
               )
-            : [{ ...entry, id: `scr-${Date.now()}`, updatedAt: now }, ...state.scores]
+            : [{ ...entry, gateway: resolvedGateway, id: `scr-${Date.now()}`, updatedAt: now }, ...state.scores]
 
           return {
             scores: nextScores,
@@ -647,33 +653,52 @@ export const useFestStore = create<FestState>()(
 
       publishEventResults: (eventId, publish) =>
         set((state) => {
-          const eventScores = state.scores
-            .filter((s) => s.eventId === eventId)
-            .sort((a, b) => b.totalScore - a.totalScore)
+          const eventScores = state.scores.filter((s) => s.eventId === eventId)
           const event = state.events.find((e) => e.id === eventId)
+          const resolveGw = (s: ScoreEntry) =>
+            s.gateway || state.colleges.find((c) => c.id === s.collegeId)?.district || 'Gateway 1 · Azhiyur'
+
+          // Rank within each gateway separately if judge didn't already assign positions
+          const gwBuckets = new Map<string, ScoreEntry[]>()
+          eventScores.forEach((s) => {
+            const gw = resolveGw(s)
+            const arr = gwBuckets.get(gw) || []
+            arr.push(s)
+            gwBuckets.set(gw, arr)
+          })
+          gwBuckets.forEach((arr) => arr.sort((a, b) => b.totalScore - a.totalScore))
 
           const rankedScores = state.scores.map((s) => {
             if (s.eventId !== eventId) return s
-            const idx = eventScores.findIndex((es) => es.id === s.id)
-            const pos = idx === 0 ? 1 : idx === 1 ? 2 : idx === 2 ? 3 : undefined
-            const grade: ScoreEntry['grade'] = s.totalScore >= 85 ? 'A' : s.totalScore >= 70 ? 'B' : 'C'
-            const pts = event
-              ? (pos === 1
-                  ? event.pointsConfig.first
-                  : pos === 2
-                    ? event.pointsConfig.second
-                    : pos === 3
-                      ? event.pointsConfig.third
-                      : 0) +
-                (grade === 'A'
-                  ? event.pointsConfig.gradeA
-                  : grade === 'B'
-                    ? event.pointsConfig.gradeB
-                    : event.pointsConfig.participation)
-              : s.pointsAwarded
+            const gw = resolveGw(s)
+            const bucket = gwBuckets.get(gw) || []
+            const idx = bucket.findIndex((es) => es.id === s.id)
+            const autoPos = idx === 0 ? 1 : idx === 1 ? 2 : idx === 2 ? 3 : undefined
+            const pos = s.position ?? (s.totalScore > 0 ? autoPos : undefined)
+            const grade = s.grade
+            const posPts = event
+              ? pos === 1
+                ? event.pointsConfig.first
+                : pos === 2
+                  ? event.pointsConfig.second
+                  : pos === 3
+                    ? event.pointsConfig.third
+                    : 0
+              : 0
+            const gradePts = event
+              ? grade === 'A'
+                ? event.pointsConfig.gradeA
+                : grade === 'B'
+                  ? event.pointsConfig.gradeB
+                  : grade === 'C'
+                    ? 1
+                    : 0
+              : 0
+            const pts = s.pointsAwarded > 0 ? s.pointsAwarded : posPts + gradePts
 
             return {
               ...s,
+              gateway: gw,
               position: pos as 1 | 2 | 3 | undefined,
               grade,
               pointsAwarded: pts,
@@ -911,6 +936,20 @@ export const useFestStore = create<FestState>()(
           registrations: state.registrations.filter((r) => r.id !== regId),
           toastMessage: 'Registration entry deleted',
         })),
+
+      updateRegistrationCodeLetters: (updates) =>
+        set((state) => {
+          const map = new Map(updates.map((u) => [u.registrationId, u.codeLetter.trim().toUpperCase()]))
+          return {
+            registrations: state.registrations.map((r) =>
+              map.has(r.id) ? { ...r, codeLetter: map.get(r.id) ?? '' } : r
+            ),
+            scores: state.scores.map((sc) =>
+              map.has(sc.registrationId) ? { ...sc, codeLetter: map.get(sc.registrationId) ?? sc.codeLetter } : sc
+            ),
+            toastMessage: `Updated ${updates.length} secret code letter(s) & synced to Judge Dashboard`,
+          }
+        }),
 
       addUser: (user) =>
         set((state) => ({

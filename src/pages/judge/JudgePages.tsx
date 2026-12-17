@@ -17,6 +17,7 @@ const JudgeCommandCenter: React.FC = () => {
   const currentJudgeId = useFestStore((s) => s.currentJudgeId)
   const events = useFestStore((s) => s.events)
   const registrations = useFestStore((s) => s.registrations)
+  const colleges = useFestStore((s) => s.colleges)
   const scores = useFestStore((s) => s.scores)
   const venues = useFestStore((s) => s.venues)
   const saveScore = useFestStore((s) => s.saveScore)
@@ -27,6 +28,7 @@ const JudgeCommandCenter: React.FC = () => {
 
   const [query, setQuery] = useState('')
   const [judgeNameInput, setJudgeNameInput] = useState(() => judge?.name || '')
+  const [gatewayFilter, setGatewayFilter] = useState<string>('all')
   const [catFilter, setCatFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
   const [typeFilter, setTypeFilter] = useState<'all' | 'stage' | 'off_stage' | 'individual' | 'group'>('all')
   const [selectedEventId, setSelectedEventId] = useState<string>(searchParams.get('event') || events[0]?.id || '')
@@ -53,11 +55,26 @@ const JudgeCommandCenter: React.FC = () => {
     return <div className="p-8 text-sm text-slate-400">No programs loaded yet.</div>
   }
 
+  const resolveRegGateway = (r: (typeof registrations)[number]) =>
+    r.gateway || colleges.find((c) => c.id === r.collegeId)?.district || 'Gateway 1 · Azhiyur'
+
   const venue = venues.find((v) => v.id === event.venueId)
-  const entries = registrations.filter((r) => r.eventId === event.id)
+  const entries = registrations.filter(
+    (r) =>
+      r.eventId === event.id &&
+      r.status !== 'rejected' &&
+      (gatewayFilter === 'all' || resolveRegGateway(r) === gatewayFilter)
+  )
+  const entryIds = new Set(entries.map((e) => e.id))
   const isLocked =
     event.resultsPublished ||
-    scores.some((s) => s.eventId === event.id && (s.status === 'locked' || s.status === 'published'))
+    (entries.length > 0 &&
+      scores.some(
+        (s) =>
+          s.eventId === event.id &&
+          entryIds.has(s.registrationId) &&
+          (s.status === 'locked' || s.status === 'published')
+      ))
 
   const calcPoints = (grade: GradeVal, pos: '' | '1' | '2' | '3') => {
     const gp = GRADE_POINTS[grade] || 0
@@ -81,6 +98,7 @@ const JudgeCommandCenter: React.FC = () => {
         eventId: event.id,
         registrationId: entry.id,
         collegeId: entry.collegeId,
+        gateway: resolveRegGateway(entry),
         codeLetter: entry.codeLetter,
         judgeId: judge?.id ?? 'jdg-1',
         criteriaScores: existing?.criteriaScores ?? { total: pts },
@@ -113,6 +131,22 @@ const JudgeCommandCenter: React.FC = () => {
                 <div className="text-[9px] uppercase tracking-widest text-[#38BDF8]">Judge Command Center</div>
               </div>
             </Link>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[#38BDF8] block">
+              Select Gateway
+            </label>
+            <CustomSelect
+              value={gatewayFilter}
+              onChange={setGatewayFilter}
+              options={[
+                { value: 'all', label: 'All Gateways (Combined)' },
+                { value: 'Gateway 1 · Azhiyur', label: 'Gateway 1 · Azhiyur' },
+                { value: 'Gateway 2 · Athinhal', label: 'Gateway 2 · Athinhal' },
+                { value: 'Gateway 3 · Alakkode', label: 'Gateway 3 · Alakkode' },
+              ]}
+            />
           </div>
 
           <div className="space-y-1">
@@ -176,7 +210,12 @@ const JudgeCommandCenter: React.FC = () => {
         <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06]">
           {filteredEvents.map((ev) => {
             const active = ev.id === event.id
-            const count = registrations.filter((r) => r.eventId === ev.id).length
+            const count = registrations.filter(
+              (r) =>
+                r.eventId === ev.id &&
+                r.status !== 'rejected' &&
+                (gatewayFilter === 'all' || resolveRegGateway(r) === gatewayFilter)
+            ).length
             return (
               <button
                 key={ev.id}

@@ -864,6 +864,13 @@ export const AdminRegistrationsPage: React.FC = () => {
   const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
   const reviewRegistration = useFestStore((s) => s.reviewRegistration)
   const deleteRegistration = useFestStore((s) => s.deleteRegistration)
+  const [gatewayFilter, setGatewayFilter] = useState<string>('all')
+
+  const filteredRegs = registrations.filter((reg) => {
+    const col = colleges.find((c) => c.id === reg.collegeId)
+    const gw = reg.gateway || col?.district || ''
+    return gatewayFilter === 'all' || gw === gatewayFilter
+  })
 
   return (
     <div className="space-y-6">
@@ -885,10 +892,29 @@ export const AdminRegistrationsPage: React.FC = () => {
         </button>
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        {['all', 'Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'].map((gw) => (
+          <button
+            key={gw}
+            type="button"
+            onClick={() => setGatewayFilter(gw)}
+            className={cn(
+              'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
+              gatewayFilter === gw
+                ? 'bg-[#38BDF8] text-[#090D1F]'
+                : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+            )}
+          >
+            {gw === 'all' ? `All Gateways (${registrations.length})` : gw}
+          </button>
+        ))}
+      </div>
+
       <div className="space-y-3">
-        {registrations.map((reg) => {
+        {filteredRegs.map((reg) => {
           const ev = events.find((e) => e.id === reg.eventId)
           const col = colleges.find((c) => c.id === reg.collegeId)
+          const gw = reg.gateway || col?.district || 'Gateway'
           return (
             <div
               key={reg.id}
@@ -900,6 +926,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs text-[#38BDF8]">Code {reg.codeLetter}</span>
+                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">{gw}</span>
                   <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
                 </div>
                 <p className="font-heading font-semibold text-base mt-1">{ev?.title}</p>

@@ -25,10 +25,16 @@ export const AdminResultsPage: React.FC = () => {
   const deleteScoreEntry = useFestStore((s) => s.deleteScoreEntry)
 
   const [filter, setFilter] = useState<'all' | 'scored' | 'published' | 'unpublished'>('all')
+  const [gatewayFilter, setGatewayFilter] = useState<string>('all')
   const [inspectEventId, setInspectEventId] = useState<string | null>(null)
 
+  const resolveScoreGw = (s: (typeof scores)[number]) =>
+    s.gateway || colleges.find((c) => c.id === s.collegeId)?.district || 'Gateway 1 · Azhiyur'
+
   const filteredEvents = events.filter((ev) => {
-    const count = scores.filter((s) => s.eventId === ev.id).length
+    const count = scores.filter(
+      (s) => s.eventId === ev.id && (gatewayFilter === 'all' || resolveScoreGw(s) === gatewayFilter)
+    ).length
     if (filter === 'scored') return count > 0
     if (filter === 'published') return ev.resultsPublished
     if (filter === 'unpublished') return !ev.resultsPublished
@@ -36,7 +42,13 @@ export const AdminResultsPage: React.FC = () => {
   })
 
   const inspectEvent = events.find((e) => e.id === inspectEventId)
-  const inspectScores = inspectEvent ? scores.filter((s) => s.eventId === inspectEvent.id) : []
+  const inspectScores = inspectEvent
+    ? scores.filter(
+        (s) =>
+          s.eventId === inspectEvent.id &&
+          (gatewayFilter === 'all' || resolveScoreGw(s) === gatewayFilter)
+      )
+    : []
 
   const calcPoints = (isGroup: boolean, grade: string, posStr: string) => {
     const gp = GRADE_PTS[grade] || 0
@@ -78,9 +90,33 @@ export const AdminResultsPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Gateway Filter Bar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+          Gateway:
+        </span>
+        {['all', 'Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'].map((gw) => (
+          <button
+            key={gw}
+            type="button"
+            onClick={() => setGatewayFilter(gw)}
+            className={cn(
+              'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
+              gatewayFilter === gw
+                ? 'bg-[#F4A629] text-[#091229]'
+                : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+            )}
+          >
+            {gw === 'all' ? 'All Gateways (Combined)' : gw}
+          </button>
+        ))}
+      </div>
+
       <div className="space-y-3">
         {filteredEvents.map((ev) => {
-          const evScores = scores.filter((s) => s.eventId === ev.id)
+          const evScores = scores.filter(
+            (s) => s.eventId === ev.id && (gatewayFilter === 'all' || resolveScoreGw(s) === gatewayFilter)
+          )
           const isLocked = evScores.some((s) => s.status === 'locked' || s.status === 'published')
           return (
             <div

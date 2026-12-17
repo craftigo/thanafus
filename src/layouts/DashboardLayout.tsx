@@ -56,6 +56,7 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
     { label: 'Participation Limits', to: '/admin/limits', icon: ShieldAlert },
     { label: 'Registrations', to: '/admin/registrations', icon: ClipboardList },
     { label: 'Schedule & Conflicts', to: '/admin/schedule', icon: Calendar },
+    { label: 'Code Letters', to: '/admin/code-letters', icon: QrCode },
     { label: 'Judges', to: '/admin/judges', icon: Gavel },
     { label: 'Scoring & Results', to: '/admin/results', icon: Award },
     { label: 'Result Intelligence', to: '/admin/intelligence', icon: BarChart3 },

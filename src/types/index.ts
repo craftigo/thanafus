@@ -111,6 +111,7 @@ export interface Registration {
   id: string
   eventId: string
   collegeId: string
+  gateway?: string
   participantIds: string[]
   teamName?: string
   captainId?: string
@@ -163,6 +164,7 @@ export interface ScoreEntry {
   eventId: string
   registrationId: string
   collegeId: string
+  gateway?: string
   codeLetter: string
   judgeId: string
   criteriaScores: Record<string, number>

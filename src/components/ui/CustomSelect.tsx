@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/utils/cn'
@@ -30,43 +31,74 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   ariaLabel,
 }) => {
   const [open, setOpen] = useState(false)
+  const [coords, setCoords] = useState<{ top: number; left: number; width: number; openUp: boolean }>({
+    top: 0,
+    left: 0,
+    width: 200,
+    openUp: false,
+  })
   const ref = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  const updatePosition = () => {
+    if (!ref.current) return
+    const rect = ref.current.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    const openUp = spaceBelow < 260 && rect.top > spaceBelow
+    setCoords({
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      left: rect.left,
+      width: Math.max(rect.width, 160),
+      openUp,
+    })
+  }
 
   useEffect(() => {
+    if (!open) return
+    updatePosition()
     const onDocClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (
+        ref.current &&
+        !ref.current.contains(target) &&
+        menuRef.current &&
+        !menuRef.current.contains(target)
+      ) {
+        setOpen(false)
+      }
     }
+    const onReposition = () => updatePosition()
     document.addEventListener('mousedown', onDocClick)
-    return () => document.removeEventListener('mousedown', onDocClick)
-  }, [])
+    window.addEventListener('scroll', onReposition, true)
+    window.addEventListener('resize', onReposition)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      window.removeEventListener('scroll', onReposition, true)
+      window.removeEventListener('resize', onReposition)
+    }
+  }, [open])
 
   const selected = options.find((o) => o.value === value)
   const groups = Array.from(new Set(options.map((o) => o.group || '')))
 
-  return (
-    <div ref={ref} className={cn('relative', className)}>
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label={ariaLabel}
-        onClick={() => !disabled && setOpen((v) => !v)}
-        className={cn(
-          'w-full flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#091229] px-3.5 py-2.5 text-xs font-semibold text-white outline-none transition hover:border-[#1D9FD8]/60 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
-          open && 'border-[#1D9FD8] ring-2 ring-[#1D9FD8]/25'
-        )}
-      >
-        <span className="truncate text-left">{selected ? selected.label : placeholder}</span>
-        <ChevronDown className={cn('w-4 h-4 text-[#38BDF8] shrink-0 transition-transform', open && 'rotate-180')} />
-      </button>
-
-      <AnimatePresence>
-        {open && (
+  const menu = open
+    ? createPortal(
+        <AnimatePresence>
           <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            ref={menuRef}
+            initial={{ opacity: 0, y: coords.openUp ? 6 : -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.98 }}
-            transition={{ duration: 0.15 }}
-            className="absolute left-0 right-0 mt-1.5 z-50 max-h-72 overflow-y-auto rounded-xl border border-[#1D9FD8]/35 bg-[#091229]/98 backdrop-blur-xl shadow-2xl p-1.5"
+            exit={{ opacity: 0, y: coords.openUp ? 6 : -6, scale: 0.98 }}
+            transition={{ duration: 0.14 }}
+            style={{
+              position: 'fixed',
+              top: coords.openUp ? undefined : coords.top,
+              bottom: coords.openUp ? window.innerHeight - coords.top : undefined,
+              left: coords.left,
+              width: coords.width,
+              zIndex: 9999,
+            }}
+            className="max-h-72 overflow-y-auto rounded-xl border border-[#1D9FD8]/35 bg-[#091229]/98 backdrop-blur-xl shadow-2xl p-1.5"
           >
             {groups.map((grp) => {
               const items = options.filter((o) => (o.group || '') === grp)
@@ -110,8 +142,31 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
               )
             })}
           </motion.div>
+        </AnimatePresence>,
+        document.body
+      )
+    : null
+
+  return (
+    <div ref={ref} className={cn('relative', className)}>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onClick={() => {
+          if (disabled) return
+          if (!open) updatePosition()
+          setOpen((v) => !v)
+        }}
+        className={cn(
+          'w-full flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#091229] px-3.5 py-2.5 text-xs font-semibold text-white outline-none transition hover:border-[#1D9FD8]/60 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+          open && 'border-[#1D9FD8] ring-2 ring-[#1D9FD8]/25'
         )}
-      </AnimatePresence>
+      >
+        <span className="truncate text-left">{selected ? selected.label : placeholder}</span>
+        <ChevronDown className={cn('w-4 h-4 text-[#38BDF8] shrink-0 transition-transform', open && 'rotate-180')} />
+      </button>
+      {menu}
     </div>
   )
 }

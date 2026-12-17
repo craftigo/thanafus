@@ -59,6 +59,7 @@ const AdminIntelligencePage = lazy(() => import('@/pages/admin/AdminExtendedPage
 const AdminCertificatesPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminCertificatesPage })))
 const AdminCommitteesSupportPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminCommitteesSupportPage })))
 const AdminParticipationLimitsPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminParticipationLimitsPage })))
+const AdminCodeLettersPage = lazy(() => import('@/pages/admin/AdminCodeLettersPage').then((m) => ({ default: m.AdminCodeLettersPage })))
 
 // Leader pages
 const LeaderDashboardPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderDashboardPage })))
@@ -171,6 +172,7 @@ export function App() {
             <Route path="limits" element={<AdminParticipationLimitsPage />} />
             <Route path="registrations" element={<AdminRegistrationsPage />} />
             <Route path="schedule" element={<AdminSchedulePage />} />
+            <Route path="code-letters" element={<AdminCodeLettersPage />} />
             <Route path="judges" element={<AdminJudgesPage />} />
             <Route path="results" element={<AdminResultsPage />} />
             <Route path="scanner" element={<AdminScannerPage />} />

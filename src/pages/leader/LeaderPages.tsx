@@ -480,7 +480,6 @@ export const LeaderRegisterEventPage: React.FC = () => {
   const [eventId, setEventId] = useState(events[0]?.id ?? 'ev-1')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [teamName, setTeamName] = useState('')
-  const [docName, setDocName] = useState('bonafide_demo.pdf')
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
@@ -542,7 +541,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
       participantIds: selectedIds,
       teamName: event.participationType === 'group' ? teamName || 'Campus Ensemble' : undefined,
       accompanistsCount: 0,
-      uploadedFiles: [docName],
+      uploadedFiles: [],
     })
     if (!res.ok) {
       setError(res.error ?? 'Validation error')
@@ -556,15 +555,15 @@ export const LeaderRegisterEventPage: React.FC = () => {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="font-heading text-2xl font-bold">Multi-Step Event Registration</h1>
-        <p className="text-xs opacity-70 mt-1">Step {step} of 4 — Local eligibility &amp; college limit validation enabled.</p>
+        <p className="text-xs opacity-70 mt-1">Step {step} of 3 — Local eligibility &amp; college limit validation enabled.</p>
       </div>
 
       <div className={cn('rounded-2xl border p-6 space-y-5', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
         {success ? (
           <div className="py-8 text-center space-y-3">
             <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-            <h2 className="font-heading text-xl font-bold">Registration Submitted to Admin</h2>
-            <p className="text-xs opacity-75">Your entry is now pending Super Admin verification and approval.</p>
+            <h2 className="font-heading text-xl font-bold">Registration Approved &amp; Live</h2>
+            <p className="text-xs opacity-75">Your entry is immediately approved and visible across Code Letters, Judge Sheet, and Candidate Portal.</p>
             <button type="button" onClick={() => { setSuccess(false); setStep(1) }} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer">
               Register Another
             </button>
@@ -702,7 +701,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
                     onClick={() => setStep(3)}
                     className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Next: Upload Docs ({selectedIds.length}/{event.maxMembers}) →
+                    Next: Review &amp; Submit ({selectedIds.length}/{event.maxMembers}) →
                   </button>
                 </div>
               </div>
@@ -710,34 +709,15 @@ export const LeaderRegisterEventPage: React.FC = () => {
 
             {step === 3 && (
               <div className="space-y-4">
-                <label className="text-sm font-semibold block">3. Attach Local Demo Documents (Not Uploaded Externally)</label>
-                <div className="rounded-xl border border-dashed border-[#38BDF8]/40 p-6 text-center space-y-2">
-                  <Upload className="w-6 h-6 text-[#38BDF8] mx-auto" />
-                  <input
-                    type="file"
-                    onChange={(e) => setDocName(e.target.files?.[0]?.name ?? 'bonafide_demo.pdf')}
-                    className="text-xs"
-                  />
-                  <p className="text-xs opacity-65">Selected: {docName}</p>
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setStep(2)} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">← Back</button>
-                  <button type="button" onClick={() => setStep(4)} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer">Review &amp; Submit →</button>
-                </div>
-              </div>
-            )}
-
-            {step === 4 && (
-              <div className="space-y-4">
-                <h2 className="text-sm font-semibold">4. Final Review</h2>
-                <div className="rounded-xl bg-current/5 p-4 text-xs space-y-1">
+                <h2 className="text-sm font-semibold">3. Final Review &amp; Submit</h2>
+                <div className="rounded-xl bg-current/5 p-4 text-xs space-y-1.5">
                   <p><strong>Event:</strong> {event.title}</p>
-                  <p><strong>Selected Artists:</strong> {selectedIds.length}</p>
-                  <p><strong>Document:</strong> {docName}</p>
+                  <p><strong>Selected Participants:</strong> {selectedIds.length}</p>
+                  {teamName && <p><strong>Team Name:</strong> {teamName}</p>}
                 </div>
                 {error && <p className="text-xs text-rose-400 font-medium">{error}</p>}
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => setStep(3)} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">← Back</button>
+                  <button type="button" onClick={() => setStep(2)} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">← Back</button>
                   <button type="button" onClick={handleSubmit} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer">Submit Registration</button>
                 </div>
               </div>

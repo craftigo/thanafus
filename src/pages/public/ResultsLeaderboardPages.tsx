@@ -25,13 +25,34 @@ export const ResultsListPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
   const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
+  const [gatewayFilter, setGatewayFilter] = useState<string>('all')
   const published = events.filter((e) => e.resultsPublished)
+  const resolveGw = (s: (typeof scores)[number]) =>
+    s.gateway || colleges.find((c) => c.id === s.collegeId)?.district || 'Gateway 1 · Azhiyur'
 
   return (
     <section className="mx-auto max-w-[1400px] px-4 sm:px-8 py-14 space-y-8">
-      <div>
-        <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#38BDF8]">THANAFUS 7.0 Official Outcomes</p>
-        <h1 className="font-heading text-3xl sm:text-5xl font-black mt-1">Festival Results</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#38BDF8]">THANAFUS 7.0 Official Outcomes</p>
+          <h1 className="font-heading text-3xl sm:text-5xl font-black mt-1">Festival Results</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {['all', 'Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'].map((gw) => (
+            <button
+              key={gw}
+              type="button"
+              onClick={() => setGatewayFilter(gw)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                gatewayFilter === gw
+                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              {gw === 'all' ? 'All Gateways' : gw}
+            </button>
+          ))}
+        </div>
       </div>
 
       {published.length === 0 ? (
@@ -46,7 +67,7 @@ export const ResultsListPage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {published.map((ev, idx) => {
           const evScores = scores
-            .filter((s) => s.eventId === ev.id)
+            .filter((s) => s.eventId === ev.id && (gatewayFilter === 'all' || resolveGw(s) === gatewayFilter))
             .sort((a, b) => (a.position ?? 99) - (b.position ?? 99))
           return (
             <motion.div
@@ -173,11 +194,17 @@ export const LeaderboardPage: React.FC = () => {
     })
   }, [colleges, zone, query, sortBy, sortDir])
 
-  const topThree = useMemo(() => colleges.slice(0, 3), [colleges])
-  const chartData = useMemo(
-    () => colleges.slice(0, 10).map((c) => ({ name: c.shortName, total: c.totalPoints, earned: c.earnedPoints })),
-    [colleges]
-  )
+  const topThree = useMemo(() => {
+    const pool = zone === 'all' ? colleges : colleges.filter((c) => c.district === zone)
+    return [...pool].sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 3)
+  }, [colleges, zone])
+  const chartData = useMemo(() => {
+    const pool = zone === 'all' ? colleges : colleges.filter((c) => c.district === zone)
+    return [...pool]
+      .sort((a, b) => b.totalPoints - a.totalPoints)
+      .slice(0, 10)
+      .map((c) => ({ name: c.shortName, total: c.totalPoints, earned: c.earnedPoints }))
+  }, [colleges, zone])
 
   const toggleSort = (col: typeof sortBy) => {
     if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -223,6 +250,35 @@ export const LeaderboardPage: React.FC = () => {
             <Trophy className="w-3.5 h-3.5" /> Deep Analytics
           </Link>
         </div>
+      </div>
+
+      {/* Gateway Filter Pills */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setZone('all')}
+          className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition ${
+            zone === 'all'
+              ? 'bg-[#38BDF8] text-[#090D1F]'
+              : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+          }`}
+        >
+          All Gateways ({colleges.length})
+        </button>
+        {zones.map((z) => (
+          <button
+            key={z}
+            type="button"
+            onClick={() => setZone(z)}
+            className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition ${
+              zone === z
+                ? 'bg-[#38BDF8] text-[#090D1F]'
+                : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            {z} ({colleges.filter((c) => c.district === z).length})
+          </button>
+        ))}
       </div>
 
       {/* Top 3 Podium Cards (like tharqium-fest-main Scoreboard) */}
