@@ -8,10 +8,11 @@ import { useFestStore } from '@/store/useFestStore'
 import type { ScheduleSlot } from '@/types'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
-import { buildSchedulePdf, downloadBlob } from '@/utils/schedulePdf'
+import { buildSchedulePdf, downloadBlob, type PdfLine } from '@/utils/schedulePdf'
 import { cn } from '@/utils/cn'
 
 const GATEWAYS = ['Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode']
+const CATEGORY_ORDER = ['Senior', 'Junior', 'General'] as const
 
 
 const SortableSlotRow: React.FC<{
@@ -96,13 +97,16 @@ export const AdminSchedulePage: React.FC = () => {
   const registrations = useFestStore((s) => s.registrations)
   const getScheduleConflicts = useFestStore((s) => s.getScheduleConflicts)
   const judges = useFestStore((s) => s.judges)
-  const updateScheduleSlot = useFestStore((s) => s.updateScheduleSlot)
-  const deleteScheduleSlot = useFestStore((s) => s.deleteScheduleSlot)
   const addScheduleSlot = useFestStore((s) => s.addScheduleSlot)
   const autoScheduleGateway = useFestStore((s) => s.autoScheduleGateway)
   const clearGatewaySchedule = useFestStore((s) => s.clearGatewaySchedule)
+  const updateScheduleSlot = useFestStore((s) => s.updateScheduleSlot)
+  const deleteScheduleSlot = useFestStore((s) => s.deleteScheduleSlot)
 
-  const [activeGateway, setActiveGateway] = useState(GATEWAYS[0])
+  // 'all' shows every gateway's schedule together; the three gateway tabs each
+  // work on their own schedule.
+  const [activeTab, setActiveTab] = useState<string>('all')
+  const isAll = activeTab === 'all'
   const [slotOrder, setSlotOrder] = useState<string[]>([])
   const [orderByGateway, setOrderByGateway] = useState<Record<string, string[]>>({})
   const [showAdd, setShowAdd] = useState(false)
@@ -113,14 +117,14 @@ export const AdminSchedulePage: React.FC = () => {
   const [editEnd, setEditEnd] = useState('09:30')
   const [editStatus, setEditStatus] = useState<ScheduleSlot['status']>('scheduled')
   const [editJudgeIds, setEditJudgeIds] = useState<string[]>([])
-  const [lastResult, setLastResult] = useState<
-    Record<string, { created: number; unscheduled: string[]; avoided: { eventTitle: string; artists: string[]; placedAt: string }[] }>
-  >({})
   const [newEventId, setNewEventId] = useState(events[0]?.id ?? '')
   const [newDay, setNewDay] = useState<1 | 2 | 3 | 4>(1)
   const [newVenueId, setNewVenueId] = useState(venues[0]?.id ?? '')
   const [newStart, setNewStart] = useState('09:00')
   const [newEnd, setNewEnd] = useState('09:30')
+  const [lastResult, setLastResult] = useState<
+    Record<string, { created: number; unscheduled: string[]; avoided: { eventTitle: string; artists: string[]; placedAt: string }[] }>
+  >({})
 
   // Each gateway's programs: every event with an entry from a college in it.
   const programsByGateway = useMemo(() => {
@@ -140,31 +144,43 @@ export const AdminSchedulePage: React.FC = () => {
     return map
   }, [colleges, events, registrations])
 
-  const gatewayPrograms = programsByGateway[activeGateway] ?? []
-  const savedOrder = orderByGateway[activeGateway] ?? []
+  const gatewayPrograms = isAll ? [] : programsByGateway[activeTab] ?? []
+  const savedOrder = orderByGateway[activeTab] ?? []
   const order = [
     ...savedOrder.filter((id) => gatewayPrograms.includes(id)),
     ...gatewayPrograms.filter((id) => !savedOrder.includes(id)),
   ]
 
-  const gatewaySlots = schedule.filter((s) => s.gateway === activeGateway)
+  const gatewaySlots = isAll ? [] : schedule.filter((s) => s.gateway === activeTab)
   const orderedSlots = [
     ...slotOrder.map((id) => gatewaySlots.find((s) => s.id === id)).filter(Boolean),
     ...gatewaySlots.filter((s) => !slotOrder.includes(s.id)),
   ] as ScheduleSlot[]
   const gatewaySlotIds = new Set(gatewaySlots.map((s) => s.id))
-  const conflicts = getScheduleConflicts().filter((c) => gatewaySlotIds.has(c.slotId))
+  const conflicts = getScheduleConflicts().filter((c) => (isAll ? true : gatewaySlotIds.has(c.slotId)))
   const unassignedSlots = schedule.filter((s) => !s.gateway)
+
+  const categoryOfEvent = (eventId: string): 'Senior' | 'Junior' | 'General' => {
+    const cats = events.find((e) => e.id === eventId)?.ageCategories ?? []
+    const hasSenior = cats.includes('senior')
+    const hasJunior = cats.includes('junior')
+    if (hasSenior && !hasJunior) return 'Senior'
+    if (hasJunior && !hasSenior) return 'Junior'
+    return 'General'
+  }
+
+  const sortByTime = (list: ScheduleSlot[]) =>
+    [...list].sort((a, b) => a.day - b.day || a.startTime.localeCompare(b.startTime))
 
   const moveProgram = (eventId: string, direction: -1 | 1) => {
     setOrderByGateway((prev) => {
-      const current = [...(prev[activeGateway] ?? gatewayPrograms)]
+      const current = [...(prev[activeTab] ?? gatewayPrograms)]
       const from = current.indexOf(eventId)
       const to = from + direction
       if (from < 0 || to < 0 || to >= current.length) return prev
       const next = [...current]
       ;[next[from], next[to]] = [next[to], next[from]]
-      return { ...prev, [activeGateway]: next }
+      return { ...prev, [activeTab]: next }
     })
   }
 
@@ -179,8 +195,9 @@ export const AdminSchedulePage: React.FC = () => {
   }
 
   const handleGenerate = () => {
-    const result = autoScheduleGateway(activeGateway, order)
-    setLastResult((prev) => ({ ...prev, [activeGateway]: result }))
+    if (isAll) return
+    const result = autoScheduleGateway(activeTab, order)
+    setLastResult((prev) => ({ ...prev, [activeTab]: result }))
   }
 
   const openSlotEditor = (slot: ScheduleSlot) => {
@@ -208,38 +225,6 @@ export const AdminSchedulePage: React.FC = () => {
     closeSlotEditor()
   }
 
-  const exportPdf = () => {
-    const lines: { text: string; size?: number; bold?: boolean; gap?: number }[] = [
-      { text: 'THANAFUS 7.0 — Inter-College Art Fest 2026-27', size: 15, bold: true },
-      { text: `Schedule — ${activeGateway}`, size: 12, bold: true, gap: 4 },
-      { text: `Generated ${new Date().toLocaleString()}`, size: 9, gap: 2 },
-    ]
-    const days = Array.from(new Set(gatewaySlots.map((s) => s.day))).sort((a2, b2) => a2 - b2)
-    if (days.length === 0) {
-      lines.push({ text: 'No slots scheduled for this gateway yet.', size: 11, gap: 16 })
-    }
-    days.forEach((day) => {
-      lines.push({ text: `Day ${day}`, size: 12, bold: true, gap: 16 })
-      gatewaySlots
-        .filter((s) => s.day === day)
-        .sort((a2, b2) => a2.startTime.localeCompare(b2.startTime))
-        .forEach((slot) => {
-          const ev = events.find((e) => e.id === slot.eventId)
-          const venue = venues.find((v) => v.id === slot.venueId)
-          const artistCount = new Set(
-            registrations.filter((r) => r.eventId === slot.eventId && r.status !== 'rejected').flatMap((r) => r.participantIds),
-          ).size
-          lines.push({ text: `${slot.startTime}-${slot.endTime}  ${ev?.code ?? ''} ${ev?.title ?? slot.eventId}` })
-          lines.push({
-            text: `    ${venue?.name ?? slot.venueId} · ${artistCount} artist${artistCount === 1 ? '' : 's'} · ${slot.status}`,
-            size: 9,
-          })
-        })
-    })
-    const blob = buildSchedulePdf(lines)
-    downloadBlob(blob, `thanafus-schedule-${activeGateway.split('·')[0].trim().replace(/\s+/g, '-').toLowerCase()}.pdf`)
-  }
-
   const handleAddSlot = () => {
     const ev = events.find((e) => e.id === newEventId)
     if (!ev) return
@@ -251,9 +236,79 @@ export const AdminSchedulePage: React.FC = () => {
       endTime: newEnd,
       judgeIds: ev.assignedJudgeIds ?? [],
       status: 'scheduled',
-      gateway: activeGateway,
+      gateway: isAll ? GATEWAYS[0] : activeTab,
     })
     setShowAdd(false)
+  }
+
+  const slotPdfLines = (slot: ScheduleSlot) => {
+    const ev = events.find((e) => e.id === slot.eventId)
+    const venue = venues.find((v) => v.id === slot.venueId)
+    const artistCount = new Set(
+      registrations.filter((r) => r.eventId === slot.eventId && r.status !== 'rejected').flatMap((r) => r.participantIds),
+    ).size
+    return [
+      `${slot.startTime}-${slot.endTime}  ${ev?.code ?? ''} ${ev?.title ?? slot.eventId}`,
+      `    ${venue?.name ?? slot.venueId} · ${artistCount} artist${artistCount === 1 ? '' : 's'} · ${slot.status}`,
+    ]
+  }
+
+  const exportPdf = () => {
+    const lines: PdfLine[] = [
+      { text: 'THANAFUS 7.0 — Inter-College Art Fest 2026-27', size: 15, bold: true },
+      {
+        text: isAll ? 'Full schedule — all gateways' : `Schedule — ${activeTab}`,
+        size: 12,
+        bold: true,
+        gap: 4,
+      },
+      { text: `Generated ${new Date().toLocaleString()}`, size: 9, gap: 2 },
+    ]
+
+    if (isAll) {
+      if (schedule.length === 0) {
+        lines.push({ text: 'No slots scheduled yet.', size: 11, gap: 16 })
+      }
+      CATEGORY_ORDER.forEach((category) => {
+        const inCategory = schedule.filter((s) => categoryOfEvent(s.eventId) === category)
+        if (inCategory.length === 0) return
+        lines.push({ text: category.toUpperCase(), size: 13, bold: true, gap: 18 })
+        GATEWAYS.forEach((gw) => {
+          const inGateway = sortByTime(inCategory.filter((s) => s.gateway === gw))
+          if (inGateway.length === 0) return
+          lines.push({ text: gw, size: 11, bold: true, gap: 8 })
+          let currentDay = 0
+          inGateway.forEach((slot) => {
+            if (slot.day !== currentDay) {
+              currentDay = slot.day
+              lines.push({ text: `Day ${slot.day}`, size: 10, bold: true, gap: 6 })
+            }
+            slotPdfLines(slot).forEach((text) => lines.push({ text }))
+          })
+        })
+        const loose = sortByTime(inCategory.filter((s) => !s.gateway))
+        if (loose.length > 0) {
+          lines.push({ text: 'Not assigned to a gateway', size: 11, bold: true, gap: 8 })
+          loose.forEach((slot) => slotPdfLines(slot).forEach((text) => lines.push({ text })))
+        }
+      })
+    } else {
+      const days = Array.from(new Set(gatewaySlots.map((s) => s.day))).sort((a, b) => a - b)
+      if (days.length === 0) {
+        lines.push({ text: 'No slots scheduled for this gateway yet.', size: 11, gap: 16 })
+      }
+      days.forEach((day) => {
+        lines.push({ text: `Day ${day}`, size: 12, bold: true, gap: 16 })
+        gatewaySlots
+          .filter((s) => s.day === day)
+          .sort((a, b) => a.startTime.localeCompare(b.startTime))
+          .forEach((slot) => slotPdfLines(slot).forEach((text) => lines.push({ text })))
+      })
+    }
+
+    const blob = buildSchedulePdf(lines)
+    const slug = isAll ? 'all-gateways' : activeTab.split('·')[0].trim().replace(/\s+/g, '-').toLowerCase()
+    downloadBlob(blob, `thanafus-schedule-${slug}.pdf`)
   }
 
   return (
@@ -262,8 +317,8 @@ export const AdminSchedulePage: React.FC = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold">Schedule &amp; Venue Drag-and-Drop</h1>
           <p className="text-xs opacity-70 mt-1">
-            Schedule each gateway separately. Auto-scheduling keeps artists, judges and stages free of clashes, and
-            follows the order you set below.
+            Schedule each gateway separately, or open All to see every gateway together. Auto-scheduling keeps
+            artists, judges and stages free of clashes, and follows the order you set.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -272,7 +327,7 @@ export const AdminSchedulePage: React.FC = () => {
             onClick={exportPdf}
             className="inline-flex items-center gap-2 rounded-xl border border-current/25 px-4 py-2 text-xs font-semibold cursor-pointer"
           >
-            <FileDown className="w-4 h-4" /> Export PDF
+            <FileDown className="w-4 h-4" /> {isAll ? 'Export all (PDF)' : 'Export PDF'}
           </button>
           <button
             type="button"
@@ -292,16 +347,19 @@ export const AdminSchedulePage: React.FC = () => {
           light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#080F26] border-[#38BDF8]/15',
         )}
       >
-        {GATEWAYS.map((gw) => {
-          const selected = gw === activeGateway
-          const scheduled = schedule.filter((s) => s.gateway === gw).length
+        {[{ key: 'all', label: 'All', count: schedule.length }, ...GATEWAYS.map((gw) => ({
+          key: gw,
+          label: gw.split('·')[0].trim(),
+          count: schedule.filter((s) => s.gateway === gw).length,
+        }))].map((tab) => {
+          const selected = tab.key === activeTab
           return (
             <button
-              key={gw}
+              key={tab.key}
               type="button"
               role="tab"
               aria-selected={selected}
-              onClick={() => setActiveGateway(gw)}
+              onClick={() => setActiveTab(tab.key)}
               className={cn(
                 'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors cursor-pointer md:flex-none md:px-4',
                 selected
@@ -311,14 +369,14 @@ export const AdminSchedulePage: React.FC = () => {
                     : 'text-[#F5F2EA]/70 hover:bg-white/5',
               )}
             >
-              <span className="truncate">{gw.split('·')[0].trim()}</span>
+              <span className="truncate">{tab.label}</span>
               <span
                 className={cn(
                   'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
                   selected ? 'bg-[#090D1F]/15' : 'border border-current/25',
                 )}
               >
-                {scheduled}
+                {tab.count}
               </span>
             </button>
           )
@@ -333,7 +391,7 @@ export const AdminSchedulePage: React.FC = () => {
           )}
         >
           <p className="text-xs opacity-70">
-            The slot is added to <span className="font-semibold">{activeGateway}</span>.
+            The slot is added to <span className="font-semibold">{isAll ? GATEWAYS[0] : activeTab}</span>.
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
@@ -401,13 +459,71 @@ export const AdminSchedulePage: React.FC = () => {
               onClick={handleAddSlot}
               className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
             >
-              Add slot to {activeGateway.split('·')[0].trim()}
+              Add slot
             </button>
           </div>
         </div>
       )}
 
-      {gatewayPrograms.length === 0 ? (
+      {isAll ? (
+        <>
+          {conflicts.length > 0 && (
+            <div className="rounded-2xl border border-[#FF4D2E]/50 bg-[#FF4D2E]/15 p-4 space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#E5987B] flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" /> Conflict Alerts ({conflicts.length})
+              </p>
+              {conflicts.map((c, idx) => (
+                <p key={idx} className="text-xs">{c.message}</p>
+              ))}
+            </div>
+          )}
+
+          {schedule.length === 0 ? (
+            <div
+              className={cn(
+                'rounded-2xl border p-6 text-center space-y-3',
+                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+              )}
+            >
+              <CalendarClock className="w-9 h-9 mx-auto opacity-60" />
+              <p className="font-heading font-semibold">No slots scheduled yet</p>
+              <p className="text-xs opacity-70 max-w-xl mx-auto">
+                Open a gateway tab to set the running order and generate its schedule. Everything scheduled in any
+                gateway then shows up here, together.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {CATEGORY_ORDER.map((category) => {
+                const inCategory = schedule.filter((s) => categoryOfEvent(s.eventId) === category)
+                if (inCategory.length === 0) return null
+                return (
+                  <div key={category} className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-heading text-sm font-bold uppercase tracking-wide">{category}</h2>
+                      <span className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-semibold">
+                        {inCategory.length}
+                      </span>
+                    </div>
+                    {GATEWAYS.map((gw) => {
+                      const inGateway = sortByTime(inCategory.filter((s) => s.gateway === gw))
+                      if (inGateway.length === 0) return null
+                      return (
+                        <div key={gw} className="space-y-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide opacity-60">{gw}</p>
+                          {inGateway.map((slot) => (
+                            <SortableSlotRow key={slot.id} slot={slot} light={light} onEdit={openSlotEditor} />
+                          ))}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </>
+      ) : gatewayPrograms.length === 0 ? (
         <div
           className={cn(
             'rounded-2xl border p-6 text-center space-y-3',
@@ -415,7 +531,7 @@ export const AdminSchedulePage: React.FC = () => {
           )}
         >
           <CalendarClock className="w-9 h-9 mx-auto opacity-60" />
-          <p className="font-heading font-semibold">No programs for {activeGateway.split('·')[0].trim()} yet</p>
+          <p className="font-heading font-semibold">No programs for {activeTab.split('·')[0].trim()} yet</p>
           <p className="text-xs opacity-70 max-w-xl mx-auto">
             A program shows up here once a college in this gateway registers an entry for it. Until then there is
             nothing to schedule for this gateway.
@@ -455,7 +571,7 @@ export const AdminSchedulePage: React.FC = () => {
                 {gatewaySlots.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => clearGatewaySchedule(activeGateway)}
+                    onClick={() => clearGatewaySchedule(activeTab)}
                     className="rounded-xl border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
                   >
                     Clear this gateway
@@ -473,7 +589,7 @@ export const AdminSchedulePage: React.FC = () => {
                     .filter((r) => r.eventId === eventId && r.status !== 'rejected')
                     .filter((r) => {
                       const col = colleges.find((c) => c.id === r.collegeId)
-                      return (r.gateway || col?.district || '') === activeGateway
+                      return (r.gateway || col?.district || '') === activeTab
                     })
                     .flatMap((r) => r.participantIds),
                 ).size
@@ -529,12 +645,12 @@ export const AdminSchedulePage: React.FC = () => {
             </div>
           )}
 
-          {(lastResult[activeGateway]?.avoided.length ?? 0) > 0 && (
+          {(lastResult[activeTab]?.avoided.length ?? 0) > 0 && (
             <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-1.5">
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" /> Student clashes avoided ({lastResult[activeGateway].avoided.length})
+                <CheckCircle2 className="w-4 h-4" /> Student clashes avoided ({lastResult[activeTab].avoided.length})
               </p>
-              {lastResult[activeGateway].avoided.map((item, idx) => (
+              {lastResult[activeTab].avoided.map((item, idx) => (
                 <p key={idx} className="text-xs">
                   <span className="font-semibold">{item.eventTitle}</span> was moved to {item.placedAt} so{' '}
                   {item.artists.join(', ')} {item.artists.length === 1 ? 'is' : 'are'} not in two places at once.
@@ -551,7 +667,7 @@ export const AdminSchedulePage: React.FC = () => {
               )}
             >
               <CalendarClock className="w-8 h-8 mx-auto opacity-60" />
-              <p className="text-sm font-semibold">No slots for {activeGateway.split('·')[0].trim()} yet</p>
+              <p className="text-sm font-semibold">No slots for {activeTab.split('·')[0].trim()} yet</p>
               <p className="text-xs opacity-70 max-w-lg mx-auto">
                 {gatewayPrograms.length} program{gatewayPrograms.length === 1 ? '' : 's'} ready to schedule. Generate
                 the schedule above, or add a single slot by hand.
@@ -575,7 +691,7 @@ export const AdminSchedulePage: React.FC = () => {
         open={Boolean(editingSlotId)}
         onClose={closeSlotEditor}
         title="Edit scheduled slot"
-        subtitle={activeGateway}
+        subtitle={isAll ? 'All gateways' : activeTab}
         light={light}
       >
         <div className="space-y-4">
