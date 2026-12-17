@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, Minus, Plus, X } from 'lucide-react'
+import { Check, RotateCcw, X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
 /**
@@ -20,7 +20,6 @@ const VIEW = 264
 const OUTPUT = 512
 const ZOOM_MIN = 1
 const ZOOM_MAX = 3
-const ZOOM_STEP = 0.25
 
 export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false, onCancel, onDone }) => {
   const [src, setSrc] = useState('')
@@ -71,6 +70,13 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
     }
   }
 
+  const resetPosition = () => {
+    setZoom(ZOOM_MIN)
+    setOffset({ x: 0, y: 0 })
+  }
+
+  const isCentred = zoom === ZOOM_MIN && offset.x === 0 && offset.y === 0
+
   const onZoom = (value: number) => {
     const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(value.toFixed(2))))
     setZoom(next)
@@ -113,7 +119,7 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-heading text-sm font-bold">Crop the photo</h3>
-            <p className="text-[11px] opacity-70 mt-1">Drag to move it, use the buttons to zoom.</p>
+            <p className="text-[11px] opacity-70 mt-1">Drag to move it, slide to zoom, or Centre to start again.</p>
           </div>
           <button type="button" onClick={onCancel} className="p-1 rounded-lg hover:bg-white/10 cursor-pointer" aria-label="Close cropper">
             <X className="w-4 h-4" />
@@ -142,6 +148,11 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
                   top: '50%',
                   width: natural.w ? natural.w * scale : undefined,
                   height: natural.h ? natural.h * scale : undefined,
+                  // Tailwind's base styles cap images at 100% width; without this
+                  // the photo would be squashed to the window and zoom would
+                  // stretch it instead of scaling it evenly.
+                  maxWidth: 'none',
+                  maxHeight: 'none',
                   transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px)`,
                   pointerEvents: 'none',
                   userSelect: 'none',
@@ -153,27 +164,29 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => onZoom(zoom - ZOOM_STEP)}
-            disabled={zoom <= ZOOM_MIN}
-            aria-label="Zoom out"
-            className="inline-flex items-center justify-center w-12 h-12 rounded-xl border border-current/25 text-base font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-          >
-            <Minus className="w-5 h-5" />
-          </button>
-          <span className="min-w-[54px] text-center text-xs font-semibold tabular-nums opacity-80" aria-live="polite">
+        <div className="flex items-center gap-3">
+          <input
+            type="range"
+            min={ZOOM_MIN}
+            max={ZOOM_MAX}
+            step={0.01}
+            value={zoom}
+            onChange={(e) => onZoom(Number(e.target.value))}
+            aria-label="Zoom"
+            className="flex-1 min-w-0 h-11 accent-[#38BDF8] cursor-pointer"
+          />
+          <span className="w-10 shrink-0 text-center text-[11px] font-semibold tabular-nums opacity-80" aria-live="polite">
             {zoom.toFixed(2).replace(/0$/, '')}x
           </span>
           <button
             type="button"
-            onClick={() => onZoom(zoom + ZOOM_STEP)}
-            disabled={zoom >= ZOOM_MAX}
-            aria-label="Zoom in"
-            className="inline-flex items-center justify-center w-12 h-12 rounded-xl border border-current/25 text-base font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+            onClick={resetPosition}
+            disabled={isCentred}
+            aria-label="Centre the photo and reset the zoom"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 h-11 px-3 rounded-xl border border-current/25 text-xs font-semibold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
           >
-            <Plus className="w-5 h-5" />
+            <RotateCcw className="w-4 h-4" />
+            Centre
           </button>
         </div>
 
