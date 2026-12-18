@@ -176,3 +176,190 @@ revoke all on function public.scrub_college_passwords() from public, anon, authe
 
 -- Run the scrub once, now that the credentials are copied.
 select public.scrub_college_passwords();
+
+-- ---------------------------------------------------------------- college accounts
+-- Maps a Supabase auth user to the college it belongs to. No policies: only the
+-- security-definer functions below read it.
+create table if not exists public.college_auth_users (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  college_id text not null unique references public.college_credentials (college_id) on delete cascade
+);
+
+alter table public.college_auth_users enable row level security;
+revoke all on public.college_auth_users from anon, authenticated;
+
+create or replace function public.current_college_id()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select college_id from public.college_auth_users where user_id = auth.uid();
+$$;
+
+revoke all on function public.current_college_id() from public, anon;
+grant execute on function public.current_college_id() to authenticated;
+
+-- A leader submits one registration. It can only ever add a row for its own college,
+-- so leaders never get write access to the shared row itself.
+create or replace function public.submit_registration(p_registration jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_college text;
+  v_registration jsonb;
+begin
+  v_college := public.current_college_id();
+  if v_college is null then
+    raise exception 'not a college account';
+  end if;
+  if coalesce(p_registration ->> 'collegeId', '') <> v_college then
+    raise exception 'registration does not belong to your college';
+  end if;
+
+  v_registration := p_registration || jsonb_build_object(
+    'id', coalesce(nullif(p_registration ->> 'id', ''), 'reg-' || gen_random_uuid()::text)
+  );
+
+  update public.fest_state
+     set data = jsonb_set(
+           data,
+           '{registrations}',
+           coalesce(data -> 'registrations', '[]'::jsonb) || jsonb_build_array(v_registration)
+         ),
+         updated_at = now()
+   where id = 'main';
+
+  return v_registration;
+end;
+$$;
+
+revoke all on function public.submit_registration(jsonb) from public, anon;
+grant execute on function public.submit_registration(jsonb) to authenticated;
+
+-- A leader changes their own password. No rotation, just the path that used to compare
+-- against a password held in the browser.
+create or replace function public.leader_change_password(p_current text, p_new text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_college text;
+begin
+  v_college := public.current_college_id();
+  if v_college is null then
+    raise exception 'not a college account';
+  end if;
+  if coalesce(p_new, '') = '' then
+    return false;
+  end if;
+
+  update public.college_credentials
+     set password = p_new, updated_at = now()
+   where college_id = v_college
+     and password = coalesce(p_current, '');
+
+  return found;
+end;
+$$;
+
+revoke all on function public.leader_change_password(text, text) from public, anon;
+grant execute on function public.leader_change_password(text, text) to authenticated;
+
+-- The admin password vault reads and writes the credentials table through these two,
+-- so the table itself stays unreadable to every role.
+create or replace function public.admin_list_credentials()
+returns table (college_id text, username text, password text)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_app_admin() then
+    raise exception 'admin only';
+  end if;
+  return query select c.college_id, c.username, c.password from public.college_credentials c order by c.college_id;
+end;
+$$;
+
+create or replace function public.admin_set_credential(p_college_id text, p_username text, p_password text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_app_admin() then
+    raise exception 'admin only';
+  end if;
+  insert into public.college_credentials (college_id, username, password)
+  values (p_college_id, p_username, p_password)
+  on conflict (college_id) do update
+    set username = excluded.username,
+        password = excluded.password,
+        updated_at = now();
+  return true;
+end;
+$$;
+
+revoke all on function public.admin_list_credentials() from public, anon;
+revoke all on function public.admin_set_credential(text, text, text) from public, anon;
+grant execute on function public.admin_list_credentials() to authenticated;
+grant execute on function public.admin_set_credential(text, text, text) to authenticated;
+
+-- ---------------------------------------------------------------- public pages
+-- What a visitor who is not signed in may read: the fest as the public sees it.
+-- No colleges' credentials, no users, no participants' date of birth, phone or email.
+create or replace function public.public_snapshot()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'events', f.data -> 'events',
+    'schedule', f.data -> 'schedule',
+    'resultVersions', f.data -> 'resultVersions',
+    'news', f.data -> 'news',
+    'announcements', f.data -> 'announcements',
+    'registrationOpen', f.data -> 'registrationOpen',
+    'updatedAt', f.data -> 'updatedAt',
+    'colleges', (
+      select jsonb_agg(jsonb_build_object(
+        'id', c -> 'id', 'name', c -> 'name', 'shortName', c -> 'shortName', 'code', c -> 'code',
+        'district', c -> 'district', 'accentColor', c -> 'accentColor', 'crestColor', c -> 'crestColor',
+        'totalPoints', c -> 'totalPoints', 'rank', c -> 'rank', 'previousRank', c -> 'previousRank',
+        'goldMedals', c -> 'goldMedals', 'silverMedals', c -> 'silverMedals', 'bronzeMedals', c -> 'bronzeMedals'
+      ))
+      from jsonb_array_elements(coalesce(f.data -> 'colleges', '[]'::jsonb)) c
+    ),
+    'participants', (
+      select jsonb_agg(jsonb_build_object(
+        'id', p -> 'id', 'fullName', p -> 'fullName', 'chestNumber', p -> 'chestNumber',
+        'collegeId', p -> 'collegeId', 'photoUrl', p -> 'photoUrl', 'avatarSeed', p -> 'avatarSeed',
+        'individualPoints', p -> 'individualPoints'
+      ))
+      from jsonb_array_elements(coalesce(f.data -> 'participants', '[]'::jsonb)) p
+    ),
+    'scores', f.data -> 'scores',
+    'judges', (
+      select jsonb_agg(jsonb_build_object(
+        'id', j -> 'id', 'name', j -> 'name', 'expertise', j -> 'expertise', 'eventIds', j -> 'eventIds'
+      ))
+      from jsonb_array_elements(coalesce(f.data -> 'judges', '[]'::jsonb)) j
+    )
+  )
+  from public.fest_state f
+  where f.id = 'main';
+$$;
+
+revoke all on function public.public_snapshot() from public;
+grant execute on function public.public_snapshot() to anon, authenticated;
