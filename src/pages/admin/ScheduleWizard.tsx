@@ -401,6 +401,17 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         sequence: order.indexOf(program.id) + 1,
       })
     }
+    // A length he typed on a row is the program's length, whether or not he put it
+    // in this block: auto-schedule builds the day from these numbers.
+    for (const [programId, typed] of Object.entries(minutes)) {
+      if (picks[programId]) continue
+      const program = gatewayPrograms.find((each) => each.id === programId)
+      if (!program || program.durationMinutes === typed) continue
+      updateProgram(programId, {
+        durationMinutes: typed,
+        durationSlots: Math.max(1, Math.ceil(typed / UNIT_MINUTES)),
+      })
+    }
     for (const row of filledCustoms) {
       addProgram({
         id: `prog-custom-${Date.now()}-${row.id}`,
