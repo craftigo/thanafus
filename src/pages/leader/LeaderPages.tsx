@@ -939,7 +939,7 @@ export const LeaderEntriesPage: React.FC = () => {
       { label: 'Event', width: 168 },
       { label: 'Status', width: 56 },
       { label: 'Artists', width: 40 },
-      { label: 'Submitted by', width: 90 },
+      { label: 'Participant', width: 90 },
       { label: 'Files', width: 105 },
     ]
 
@@ -1091,7 +1091,7 @@ export const LeaderEntriesPage: React.FC = () => {
                   </div>
 
                   <div className="rounded-xl border border-current/15 px-3 py-2.5 space-y-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide opacity-55">Submitted by</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide opacity-55">Participant</p>
                     <p className="text-sm font-semibold">{submitter?.fullName ?? 'Artist record missing'}</p>
                     {submitter ? (
                       <p className="text-[11px] opacity-70">

@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
+import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
@@ -556,7 +557,16 @@ export const useFestStore = create<FestState>()(
         }
 
         const college = state.colleges.find((c) => c.id === reg.collegeId)
-        const codeLetter = `${event.code.slice(0, 1)}${String(state.registrations.length + 11).padStart(2, '0')}`
+        // A participant keeps the code from their first entry; only a first-time
+        // participant gets a fresh one.
+        const reusedCode = existingParticipantCode(
+          reg.participantIds,
+          reg.captainId,
+          state.participants,
+          state.registrations,
+        )
+        const codeLetter =
+          reusedCode ?? `${event.code.slice(0, 1)}${String(state.registrations.length + 11).padStart(2, '0')}`
         const newReg: Registration = {
           ...reg,
           gateway: reg.gateway || college?.district || 'Gateway 1 · Azhiyur',
@@ -1363,12 +1373,26 @@ export const useFestStore = create<FestState>()(
             ? { ...col, code: canonical.code, username: canonical.username, password: canonical.password }
             : col
         })
+        // Participant codes are per person: bring saved entries in line with the
+        // rule so one participant never shows two codes.
+        const normalizedRegistrations = normalizeParticipantCodes(
+          (persisted.registrations as FestState['registrations']) ?? currentState.registrations,
+          (persisted.participants as FestState['participants']) ?? currentState.participants,
+        )
+        const codeById = new Map(normalizedRegistrations.map((r) => [r.id, r.codeLetter]))
+        const normalizedScores = ((persisted.scores as FestState['scores']) ?? currentState.scores).map((score) => {
+          const code = codeById.get(score.registrationId)
+          return code && code !== score.codeLetter ? { ...score, codeLetter: code } : score
+        })
+
         return {
           ...currentState,
           ...persisted,
           // Ranks are gateway-scoped: re-rank on load so a browser holding an older
           // saved state cannot keep showing an overall rank like #39.
           colleges: rankCollegesInGateways(mergedColleges),
+          registrations: normalizedRegistrations,
+          scores: normalizedScores,
         }
       },
     }
