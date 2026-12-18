@@ -1,4 +1,5 @@
 import { supabase } from '@/utils/supabase'
+import { LAST_PUSH_KEY, writeStoredTime } from '@/lib/stateMerge'
 
 const STATE_ROW_ID = 'main'
 
@@ -24,6 +25,7 @@ export interface SyncableFestData {
   participationLimits?: unknown
   registrationOpen?: boolean
   updatedAt?: number
+  clearedAt?: number
 }
 
 let tableMissing = false
@@ -99,6 +101,7 @@ export async function pushRemoteFestState(
       }
       return false
     }
+    writeStoredTime(LAST_PUSH_KEY, updatedAt)
     return true
   } catch {
     return false

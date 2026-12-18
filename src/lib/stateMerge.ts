@@ -11,9 +11,11 @@
 export function mergeMissingById<T extends { id?: string }>(
   remote: T[] | undefined,
   local: T[],
-  knownRemoteIds?: Set<string> | null
+  knownRemoteIds?: Set<string> | null,
+  allowRescue = true
 ): { merged: T[]; added: number } {
   const base = Array.isArray(remote) ? remote : []
+  if (!allowRescue) return { merged: base, added: 0 }
   const seenRemote = new Set(base.map((item) => item.id))
   const rescue = local.filter(
     (item) => item.id && !seenRemote.has(item.id) && !(knownRemoteIds && knownRemoteIds.has(item.id))
@@ -43,4 +45,38 @@ export function saveSeenIds(bucket: string, ids: (string | undefined)[]): void {
   } catch {
     // storage unavailable or full; the rescue simply runs again next load
   }
+}
+
+/** A clear wipes every copy that was made before it, on every device. */
+export const CLEARED_AT_KEY = 'thanafus-cleared-at'
+export const LAST_PUSH_KEY = 'thanafus-last-push'
+
+export function readStoredTime(key: string): number {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? Number(raw) || 0 : 0
+  } catch {
+    return 0
+  }
+}
+
+export function writeStoredTime(key: string, value: number): void {
+  try {
+    localStorage.setItem(key, String(value))
+  } catch {
+    // storage unavailable; the next load simply rescues again
+  }
+}
+
+/**
+ * True when this browser may still contribute local entries. A clear recorded in the
+ * shared row invalidates every local copy older than it, including one on a device that
+ * has never synced, so a deleted entry cannot be pushed back by a stale browser.
+ */
+export function canRescueLocalEntries(remoteClearedAt?: number | null): boolean {
+  const cleared = Number(remoteClearedAt ?? 0) || 0
+  if (!cleared) return true
+  const lastPush = readStoredTime(LAST_PUSH_KEY)
+  const localClear = readStoredTime(CLEARED_AT_KEY)
+  return cleared <= Math.max(lastPush, localClear)
 }

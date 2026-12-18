@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
-import { loadSeenIds, mergeMissingById, saveSeenIds } from '@/lib/stateMerge'
+import { CLEARED_AT_KEY, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
@@ -1339,6 +1339,8 @@ export const useFestStore = create<FestState>()(
         })),
 
       resetDemoData: () => {
+        // A clear is a tombstone: every browser drops its local copy instead of pushing it back.
+        writeStoredTime(CLEARED_AT_KEY, Date.now())
         localStorage.removeItem('thanafus-store-v2-official')
         set({ ...getInitialState(), toastMessage: 'All data reset to official defaults' })
       },
@@ -1440,6 +1442,7 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     incidents: state.incidents,
     participationLimits: state.participationLimits,
     registrationOpen: state.registrationOpen,
+    clearedAt: Number(localStorage.getItem(CLEARED_AT_KEY) || 0) || undefined,
   }
 }
 
@@ -1499,20 +1502,24 @@ export async function syncFestStateFromSupabase(): Promise<void> {
 
     // Keep entries this browser has that the shared row is missing, then publish them.
     const localSnapshot = useFestStore.getState()
+    const allowRescue = canRescueLocalEntries(remote.clearedAt)
     const participantMerge = mergeMissingById(
       remote.participants as Participant[] | undefined,
       localSnapshot.participants,
-      loadSeenIds('participants')
+      loadSeenIds('participants'),
+      allowRescue
     )
     const registrationMerge = mergeMissingById(
       remote.registrations as Registration[] | undefined,
       localSnapshot.registrations,
-      loadSeenIds('registrations')
+      loadSeenIds('registrations'),
+      allowRescue
     )
     const scoreMerge = mergeMissingById(
       remote.scores as ScoreEntry[] | undefined,
       localSnapshot.scores,
-      loadSeenIds('scores')
+      loadSeenIds('scores'),
+      allowRescue
     )
     const rescuedCount = participantMerge.added + registrationMerge.added + scoreMerge.added
 
