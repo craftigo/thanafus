@@ -506,29 +506,7 @@ export const LeaderParticipantsPage: React.FC = () => {
           <Check className="h-4 w-4" /> {editingId ? 'Save Member' : 'Add Member'}
         </button>
       </div>
-    ) : (
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {!savedWasEdit && (
-          <button
-            type="button"
-            onClick={() => {
-              setSavedMember(null)
-              setMemberStep(1)
-            }}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-current/20 px-5 py-3 text-sm font-bold transition hover:bg-current/5 cursor-pointer sm:w-auto"
-          >
-            <Plus className="h-4 w-4" /> Add another
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={closeMemberModal}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer sm:w-auto"
-        >
-          Done
-        </button>
-      </div>
-    )
+    ) : null
 
   return (
     <div className="max-w-3xl space-y-5">
@@ -688,7 +666,7 @@ export const LeaderParticipantsPage: React.FC = () => {
         light={light}
         maxWidth="max-w-lg"
         sheetOnMobile
-        footer={memberFooter}
+        footer={memberStep === 3 ? undefined : memberFooter}
       >
         <ol className="mb-4 grid grid-cols-3 gap-2" aria-label="Member steps">
           {memberSteps.map((s) => {
@@ -941,6 +919,27 @@ export const LeaderParticipantsPage: React.FC = () => {
                   'The roster and the festival counts are already updated.'
                 )}
               </p>
+            </div>
+            <div className="mx-auto flex w-full max-w-sm flex-col gap-2">
+              <button
+                type="button"
+                onClick={closeMemberModal}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+              >
+                Done
+              </button>
+              {!savedWasEdit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavedMember(null)
+                    setMemberStep(1)
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-current/20 px-5 py-3 text-sm font-bold transition hover:bg-current/5 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" /> Add another
+                </button>
+              )}
             </div>
           </div>
         )}
