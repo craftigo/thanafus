@@ -124,14 +124,16 @@ export function App() {
         console.info('[Render API] Connected:', health)
       }
     })
-    supabase
-      .from('colleges')
-      .select('id', { count: 'exact', head: true })
-      .then(({ error }) => {
-        if (error && import.meta.env.DEV) {
-          console.info('[Supabase] Connected (run supabase/schema.sql if tables are not created yet):', error.message)
-        }
-      })
+    if (supabase) {
+      supabase
+        .from('colleges')
+        .select('id', { count: 'exact', head: true })
+        .then(({ error }) => {
+          if (error && import.meta.env.DEV) {
+            console.info('[Supabase] Connected (run supabase/schema.sql if tables are not created yet):', error.message)
+          }
+        })
+    }
 
     return () => clearInterval(interval)
   }, [])

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
+import { isSupabaseConfigured } from '@/utils/supabase'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
@@ -1431,6 +1432,7 @@ function extractSyncPayload(state: FestState): SyncableFestData {
 }
 
 export async function syncFestStateFromSupabase(): Promise<void> {
+  if (!isSupabaseConfigured) return
   if (isSyncingFromRemote || isPushingToRemote || syncTimer !== null) return
   isSyncingFromRemote = true
   try {

@@ -29,7 +29,7 @@ export interface SyncableFestData {
 let tableMissing = false
 
 export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
-  if (tableMissing) return null
+  if (!supabase || tableMissing) return null
   try {
     const { data, error } = await supabase
       .from('fest_state')
@@ -56,7 +56,7 @@ export async function pushRemoteFestState(
   payload: SyncableFestData,
   updatedAt = Date.now()
 ): Promise<boolean> {
-  if (tableMissing) return false
+  if (!supabase || tableMissing) return false
   try {
     const { error } = await supabase
       .from('fest_state')
