@@ -300,11 +300,12 @@ begin
   if not public.is_app_admin() then
     raise exception 'admin only';
   end if;
+  -- An empty password means "username only": keep the stored password.
   insert into public.college_credentials (college_id, username, password)
-  values (p_college_id, p_username, p_password)
+  values (p_college_id, p_username, coalesce(p_password, ''))
   on conflict (college_id) do update
     set username = excluded.username,
-        password = excluded.password,
+        password = case when coalesce(p_password, '') = '' then public.college_credentials.password else excluded.password end,
         updated_at = now();
   return true;
 end;
