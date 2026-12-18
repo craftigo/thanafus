@@ -10,6 +10,7 @@ import {
   MapPin,
   Plus,
   Search,
+  Settings,
   Trash2,
   Unlock,
   Users,
@@ -18,15 +19,21 @@ import { useFestStore } from '@/store/useFestStore'
 import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
-  SCHEDULE_SLOTS,
-  SLOT_CAPACITY,
+  UNIT_MINUTES,
   cellLoad,
+  dateLabelOf,
+  minutesOf,
   detectProgramConflicts,
   gatewayDay,
   runningOrder,
+  slotCapacity,
   slotLabel,
-  venuesForGateway,
+  slotWindow,
+  venueOptions,
+  type ScheduleSettings,
+  type SlotSetting,
   type UnscheduledProgram,
+  type VenueSetting,
 } from '@/lib/scheduleEngine'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
@@ -39,7 +46,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
 
   const programs = useFestStore((s) => s.programs)
-  const venues = useFestStore((s) => s.venues)
+  const settings = useFestStore((s) => s.scheduleSettings)
+  const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
   const autoSchedulePrograms = useFestStore((s) => s.autoSchedulePrograms)
   const moveProgram = useFestStore((s) => s.moveProgram)
   const unpinProgram = useFestStore((s) => s.unpinProgram)
@@ -67,19 +75,78 @@ export const AdminScheduleManagerPage: React.FC = () => {
 
   const [publishOpen, setPublishOpen] = useState(false)
   const [lastRun, setLastRun] = useState<UnscheduledProgram[]>([])
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [draft, setDraft] = useState<ScheduleSettings>(settings)
 
-  const day = gatewayDay(gateway)
-  const gatewayVenues = useMemo(() => venuesForGateway(venues, gateway), [venues, gateway])
+  const openSettings = () => {
+    setDraft({
+      gatewayDates: { ...settings.gatewayDates },
+      slots: settings.slots.map((slot) => ({ ...slot })),
+      venues: settings.venues.map((venue) => ({ ...venue })),
+    })
+    setSettingsOpen(true)
+  }
+
+  const setDraftDate = (each: string, isoDate: string) =>
+    setDraft((current) => ({
+      ...current,
+      gatewayDates: {
+        ...current.gatewayDates,
+        [each]: { isoDate, dateLabel: isoDate ? dateLabelOf(isoDate) : 'Day' },
+      },
+    }))
+
+  const setDraftSlot = (slot: number, patch: Partial<SlotSetting>) =>
+    setDraft((current) => ({
+      ...current,
+      slots: current.slots.map((each) => (each.slot === slot ? { ...each, ...patch } : each)),
+    }))
+
+  const setDraftVenue = (venueId: string, patch: Partial<VenueSetting>) =>
+    setDraft((current) => ({
+      ...current,
+      venues: current.venues.map((venue) => (venue.id === venueId ? { ...venue, ...patch } : venue)),
+    }))
+
+  const addDraftVenue = () =>
+    setDraft((current) => ({
+      ...current,
+      venues: [
+        ...current.venues,
+        { id: `venue-${Date.now()}`, name: 'New stage', gateways: [] },
+      ],
+    }))
+
+  const removeDraftVenue = (venueId: string) =>
+    setDraft((current) => ({
+      ...current,
+      venues: current.venues.filter((venue) => venue.id !== venueId),
+    }))
+
+  const saveSettings = () => {
+    const kept = new Set(draft.venues.map((venue) => venue.id))
+    for (const program of programs) {
+      if (program.placement && !kept.has(program.placement.venueId)) {
+        updateProgram(program.id, { placement: null, isLocked: false })
+      }
+    }
+    setScheduleSettings(draft)
+    setSettingsOpen(false)
+  }
+
+  const day = gatewayDay(settings, gateway)
+  const gatewayVenues = useMemo(() => venueOptions(settings, gateway), [settings, gateway])
   const gatewayPrograms = useMemo(
     () => programs.filter((program) => program.gateway === gateway),
     [programs, gateway],
   )
 
-  const venueName = (venueId: string) => venues.find((venue) => venue.id === venueId)?.name ?? venueId
+  const venueName = (venueId: string) =>
+    settings.venues.find((venue) => venue.id === venueId)?.name ?? venueId
   const conflicts = useMemo(
-    () => detectProgramConflicts(gatewayPrograms, venueName),
+    () => detectProgramConflicts(gatewayPrograms, settings, venueName),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [gatewayPrograms, venues],
+    [gatewayPrograms, settings],
   )
 
   const collegeNames = useMemo(
@@ -116,7 +183,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const openPlaceModal = (program: FestProgram) => {
     setPlacing(program)
     setPlaceSlot(program.placement?.slot ?? program.pinnedSlot ?? 1)
-    setPlaceVenue(program.placement?.venueId ?? gatewayVenues[0]?.id ?? venues[0]?.id ?? '')
+    setPlaceVenue(program.placement?.venueId ?? gatewayVenues[0]?.id ?? '')
     setPlaceLock(program.isLocked || program.pinnedSlot !== null)
   }
 
@@ -286,6 +353,16 @@ export const AdminScheduleManagerPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={openSettings}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+              light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+            )}
+          >
+            <Settings className="h-4 w-4" /> Settings
+          </button>
+          <button
+            type="button"
             onClick={runAutoSchedule}
             className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
           >
@@ -313,7 +390,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-2">
         {GATEWAYS.map((each) => {
-          const meta = gatewayDay(each)
+          const meta = gatewayDay(settings, each)
           const count = programs.filter((program) => program.gateway === each).length
           const active = each === gateway
           return (
@@ -419,7 +496,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        {SCHEDULE_SLOTS.map((meta) => {
+        {settings.slots.map((meta) => {
           const inSlot = gatewayPrograms.filter(
             (program) => program.placement?.slot === meta.slot && matchesFilters(program),
           )
@@ -427,12 +504,15 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <div key={meta.slot} className={cn('rounded-2xl border p-4 space-y-3', panel)}>
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="font-heading text-base font-bold">{meta.label}</h2>
-                <span className={cn('text-[11px]', muted)}>{meta.window}</span>
+                <span className={cn('text-[11px]', muted)}>
+                  {meta.start} – {meta.end}
+                </span>
               </div>
               {gatewayVenues.map((venue) => {
                 const times = runningOrder(
                   inSlot.filter((program) => program.placement?.venueId === venue.id),
                   meta.slot,
+                  settings,
                 )
                 const cards = inSlot
                   .filter((program) => program.placement?.venueId === venue.id)
@@ -453,10 +533,10 @@ export const AdminScheduleManagerPage: React.FC = () => {
                       <span
                         className={cn(
                           'text-[10px] font-mono',
-                          load > SLOT_CAPACITY ? 'text-[#FF4D2E]' : muted,
+                          load > slotCapacity(settings, meta.slot) ? 'text-[#FF4D2E]' : muted,
                         )}
                       >
-                        {cards.length} · {load}/{SLOT_CAPACITY}
+                        {cards.length} · {load}/{slotCapacity(settings, meta.slot)}
                       </span>
                     </div>
                     {cards.length === 0 ? (
@@ -522,7 +602,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         open={placing !== null}
         onClose={() => setPlacing(null)}
         title={placing ? `Pin / move: ${placing.title}` : 'Pin / move'}
-        subtitle={placing ? `${placing.collegeName} · ${slotLabel(placeSlot)}` : undefined}
+        subtitle={placing ? `${placing.collegeName} · ${slotLabel(settings, placeSlot)}` : undefined}
         light={light}
         sheetOnMobile
         footer={
@@ -548,7 +628,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <div className="space-y-1.5">
             <p className="text-xs font-semibold uppercase tracking-wide">Time slot</p>
             <div className="flex flex-wrap gap-2">
-              {SCHEDULE_SLOTS.map((meta) => (
+              {settings.slots.map((meta) => (
                 <button
                   key={meta.slot}
                   type="button"
@@ -560,7 +640,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                       : 'border border-current/25',
                   )}
                 >
-                  {meta.label} · {meta.window}
+                  {meta.label} · {slotWindow(settings, meta.slot)}
                 </button>
               ))}
             </div>
@@ -697,6 +777,141 @@ export const AdminScheduleManagerPage: React.FC = () => {
                 ))}
               </select>
             </div>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="Schedule settings"
+        subtitle="Gateway dates, slot times and the venues the timetable can use"
+        light={light}
+        maxWidth="max-w-3xl"
+        sheetOnMobile
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(false)}
+              className="rounded-lg border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={saveSettings}
+              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+            >
+              Save settings
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide">Gateway dates</p>
+            {GATEWAYS.map((each) => (
+              <div key={each} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold">{gatewayShort(each)}</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={draft.gatewayDates[each]?.isoDate ?? ''}
+                    onChange={(event) => setDraftDate(each, event.target.value)}
+                    aria-label={`${gatewayShort(each)} date`}
+                    className={field}
+                  />
+                  <span className={cn('w-16 text-[11px]', muted)}>
+                    {draft.gatewayDates[each]?.dateLabel ?? 'Day'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide">Time slots</p>
+            {draft.slots.map((each) => (
+              <div key={each.slot} className="flex flex-wrap items-center gap-2">
+                <input
+                  value={each.label}
+                  onChange={(event) => setDraftSlot(each.slot, { label: event.target.value })}
+                  aria-label={`Slot ${each.slot} name`}
+                  className={cn(field, 'w-44')}
+                />
+                <input
+                  type="time"
+                  value={each.start}
+                  onChange={(event) => setDraftSlot(each.slot, { start: event.target.value })}
+                  aria-label={`Slot ${each.slot} start`}
+                  className={field}
+                />
+                <span className={cn('text-xs', muted)}>to</span>
+                <input
+                  type="time"
+                  value={each.end}
+                  onChange={(event) => setDraftSlot(each.slot, { end: event.target.value })}
+                  aria-label={`Slot ${each.slot} end`}
+                  className={field}
+                />
+                <span className={cn('text-[11px]', muted)}>
+                  {Math.max(1, Math.floor((minutesOf(each.end) - minutesOf(each.start)) / UNIT_MINUTES))}{' '}
+                  units
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide">Venues &amp; stages</p>
+              <button
+                type="button"
+                onClick={addDraftVenue}
+                className="inline-flex items-center gap-1 rounded-lg border border-current/25 px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="h-3 w-3" /> Add venue
+              </button>
+            </div>
+            {draft.venues.map((venue) => (
+              <div key={venue.id} className="flex flex-wrap items-center gap-2">
+                <input
+                  value={venue.name}
+                  onChange={(event) => setDraftVenue(venue.id, { name: event.target.value })}
+                  aria-label={`Venue name ${venue.id}`}
+                  className={cn(field, 'min-w-[180px] flex-1')}
+                />
+                <select
+                  value={venue.gateways[0] ?? 'all'}
+                  onChange={(event) =>
+                    setDraftVenue(venue.id, {
+                      gateways: event.target.value === 'all' ? [] : [event.target.value],
+                    })
+                  }
+                  aria-label={`Venue gateway ${venue.id}`}
+                  className={field}
+                >
+                  <option value="all">Shared by all gateways</option>
+                  {GATEWAYS.map((each) => (
+                    <option key={each} value={each}>
+                      {gatewayShort(each)}
+                    </option>
+                  ))}
+                </select>
+                <span className={cn('text-[11px]', muted)}>
+                  {programs.filter((program) => program.placement?.venueId === venue.id).length} placed
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeDraftVenue(venue.id)}
+                  aria-label={`Remove ${venue.name}`}
+                  className="rounded-lg border border-[#FF4D2E]/40 p-1.5 text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       </Modal>

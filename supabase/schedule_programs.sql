@@ -2,7 +2,8 @@
 --
 -- The schedule manager keeps every program in the shared row, draft and published.
 -- The public page is anonymous, so it reads through public_snapshot(), which now
--- hands back published programs only. A draft program never leaves the admin.
+-- hands back published programs only. A draft program never leaves the admin. The
+-- gateway dates, slot times and venue names the page prints come with it.
 
 create or replace function public.public_snapshot()
 returns jsonb
@@ -20,6 +21,7 @@ as $$
       where p ->> 'status' = 'Published'
         and jsonb_typeof(p -> 'placement') = 'object'
     ),
+    'scheduleSettings', f.data -> 'scheduleSettings',
     'resultVersions', f.data -> 'resultVersions',
     'news', f.data -> 'news',
     'announcements', f.data -> 'announcements',

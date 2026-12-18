@@ -1,66 +1,105 @@
-import type { FestProgram, ProgramPlacement, SlotNumber, Venue } from '@/types'
-import { GATEWAYS, gatewayShort } from '@/utils/gateways'
+import type { FestProgram, ProgramPlacement, SlotNumber } from '@/types'
+import { GATEWAYS } from '@/utils/gateways'
 
-/** The three time slots every gateway day runs on. */
-export interface SlotMeta {
+/** One unit of a running order: half an hour of a slot. */
+export const UNIT_MINUTES = 30
+
+export interface SlotSetting {
   slot: SlotNumber
   label: string
-  window: string
   start: string
   end: string
 }
 
-export const SCHEDULE_SLOTS: SlotMeta[] = [
-  { slot: 1, label: 'Slot 1 · Morning', window: '09:00 – 12:00', start: '09:00', end: '12:00' },
-  { slot: 2, label: 'Slot 2 · Afternoon', window: '13:00 – 16:30', start: '13:00', end: '16:30' },
-  { slot: 3, label: 'Slot 3 · Evening', window: '17:30 – 21:00', start: '17:30', end: '21:00' },
-]
-
-/**
- * A slot is a running order, not a single booking: a venue stages up to
- * SLOT_CAPACITY units inside one slot, and a program takes `durationSlots` units
- * of that room (1 = a short item, 2-3 = a long one).
- */
-export const SLOT_CAPACITY = 6
-export const UNIT_MINUTES = 30
-
-/** Each gateway runs on its own day. */
-export const GATEWAY_DAYS: Record<string, { dateLabel: string; isoDate: string }> = {
-  'Gateway 1 · Azhiyur': { dateLabel: 'Dec 26', isoDate: '2026-12-26' },
-  'Gateway 2 · Athinhal': { dateLabel: 'Jan 10', isoDate: '2027-01-10' },
-  'Gateway 3 · Alakkode': { dateLabel: 'Jan 17', isoDate: '2027-01-17' },
+/** A stage or arena the timetable can use, and the gateways that may book it. */
+export interface VenueSetting {
+  id: string
+  name: string
+  /** Empty means the venue is shared by every gateway. */
+  gateways: string[]
 }
 
-export const gatewayDay = (gateway: string): { dateLabel: string; isoDate: string } =>
-  GATEWAY_DAYS[gateway] ?? { dateLabel: 'Day', isoDate: '' }
+/** Everything the admin can change about the schedule's frame. */
+export interface ScheduleSettings {
+  gatewayDates: Record<string, { dateLabel: string; isoDate: string }>
+  slots: SlotSetting[]
+  venues: VenueSetting[]
+}
 
-export const slotLabel = (slot: SlotNumber): string =>
-  SCHEDULE_SLOTS.find((each) => each.slot === slot)?.label ?? `Slot ${slot}`
+export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = {
+  gatewayDates: {
+    [GATEWAYS[0]]: { dateLabel: 'Dec 26', isoDate: '2026-12-26' },
+    [GATEWAYS[1]]: { dateLabel: 'Jan 10', isoDate: '2027-01-10' },
+    [GATEWAYS[2]]: { dateLabel: 'Jan 17', isoDate: '2027-01-17' },
+  },
+  slots: [
+    { slot: 1, label: 'Slot 1 · Morning', start: '09:00', end: '12:00' },
+    { slot: 2, label: 'Slot 2 · Afternoon', start: '13:00', end: '16:30' },
+    { slot: 3, label: 'Slot 3 · Evening', start: '17:30', end: '21:00' },
+  ],
+  venues: [
+    { id: 'ven-2', name: 'Gateway 1 — Azhiyur Arena', gateways: [GATEWAYS[0]] },
+    { id: 'ven-3', name: 'Gateway 2 — Athinhal Arena', gateways: [GATEWAYS[1]] },
+    { id: 'ven-4', name: 'Gateway 3 — Alakkode Arena', gateways: [GATEWAYS[2]] },
+    { id: 'ven-1', name: 'Main Stage — Jamia Darussalam Nandi', gateways: [] },
+  ],
+}
 
-export const slotWindow = (slot: SlotNumber): string =>
-  SCHEDULE_SLOTS.find((each) => each.slot === slot)?.window ?? ''
+export const minutesOf = (clock: string): number => {
+  const [hours, minutes] = clock.split(':').map(Number)
+  return (hours || 0) * 60 + (minutes || 0)
+}
 
-/**
- * The venues a gateway runs in: its own arena plus the shared main stage. A
- * gateway never books another gateway's arena.
- */
-export const venuesForGateway = (venues: Venue[], gateway: string): Venue[] => {
-  const short = gatewayShort(gateway)
-  const own = venues.filter((venue) => venue.name.includes(short))
-  const shared = venues.filter(
-    (venue) => !GATEWAYS.some((each) => venue.name.includes(gatewayShort(each))),
+export const clockOf = (minutes: number): string =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+/** "2026-12-26" -> "Dec 26", the label the tabs and cards show. */
+export const dateLabelOf = (isoDate: string): string => {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  if (!year || !month || !day) return isoDate
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return `${day} ${months[month - 1]}`
+}
+
+export const slotMeta = (settings: ScheduleSettings, slot: SlotNumber): SlotSetting =>
+  settings.slots.find((each) => each.slot === slot) ?? settings.slots[0]
+
+export const slotLabel = (settings: ScheduleSettings, slot: SlotNumber): string =>
+  slotMeta(settings, slot)?.label ?? `Slot ${slot}`
+
+export const slotWindow = (settings: ScheduleSettings, slot: SlotNumber): string => {
+  const meta = slotMeta(settings, slot)
+  return meta ? `${meta.start} – ${meta.end}` : ''
+}
+
+/** How many half-hour units a slot holds, from the times the admin set. */
+export const slotCapacity = (settings: ScheduleSettings, slot: SlotNumber): number => {
+  const meta = slotMeta(settings, slot)
+  if (!meta) return 6
+  return Math.max(1, Math.floor((minutesOf(meta.end) - minutesOf(meta.start)) / UNIT_MINUTES))
+}
+
+/** The venues a gateway may book: its own plus the shared ones. */
+export const venueOptions = (settings: ScheduleSettings, gateway: string): VenueSetting[] =>
+  settings.venues.filter(
+    (venue) => venue.gateways.length === 0 || venue.gateways.includes(gateway),
   )
-  return [...own, ...shared]
-}
+
+export const gatewayDay = (
+  settings: ScheduleSettings,
+  gateway: string,
+): { dateLabel: string; isoDate: string } =>
+  settings.gatewayDates[gateway] ?? { dateLabel: 'Day', isoDate: '' }
 
 /** Where a gateway's day sits right now, from its date and the slot's window. */
 export const slotPhase = (
+  settings: ScheduleSettings,
   gateway: string,
   slot: SlotNumber,
   now: number = Date.now(),
 ): 'live' | 'upcoming' | 'past' => {
-  const day = gatewayDay(gateway)
-  const meta = SCHEDULE_SLOTS.find((each) => each.slot === slot)
+  const day = gatewayDay(settings, gateway)
+  const meta = slotMeta(settings, slot)
   if (!day.isoDate || !meta) return 'upcoming'
   const start = new Date(`${day.isoDate}T${meta.start}:00+05:30`).getTime()
   const end = new Date(`${day.isoDate}T${meta.end}:00+05:30`).getTime()
@@ -85,23 +124,20 @@ export const orderForDisplay = (programs: FestProgram[]): FestProgram[] =>
     return a.title.localeCompare(b.title)
   })
 
-const minutesToClock = (minutes: number): string =>
-  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
-
 /** Start and end time of every program in one venue-slot running order. */
 export const runningOrder = (
   programs: FestProgram[],
   slot: SlotNumber,
+  settings: ScheduleSettings,
 ): Map<string, { start: string; end: string; position: number }> => {
-  const meta = SCHEDULE_SLOTS.find((each) => each.slot === slot)
-  const [hours, minutes] = (meta?.start ?? '09:00').split(':').map(Number)
-  let cursor = (hours || 0) * 60 + (minutes || 0)
+  const meta = slotMeta(settings, slot)
+  let cursor = meta ? minutesOf(meta.start) : 9 * 60
   const times = new Map<string, { start: string; end: string; position: number }>()
   orderForDisplay(programs).forEach((program, index) => {
-    const span = Math.max(1, Math.min(program.durationSlots || 1, SLOT_CAPACITY)) * UNIT_MINUTES
+    const span = Math.max(1, program.durationSlots || 1) * UNIT_MINUTES
     times.set(program.id, {
-      start: minutesToClock(cursor),
-      end: minutesToClock(cursor + span),
+      start: clockOf(cursor),
+      end: clockOf(cursor + span),
       position: index + 1,
     })
     cursor += span
@@ -122,6 +158,7 @@ export interface ProgramConflict {
 /** Every clash and warning on the board, keyed by program id. */
 export function detectProgramConflicts(
   programs: FestProgram[],
+  settings: ScheduleSettings,
   venueName: (id: string) => string = (id) => id,
 ): Map<string, ProgramConflict[]> {
   const found = new Map<string, ProgramConflict[]>()
@@ -140,12 +177,12 @@ export function detectProgramConflicts(
       add(
         program.id,
         'warning',
-        `Pinned to ${slotLabel(program.pinnedSlot)} but sitting in ${slotLabel(program.placement.slot)}`,
+        `Pinned to ${slotLabel(settings, program.pinnedSlot)} but sitting in ${slotLabel(settings, program.placement.slot)}`,
       )
     }
   }
 
-  // One venue cannot stage more than a slot's worth of programs.
+  // One venue cannot stage more than its slot holds.
   const cells = new Map<string, FestProgram[]>()
   for (const program of placed) {
     if (!program.placement) continue
@@ -153,11 +190,12 @@ export function detectProgramConflicts(
     cells.set(key, [...(cells.get(key) ?? []), program])
   }
   for (const [key, list] of cells) {
-    const load = cellLoad(list)
-    if (load <= SLOT_CAPACITY) continue
     const [slotText, venueId] = key.split('|')
     const slot = Number(slotText) as SlotNumber
-    const message = `${venueName(venueId)} is over capacity in ${slotLabel(slot)}: ${load} of ${SLOT_CAPACITY} units`
+    const capacity = slotCapacity(settings, slot)
+    const load = cellLoad(list)
+    if (load <= capacity) continue
+    const message = `${venueName(venueId)} is over capacity in ${slotLabel(settings, slot)}: ${load} of ${capacity} units`
     for (const program of list) add(program.id, 'clash', message)
   }
 
@@ -168,7 +206,7 @@ export function detectProgramConflicts(
       const b = placed[j]
       if (a.gateway !== b.gateway || !a.placement || !b.placement) continue
       if (a.placement.slot !== b.placement.slot) continue
-      const where = slotLabel(a.placement.slot)
+      const where = slotLabel(settings, a.placement.slot)
 
       if (a.collegeName === b.collegeName) {
         const message = `${a.collegeName} has two programs in ${where}`
@@ -202,18 +240,20 @@ export interface AutoScheduleResult {
 }
 
 /**
- * Fill one gateway's day. Locked programs keep their slot and venue; pinned ones
- * only go to the slot the admin chose; everything else takes the first slot and
- * venue with room left that clashes on nothing.
+ * Fill one gateway's day from the admin's own settings. Locked programs keep their
+ * slot and venue; pinned ones only go to the slot the admin chose; everything else
+ * takes the first slot and venue with room left that clashes on nothing.
  */
 export function autoScheduleGateway(
   programs: FestProgram[],
   gateway: string,
-  venueIds: string[],
+  settings: ScheduleSettings,
 ): AutoScheduleResult {
   const inGateway = programs.filter((program) => program.gateway === gateway)
   const fixed = inGateway.filter((program) => program.isLocked && program.placement !== null)
   const movable = inGateway.filter((program) => !(program.isLocked && program.placement !== null))
+  const venueIds = venueOptions(settings, gateway).map((venue) => venue.id)
+  const slotNumbers = settings.slots.map((each) => each.slot)
 
   const venueLoad = new Map<string, number>()
   const collegeBusy = new Map<string, Set<SlotNumber>>()
@@ -236,8 +276,8 @@ export function autoScheduleGateway(
   fixed.forEach(mark)
 
   const fits = (program: FestProgram, slot: SlotNumber, venueId: string): boolean => {
-    const span = Math.max(1, Math.min(program.durationSlots || 1, SLOT_CAPACITY))
-    if ((venueLoad.get(`${slot}|${venueId}`) ?? 0) + span > SLOT_CAPACITY) return false
+    const span = Math.max(1, program.durationSlots || 1)
+    if ((venueLoad.get(`${slot}|${venueId}`) ?? 0) + span > slotCapacity(settings, slot)) return false
     if (collegeBusy.get(program.collegeName)?.has(slot)) return false
     if (program.registeredParticipants.some((person) => peopleBusy.get(person)?.has(slot))) return false
     return true
@@ -261,7 +301,7 @@ export function autoScheduleGateway(
     // Spread the day: the emptiest slot first, and the earliest slot on a tie.
     const slotOrder: SlotNumber[] = program.pinnedSlot
       ? [program.pinnedSlot]
-      : ([1, 2, 3] as SlotNumber[]).sort((a, b) => slotLoad(a) - slotLoad(b) || a - b)
+      : [...slotNumbers].sort((a, b) => slotLoad(a) - slotLoad(b) || a - b)
     let chosen: ProgramPlacement | null = null
     for (const slot of slotOrder) {
       const emptiest = [...venueIds].sort(
@@ -284,7 +324,7 @@ export function autoScheduleGateway(
         title: program.title,
         collegeName: program.collegeName,
         reason: program.pinnedSlot
-          ? `Pinned to ${slotLabel(program.pinnedSlot)}, but that slot is full or clashes for ${program.collegeName}`
+          ? `Pinned to ${slotLabel(settings, program.pinnedSlot)}, but that slot is full or clashes for ${program.collegeName}`
           : `${program.collegeName} is already in every slot, or every venue is full`,
       })
     }

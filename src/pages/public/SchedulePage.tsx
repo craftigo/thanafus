@@ -2,13 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { Clock, MapPin, Radio, Search } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import {
-  SCHEDULE_SLOTS,
-  gatewayDay,
-  runningOrder,
-  slotPhase,
-  venuesForGateway,
-} from '@/lib/scheduleEngine'
+import { gatewayDay, runningOrder, slotPhase, venueOptions } from '@/lib/scheduleEngine'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import type { ProgramCategoryGroup } from '@/types'
@@ -17,15 +11,15 @@ const CATEGORY_GROUPS: ProgramCategoryGroup[] = ['Juniors', 'Seniors', 'General'
 
 export const SchedulePage: React.FC = () => {
   const programs = useFestStore((s) => s.programs)
-  const venues = useFestStore((s) => s.venues)
+  const settings = useFestStore((s) => s.scheduleSettings)
 
   const [gateway, setGateway] = useState<string>(GATEWAYS[0])
   const [category, setCategory] = useState<'all' | ProgramCategoryGroup>('all')
   const [venueId, setVenueId] = useState('all')
   const [query, setQuery] = useState('')
 
-  const day = gatewayDay(gateway)
-  const gatewayVenues = useMemo(() => venuesForGateway(venues, gateway), [venues, gateway])
+  const day = gatewayDay(settings, gateway)
+  const gatewayVenues = useMemo(() => venueOptions(settings, gateway), [settings, gateway])
 
   // The public page only ever sees what the admin published.
   const published = useMemo(
@@ -44,7 +38,7 @@ export const SchedulePage: React.FC = () => {
   const matchesSearch = (program: { title: string; collegeName: string }) =>
     needle.length > 0 && `${program.title} ${program.collegeName}`.toLowerCase().includes(needle)
 
-  const venueName = (id: string) => venues.find((venue) => venue.id === id)?.name ?? id
+  const venueName = (id: string) => settings.venues.find((venue) => venue.id === id)?.name ?? id
   const usedVenues = gatewayVenues.filter((venue) =>
     visible.some((program) => program.placement?.venueId === venue.id),
   )
@@ -67,7 +61,7 @@ export const SchedulePage: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-2">
         {GATEWAYS.map((each) => {
-          const meta = gatewayDay(each)
+          const meta = gatewayDay(settings, each)
           const active = each === gateway
           return (
             <button
@@ -151,9 +145,9 @@ export const SchedulePage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-8">
-          {SCHEDULE_SLOTS.map((meta) => {
+          {settings.slots.map((meta) => {
             const inSlot = visible.filter((program) => program.placement?.slot === meta.slot)
-            const phase = slotPhase(gateway, meta.slot)
+            const phase = slotPhase(settings, gateway, meta.slot)
             return (
               <div key={meta.slot} className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#38BDF8]/15 pb-2">
@@ -167,7 +161,7 @@ export const SchedulePage: React.FC = () => {
                     {phase === 'upcoming' && <StatusBadge label="Upcoming" variant="gold" />}
                   </div>
                   <span className="text-xs text-[#8E8E86]">
-                    {meta.window} · {inSlot.length} program{inSlot.length === 1 ? '' : 's'}
+                    {meta.start} – {meta.end} · {inSlot.length} program{inSlot.length === 1 ? '' : 's'}
                   </span>
                 </div>
 
@@ -179,6 +173,7 @@ export const SchedulePage: React.FC = () => {
                       const times = runningOrder(
                         inSlot.filter((program) => program.placement?.venueId === venue.id),
                         meta.slot,
+                        settings,
                       )
                       const cards = inSlot
                         .filter((program) => program.placement?.venueId === venue.id)
@@ -241,7 +236,10 @@ export const SchedulePage: React.FC = () => {
       )}
 
       <p className="text-[11px] text-[#8E8E86]">
-        Venues in play: {usedVenues.length > 0 ? usedVenues.map((venue) => venueName(venue.id)).join(' · ') : 'to be announced'}
+        Venues in play:{' '}
+        {usedVenues.length > 0
+          ? usedVenues.map((venue) => venueName(venue.id)).join(' · ')
+          : 'to be announced'}
       </p>
     </section>
   )

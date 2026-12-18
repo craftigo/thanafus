@@ -5,7 +5,12 @@ import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
-import { autoScheduleGateway, venuesForGateway, type UnscheduledProgram } from '@/lib/scheduleEngine'
+import {
+  DEFAULT_SCHEDULE_SETTINGS,
+  autoScheduleGateway,
+  type ScheduleSettings,
+  type UnscheduledProgram,
+} from '@/lib/scheduleEngine'
 import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { INITIAL_EVENTS } from '@/data/mock/events'
@@ -125,6 +130,8 @@ interface FestState {
   schedule: ScheduleSlot[]
   /** The gateway schedule manager: one entry per program, with its slot and venue. */
   programs: FestProgram[]
+  /** Gateway dates, slot windows and the venue list the timetable runs on. */
+  scheduleSettings: ScheduleSettings
   judges: Judge[]
   scores: ScoreEntry[]
   resultVersions: ResultVersion[]
@@ -232,6 +239,7 @@ interface FestState {
     unscheduled: UnscheduledProgram[]
   }
   setGatewayProgramStatus: (gateway: string, status: ProgramStatus) => number
+  setScheduleSettings: (settings: ScheduleSettings) => void
 
   // Judging & Scoring
   saveScore: (entry: Omit<ScoreEntry, 'id' | 'updatedAt'>) => void
@@ -319,6 +327,7 @@ const getInitialState = () => ({
   venues: INITIAL_VENUES,
   schedule: INITIAL_SCHEDULE,
   programs: INITIAL_PROGRAMS,
+  scheduleSettings: DEFAULT_SCHEDULE_SETTINGS,
   judges: INITIAL_JUDGES,
   scores: INITIAL_SCORES,
   resultVersions: INITIAL_RESULT_VERSIONS,
@@ -876,11 +885,7 @@ export const useFestStore = create<FestState>()(
 
       autoSchedulePrograms: (gateway) => {
         const state = get()
-        const result = autoScheduleGateway(
-          state.programs,
-          gateway,
-          venuesForGateway(state.venues, gateway).map((venue) => venue.id),
-        )
+        const result = autoScheduleGateway(state.programs, gateway, state.scheduleSettings)
         set({
           programs: result.programs,
           toastMessage:
@@ -915,6 +920,12 @@ export const useFestStore = create<FestState>()(
         })
         return placed.length
       },
+
+      setScheduleSettings: (settings) =>
+        set({
+          scheduleSettings: settings,
+          toastMessage: 'Schedule settings saved: dates, slots and venues updated',
+        }),
 
       deleteScheduleSlot: (slotId) =>
         set((state) => ({
@@ -1510,6 +1521,7 @@ export const useFestStore = create<FestState>()(
         registrations: state.registrations,
         schedule: state.schedule,
         programs: state.programs,
+        scheduleSettings: state.scheduleSettings,
         scores: state.scores,
         resultVersions: state.resultVersions,
         penalties: state.penalties,
@@ -1575,6 +1587,7 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     registrations: state.registrations,
     schedule: state.schedule,
     programs: state.programs,
+    scheduleSettings: state.scheduleSettings,
     judges: state.judges,
     scores: state.scores,
     resultVersions: state.resultVersions,
@@ -1609,6 +1622,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
             ...(Array.isArray(snapshot.programs) ? { programs: snapshot.programs as FestProgram[] } : {}),
+            ...(snapshot.scheduleSettings ? { scheduleSettings: snapshot.scheduleSettings as ScheduleSettings } : {}),
             ...(Array.isArray(snapshot.resultVersions) ? { resultVersions: snapshot.resultVersions as ResultVersion[] } : {}),
             ...(Array.isArray(snapshot.news) ? { news: snapshot.news as NewsUpdate[] } : {}),
             ...(Array.isArray(snapshot.announcements) ? { announcements: snapshot.announcements as Announcement[] } : {}),
@@ -1635,6 +1649,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
             ...(Array.isArray(snapshot.programs) ? { programs: snapshot.programs as FestProgram[] } : {}),
+            ...(snapshot.scheduleSettings ? { scheduleSettings: snapshot.scheduleSettings as ScheduleSettings } : {}),
             ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
             ...(Array.isArray(snapshot.participants) ? { participants: snapshot.participants as Participant[] } : {}),
             ...(Array.isArray(snapshot.registrations) ? { registrations: snapshot.registrations as Registration[] } : {}),
@@ -1723,6 +1738,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             : {}),
           ...(Array.isArray(remote.schedule) ? { schedule: remote.schedule as ScheduleSlot[] } : {}),
           ...(Array.isArray(remote.programs) ? { programs: remote.programs as FestProgram[] } : {}),
+          ...(remote.scheduleSettings ? { scheduleSettings: remote.scheduleSettings as ScheduleSettings } : {}),
           ...(Array.isArray(remote.judges) && remote.judges.length > 0
             ? { judges: remote.judges as Judge[] }
             : {}),
@@ -1776,6 +1792,7 @@ useFestStore.subscribe((state, prevState) => {
     state.judges !== prevState.judges ||
     state.schedule !== prevState.schedule ||
     state.programs !== prevState.programs ||
+    state.scheduleSettings !== prevState.scheduleSettings ||
     state.events !== prevState.events ||
     state.colleges !== prevState.colleges ||
     state.penalties !== prevState.penalties ||
