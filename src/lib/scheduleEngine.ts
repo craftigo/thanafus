@@ -23,12 +23,22 @@ export interface LegacySlotSetting {
   end: string
 }
 
+/** One gateway's day: its date, and the window that day runs in. */
+export interface GatewayDay {
+  dateLabel: string
+  isoDate: string
+  /** When this day opens. Falls back to the app-wide default below. */
+  dayStart?: string
+  /** When this day closes. Falls back to the app-wide default below. */
+  dayEnd?: string
+}
+
 /** Everything the admin can change about the schedule's frame. */
 export interface ScheduleSettings {
-  gatewayDates: Record<string, { dateLabel: string; isoDate: string }>
-  /** The working day opens at this time. */
+  gatewayDates: Record<string, GatewayDay>
+  /** The window a day uses when it has none of its own. */
   dayStart: string
-  /** The working day closes at this time. */
+  /** The window a day uses when it has none of its own. */
   dayEnd: string
   venues: VenueSetting[]
   /** Older saved settings carried three slot windows; the day is one block now. */
@@ -76,23 +86,56 @@ export const normaliseSettings = (raw?: Partial<ScheduleSettings> | null): Sched
   const base = DEFAULT_SCHEDULE_SETTINGS
   if (!raw) return base
   const legacy = Array.isArray(raw.slots) && raw.slots.length > 0 ? raw.slots : null
-  const first = legacy?.[0]
-  const last = legacy?.[legacy.length - 1]
+  const fallbackStart = raw.dayStart ?? legacy?.[0]?.start ?? base.dayStart
+  const fallbackEnd = raw.dayEnd ?? legacy?.[legacy.length - 1]?.end ?? base.dayEnd
+  const dates: Record<string, GatewayDay> = { ...base.gatewayDates }
+  for (const [gateway, day] of Object.entries(raw.gatewayDates ?? {})) {
+    dates[gateway] = {
+      dateLabel: day.dateLabel,
+      isoDate: day.isoDate,
+      // Every day carries its own window, so Settings and the wizard always show
+      // the same number for that day.
+      dayStart: day.dayStart ?? fallbackStart,
+      dayEnd: day.dayEnd ?? fallbackEnd,
+    }
+  }
   return {
-    gatewayDates: { ...base.gatewayDates, ...(raw.gatewayDates ?? {}) },
-    dayStart: raw.dayStart ?? first?.start ?? base.dayStart,
-    dayEnd: raw.dayEnd ?? last?.end ?? base.dayEnd,
+    gatewayDates: dates,
+    dayStart: fallbackStart,
+    dayEnd: fallbackEnd,
     venues:
       Array.isArray(raw.venues) && raw.venues.length > 0 ? raw.venues : base.venues,
   }
 }
 
-/** The working day, in minutes from midnight. */
-export const dayWindow = (settings: ScheduleSettings): { start: number; end: number } => {
-  const start = minutesOf(settings.dayStart || '09:00')
-  const end = minutesOf(settings.dayEnd || '21:00')
+/** The window one day runs in, in minutes from midnight. */
+export const dayWindow = (
+  settings: ScheduleSettings,
+  gateway?: string,
+): { start: number; end: number } => {
+  const own = gateway ? settings.gatewayDates[gateway] : undefined
+  const start = minutesOf(own?.dayStart || settings.dayStart || '09:00')
+  const end = minutesOf(own?.dayEnd || settings.dayEnd || '21:00')
   return { start, end: end > start ? end : start + 60 }
 }
+
+/** The same settings with one day's window changed. */
+export const withDayWindow = (
+  settings: ScheduleSettings,
+  gateway: string,
+  dayStart: string,
+  dayEnd: string,
+): ScheduleSettings => ({
+  ...settings,
+  gatewayDates: {
+    ...settings.gatewayDates,
+    [gateway]: {
+      ...(settings.gatewayDates[gateway] ?? { dateLabel: 'Day', isoDate: '' }),
+      dayStart,
+      dayEnd,
+    },
+  },
+})
 
 /** The venues a gateway may book: its own plus the shared ones. */
 export const venueOptions = (settings: ScheduleSettings, gateway: string): VenueSetting[] =>
@@ -100,10 +143,7 @@ export const venueOptions = (settings: ScheduleSettings, gateway: string): Venue
     (venue) => venue.gateways.length === 0 || venue.gateways.includes(gateway),
   )
 
-export const gatewayDay = (
-  settings: ScheduleSettings,
-  gateway: string,
-): { dateLabel: string; isoDate: string } =>
+export const gatewayDay = (settings: ScheduleSettings, gateway: string): GatewayDay =>
   settings.gatewayDates[gateway] ?? { dateLabel: 'Day', isoDate: '' }
 
 /** The date the user is living in right now, as the festival reckons it. */
@@ -166,8 +206,9 @@ export interface ProgramTime {
 export const stageTimes = (
   programs: FestProgram[],
   settings: ScheduleSettings,
+  gateway?: string,
 ): Map<string, ProgramTime> => {
-  const opens = dayWindow(settings).start
+  const opens = dayWindow(settings, gateway ?? programs[0]?.gateway).start
   const ordered = [...programs].sort((a, b) => {
     const aStart = a.placement?.startTime ? minutesOf(a.placement.startTime) : Number.MAX_SAFE_INTEGER
     const bStart = b.placement?.startTime ? minutesOf(b.placement.startTime) : Number.MAX_SAFE_INTEGER
@@ -200,12 +241,12 @@ export const timesForPrograms = (
   const stages = new Map<string, FestProgram[]>()
   for (const program of programs) {
     if (!program.placement) continue
-    const key = program.placement.venueId
+    const key = `${program.gateway}|${program.placement.venueId}`
     stages.set(key, [...(stages.get(key) ?? []), program])
   }
   const all = new Map<string, ProgramTime>()
   for (const list of stages.values()) {
-    for (const [id, value] of stageTimes(list, settings)) all.set(id, value)
+    for (const [id, value] of stageTimes(list, settings, list[0]?.gateway)) all.set(id, value)
   }
   return all
 }
@@ -308,13 +349,15 @@ export function autoScheduleGateway(
   const fixed = inGateway.filter((program) => program.isLocked && program.placement !== null)
   const movable = inGateway.filter((program) => !(program.isLocked && program.placement !== null))
   const venueIds = venueOptions(settings, gateway).map((venue) => venue.id)
-  const window = dayWindow(settings)
+  const window = dayWindow(settings, gateway)
 
   // The day window from Settings, widened only when a locked program sits outside it.
   let from = window.start
   let to = window.end
   for (const program of fixed) {
-    const start = minutesOf(program.placement?.startTime ?? settings.dayStart)
+    const start = minutesOf(
+      program.placement?.startTime ?? settings.gatewayDates[gateway]?.dayStart ?? settings.dayStart,
+    )
     from = Math.min(from, start)
     to = Math.max(to, start + programMinutes(program))
   }
@@ -334,7 +377,13 @@ export function autoScheduleGateway(
 
   for (const program of fixed) {
     if (!program.placement) continue
-    mark(program.placement.venueId, program, minutesOf(program.placement.startTime ?? settings.dayStart))
+    mark(
+      program.placement.venueId,
+      program,
+      minutesOf(
+        program.placement.startTime ?? settings.gatewayDates[gateway]?.dayStart ?? settings.dayStart,
+      ),
+    )
   }
 
   const free = (list: Span[] | undefined, start: number, end: number) =>

@@ -94,6 +94,18 @@ export const AdminScheduleManagerPage: React.FC = () => {
       },
     }))
 
+  const setDraftDay = (gateway: string, patch: Partial<{ dayStart: string; dayEnd: string }>) =>
+    setDraft((current) => ({
+      ...current,
+      gatewayDates: {
+        ...current.gatewayDates,
+        [gateway]: {
+          ...(current.gatewayDates[gateway] ?? { dateLabel: 'Day', isoDate: '' }),
+          ...patch,
+        },
+      },
+    }))
+
   const setDraftVenue = (venueId: string, patch: Partial<VenueSetting>) =>
     setDraft((current) => ({
       ...current,
@@ -633,7 +645,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   minutesOf(placeStart) +
                     (placing?.durationMinutes ?? (placing?.durationSlots ?? 1) * 30),
                 )}{' '}
-                · day runs {settings.dayStart} – {settings.dayEnd}
+                · day runs {day.dayStart ?? settings.dayStart} – {day.dayEnd ?? settings.dayEnd}
               </span>
             </div>
           </div>
@@ -768,7 +780,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         title="Schedule settings"
-        subtitle="Gateway dates, the day window and the stages the timetable can use"
+        subtitle="Each gateway day's date and window, and the stages the timetable can use"
         light={light}
         maxWidth="max-w-3xl"
         sheetOnMobile
@@ -793,52 +805,41 @@ export const AdminScheduleManagerPage: React.FC = () => {
       >
         <div className="space-y-6">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide">Gateway dates</p>
+            <p className="text-xs font-semibold uppercase tracking-wide">Gateway days</p>
+            <p className={cn('text-[11px]', muted)}>
+              Each day has its own date and its own window. The window is the range auto-schedule
+              fills, and step 1 of the wizard edits this same value for the day it is working on.
+            </p>
             {GATEWAYS.map((each) => (
-              <div key={each} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold">{gatewayShort(each)}</span>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="date"
-                    value={draft.gatewayDates[each]?.isoDate ?? ''}
-                    onChange={(event) => setDraftDate(each, event.target.value)}
-                    aria-label={`${gatewayShort(each)} date`}
-                    className={field}
-                  />
-                  <span className={cn('w-16 text-[11px]', muted)}>
-                    {draft.gatewayDates[each]?.dateLabel ?? 'Day'}
-                  </span>
-                </div>
+              <div key={each} className="flex flex-wrap items-center gap-2">
+                <span className="w-20 text-sm font-semibold">{gatewayShort(each)}</span>
+                <input
+                  type="date"
+                  value={draft.gatewayDates[each]?.isoDate ?? ''}
+                  onChange={(event) => setDraftDate(each, event.target.value)}
+                  aria-label={`${gatewayShort(each)} date`}
+                  className={field}
+                />
+                <span className={cn('w-14 text-[11px]', muted)}>
+                  {draft.gatewayDates[each]?.dateLabel ?? 'Day'}
+                </span>
+                <input
+                  type="time"
+                  value={draft.gatewayDates[each]?.dayStart ?? draft.dayStart}
+                  onChange={(event) => setDraftDay(each, { dayStart: event.target.value })}
+                  aria-label={`${gatewayShort(each)} starts at`}
+                  className={field}
+                />
+                <span className={cn('text-xs', muted)}>to</span>
+                <input
+                  type="time"
+                  value={draft.gatewayDates[each]?.dayEnd ?? draft.dayEnd}
+                  onChange={(event) => setDraftDay(each, { dayEnd: event.target.value })}
+                  aria-label={`${gatewayShort(each)} ends at`}
+                  className={field}
+                />
               </div>
             ))}
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide">Day window</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="time"
-                value={draft.dayStart}
-                onChange={(event) => setDraft((current) => ({ ...current, dayStart: event.target.value }))}
-                aria-label="Day starts at"
-                className={field}
-              />
-              <span className={cn('text-xs', muted)}>to</span>
-              <input
-                type="time"
-                value={draft.dayEnd}
-                onChange={(event) => setDraft((current) => ({ ...current, dayEnd: event.target.value }))}
-                aria-label="Day ends at"
-                className={field}
-              />
-              <span className={cn('text-[11px]', muted)}>
-                {Math.max(0, minutesOf(draft.dayEnd) - minutesOf(draft.dayStart))} minutes to fill
-              </span>
-            </div>
-            <p className={cn('text-[11px]', muted)}>
-              Auto-Schedule fills this window across every stage of the day. A program placed outside
-              it keeps its own time.
-            </p>
           </div>
 
           <div className="space-y-2">

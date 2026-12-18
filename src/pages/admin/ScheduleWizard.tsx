@@ -6,10 +6,10 @@ import { useFestStore } from '@/store/useFestStore'
 import {
   UNIT_MINUTES,
   clockOf,
-  dayWindow,
   detectProgramConflicts,
   gatewayDay,
   minutesOf,
+  withDayWindow,
   venueOptions,
 } from '@/lib/scheduleEngine'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
@@ -72,6 +72,11 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [gateway, setGateway] = useState(initialGateway)
   const [date, setDate] = useState(gatewayDay(settings, initialGateway).isoDate)
+  // The window this day runs in. Step 1 edits the same value Settings shows.
+  const [dayStart, setDayStart] = useState(
+    gatewayDay(settings, initialGateway).dayStart ?? settings.dayStart,
+  )
+  const [dayEnd, setDayEnd] = useState(gatewayDay(settings, initialGateway).dayEnd ?? settings.dayEnd)
   const [picks, setPicks] = useState<Record<string, Pick>>({})
   const [stages, setStages] = useState<Array<{ id: string; name: string }>>(() =>
     venueOptions(settings, initialGateway).map((venue) => ({ id: venue.id, name: venue.name })),
@@ -102,9 +107,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   })
 
   const chosen = gatewayPrograms.filter((program) => picks[program.id])
-  const day = dayWindow(settings)
-  const windowStart = day.start
-  const windowEnd = day.end
+  const windowStart = minutesOf(dayStart)
+  const windowEnd = Math.max(minutesOf(dayEnd), windowStart + 60)
 
   const defaultVenueId = offered[0]?.id ?? ''
 
@@ -366,6 +370,12 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
       created.length > 0 ||
       removedIds.size > 0 ||
       keptVenues.some((venue, index) => venue !== settings.venues[index])
+    const windowChanged =
+      dayStart !== (settings.gatewayDates[gateway]?.dayStart ?? settings.dayStart) ||
+      dayEnd !== (settings.gatewayDates[gateway]?.dayEnd ?? settings.dayEnd)
+    if (windowChanged) {
+      setScheduleSettings(withDayWindow(settings, gateway, dayStart, dayEnd))
+    }
     if (venuesChanged) {
       setScheduleSettings({
         ...settings,
@@ -567,6 +577,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                     onClick={() => {
                       setGateway(each.gateway)
                       setDate(each.isoDate)
+                      setDayStart(each.dayStart ?? settings.dayStart)
+                      setDayEnd(each.dayEnd ?? settings.dayEnd)
                     }}
                     className={cn(
                       'rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer',
@@ -588,8 +600,32 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                   className={field}
                 />
               </div>
+            </div>
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Day window</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="time"
+                  value={dayStart}
+                  onChange={(event) => setDayStart(event.target.value)}
+                  aria-label="Day starts at"
+                  className={field}
+                />
+                <span className="text-xs opacity-60">to</span>
+                <input
+                  type="time"
+                  value={dayEnd}
+                  onChange={(event) => setDayEnd(event.target.value)}
+                  aria-label="Day ends at"
+                  className={field}
+                />
+                <span className="text-[11px] opacity-60">
+                  {Math.max(0, minutesOf(dayEnd) - minutesOf(dayStart))} minutes to fill
+                </span>
+              </div>
               <p className="text-[11px] opacity-60">
-                The day runs {settings.dayStart} – {settings.dayEnd}, across every stage.
+                This is {gatewayShort(gateway)}'s own window: auto-schedule fills it, and it is the
+                same number Settings shows for this day.
               </p>
             </div>
           </div>
@@ -993,7 +1029,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
               <div className={cn(softCard, 'p-3')}>
                 <p className="text-[10px] font-bold uppercase tracking-wide opacity-60">Day window</p>
                 <p className="text-sm font-semibold">
-                  {settings.dayStart} – {settings.dayEnd} · {offered.length} stage
+                  {dayStart} – {dayEnd} · {offered.length} stage
                   {offered.length === 1 ? '' : 's'}
                 </p>
               </div>
