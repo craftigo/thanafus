@@ -7,8 +7,8 @@ import {
   UNIT_MINUTES,
   clockOf,
   contestantsFor,
+  contestantSource,
   detectProgramConflicts,
-  hasRealContestants,
   minutesPerContestantOf,
   programMinutes,
   timesForPrograms,
@@ -72,6 +72,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const registrations = useFestStore((s) => s.registrations)
   const colleges = useFestStore((s) => s.colleges)
   const settings = useFestStore((s) => s.scheduleSettings)
+  const entriesOpen = useFestStore((s) => s.registrationOpen)
   const updateProgram = useFestStore((s) => s.updateProgram)
   const addProgram = useFestStore((s) => s.addProgram)
   const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
@@ -650,7 +651,11 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
         {step === 2 && (
           <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(2, 'Per-program time', "Tick the programs that run on this day. A program's length is its minutes per contestant times the contestants entered, and the scheduler sets its start time.")}
+            {stepTitle(2, 'Per-program time', "Tick the programs that run on this day. A program's length is its minutes per contestant times its contestants, and the scheduler sets its start time.")}
+            <p className="text-[11px] opacity-70">
+              Contestants come from the entries colleges send in, so the count is provisional until
+              entries close. A program with no entries yet shows the day's fallback number.
+            </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <input
                 value={query}
@@ -666,6 +671,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
             <div className="max-h-[330px] space-y-2 overflow-y-auto pr-1">
               {visible.map((program) => {
                 const pick = picks[program.id]
+                const source = contestantSource(program, entriesOpen)
                 return (
                   <div
                     key={program.id}
@@ -720,20 +726,16 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       />
                       <span className="text-[11px] opacity-70">min each</span>
                       <span className="text-[11px] opacity-40">×</span>
-                      <input
+                      <span
                         id={`contestants-${program.id}`}
-                        type="number"
-                        min={1}
-                        step={1}
-                        aria-label={`Contestants for ${program.title}`}
-                        value={contestantsFor(program, settings)}
-                        onChange={(event) =>
-                          updateProgram(program.id, {
-                            contestantsOverride: Math.max(1, Number(event.target.value) || 1),
-                          })
-                        }
-                        className={cn(field, 'w-16 text-center')}
-                      />
+                        aria-label={`Contestants for ${program.title}: ${contestantsFor(program, settings)}, from the entries`}
+                        className={cn(
+                          'w-16 select-none rounded-lg px-2 py-2 text-center text-sm font-bold tabular-nums',
+                          light ? 'bg-[#0D0D0D]/6 text-[#0D0D0D]' : 'bg-white/[0.07] text-white',
+                        )}
+                      >
+                        {contestantsFor(program, settings)}
+                      </span>
                       <span className="text-[11px] opacity-70">contestants</span>
                       <span className="text-[11px] opacity-40">=</span>
                       <span className="text-sm font-extrabold">
@@ -751,14 +753,20 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       <span
                         className={cn(
                           'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
-                          hasRealContestants(program)
+                          source === 'final'
                             ? 'bg-emerald-500/15 text-emerald-400'
-                            : light
-                              ? 'bg-[#0D0D0D]/8 text-[#0D0D0D]/50'
-                              : 'bg-white/8 text-white/45',
+                            : source === 'provisional'
+                              ? 'bg-amber-500/15 text-amber-400'
+                              : light
+                                ? 'bg-[#0D0D0D]/8 text-[#0D0D0D]/50'
+                                : 'bg-white/8 text-white/45',
                         )}
                       >
-                        {hasRealContestants(program) ? 'registered' : 'day default'}
+                        {source === 'final'
+                          ? 'final'
+                          : source === 'provisional'
+                            ? 'provisional'
+                            : 'day default'}
                       </span>
                     </div>
                   </div>

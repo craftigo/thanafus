@@ -121,21 +121,31 @@ export const normaliseSettings = (raw?: Partial<ScheduleSettings> | null): Sched
 }
 
 /**
- * How many contestants one program has on that gateway's day: the count he
- * confirmed, else the real registrations, else the day's default.
+ * How many contestants one program has on that gateway's day: the entries the
+ * colleges actually sent in, and the day's fallback number only while a program
+ * has none. Nobody types this number; it follows the registrations.
  */
 export const contestantsFor = (program: FestProgram, settings: ScheduleSettings): number =>
-  Math.max(
-    1,
-    program.contestantsOverride ??
-      program.registeredContestants ??
-      settings.contestants?.[program.gateway] ??
-      13,
-  )
+  Math.max(1, program.registeredContestants ?? settings.contestants?.[program.gateway] ?? 13)
 
-/** True when the count came from real registrations or his own confirmation. */
+/** True when the count came from real registrations. */
 export const hasRealContestants = (program: FestProgram): boolean =>
-  Boolean(program.contestantsOverride ?? program.registeredContestants)
+  Boolean(program.registeredContestants)
+
+/**
+ * Where a program's contestant number stands. Entries keep coming until the
+ * registration window closes, so a count from them is provisional until then;
+ * a program with no entries shows the day's fallback instead.
+ */
+export type ContestantSource = 'day-default' | 'provisional' | 'final'
+
+export const contestantSource = (
+  program: FestProgram,
+  entriesOpen: boolean,
+): ContestantSource => {
+  if (!program.registeredContestants) return 'day-default'
+  return entriesOpen ? 'provisional' : 'final'
+}
 
 /** How long one contestant takes on this program. */
 export const minutesPerContestantOf = (program: FestProgram): number =>

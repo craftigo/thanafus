@@ -1024,9 +1024,10 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide">Gateway days</p>
             <p className={cn('text-[11px]', muted)}>
-              Each day has its own date, window and contestant count. A program's length is its
-              minutes per contestant (set on Events &amp; Items) times the contestants here, and
-              auto-schedule fills the window with those lengths.
+              Each day has its own date, window and fallback contestant count. A program's length
+              is its minutes per contestant (set on Events &amp; Items) times its contestants, and
+              those contestants come from the entries colleges send in. The number here is only
+              used while a program on that day has no entries yet.
             </p>
             {GATEWAYS.map((each) => (
               <div key={each} className="flex flex-wrap items-center gap-2">
@@ -1064,7 +1065,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   aria-label={`${gatewayShort(each)} contestants per program`}
                   className={cn(field, 'w-20')}
                 />
-                <span className={cn('text-[11px]', muted)}>contestants per program</span>
+                <span className={cn('text-[11px]', muted)}>contestants until entries come in</span>
               </div>
             ))}
           </div>

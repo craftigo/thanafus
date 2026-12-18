@@ -381,10 +381,8 @@ export interface FestProgram {
   eventId?: string
   /** How long one contestant takes; the program's length is this times the contestants. */
   minutesPerContestant?: number
-  /** Contestants actually registered for this program on its day. */
+  /** Counted from the entries on this program's gateway day; never typed. */
   registeredContestants?: number
-  /** A count he confirmed by hand; wins over the registrations and the day's default. */
-  contestantsOverride?: number
   /** The gateway (and so the day) this program runs on. */
   gateway: string
   categoryGroup: ProgramCategoryGroup
