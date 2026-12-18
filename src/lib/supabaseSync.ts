@@ -127,7 +127,7 @@ export async function clearRemoteFestState(payload: SyncableFestData): Promise<b
     const result = data as { ok?: boolean; clearedAt?: string } | null
     if (!result?.ok) return false
     const clearedMs = result.clearedAt ? Date.parse(result.clearedAt) : Date.now()
-    writeStoredTime(LAST_PUSH_KEY, clearedMs)
+    writeStoredTime(LAST_PUSH_KEY, clearedMs + 1000)
     return true
   } catch {
     return false

@@ -25,7 +25,9 @@ begin
 
   select cleared_at into v_cleared from public.fest_state where id = 'main';
 
-  if v_cleared is not null and (p_client_last_push is null or p_client_last_push < v_cleared) then
+  -- One second of tolerance: the stamp carries microseconds, the client only milliseconds,
+  -- and a client that did the clearing must not be locked out by its own stamp.
+  if v_cleared is not null and (p_client_last_push is null or p_client_last_push < v_cleared - interval '1 second') then
     return jsonb_build_object('ok', false, 'reason', 'stale', 'clearedAt', v_cleared);
   end if;
 
