@@ -226,6 +226,8 @@ interface FestState {
   addPenalty: (penalty: Omit<Penalty, 'id' | 'status'>) => void
   revokePenalty: (penaltyId: string) => void
   resolveAppeal: (appealId: string, status: Appeal['status'], decision: string) => void
+  deleteAppeal: (appealId: string) => void
+  deleteReplacement: (repId: string) => void
   submitAppeal: (appeal: Omit<Appeal, 'id' | 'status' | 'submittedAt'>) => void
   resolveReplacement: (repId: string, status: 'approved' | 'rejected') => void
 
@@ -1065,6 +1067,18 @@ export const useFestStore = create<FestState>()(
             toastMessage: 'Penalty revoked and college points restored',
           }
         }),
+
+      deleteAppeal: (appealId) =>
+        set((state) => ({
+          appeals: state.appeals.filter((a) => a.id !== appealId),
+          toastMessage: 'Appeal deleted',
+        })),
+
+      deleteReplacement: (repId) =>
+        set((state) => ({
+          replacements: state.replacements.filter((r) => r.id !== repId),
+          toastMessage: 'Replacement request deleted',
+        })),
 
       resolveAppeal: (appealId, status, adminDecision) =>
         set((state) => ({

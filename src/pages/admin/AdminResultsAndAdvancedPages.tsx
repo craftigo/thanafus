@@ -653,6 +653,9 @@ export const AdminAppealsPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
   const resolveAppeal = useFestStore((s) => s.resolveAppeal)
   const resolveReplacement = useFestStore((s) => s.resolveReplacement)
+  const deleteAppeal = useFestStore((s) => s.deleteAppeal)
+  const deleteReplacement = useFestStore((s) => s.deleteReplacement)
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
   return (
     <div className="space-y-8">
@@ -665,9 +668,17 @@ export const AdminAppealsPage: React.FC = () => {
               <h3 className="font-heading font-semibold mt-2">{a.title}</h3>
               <p className="text-xs opacity-75">{colleges.find((c) => c.id === a.collegeId)?.shortName} • {events.find((e) => e.id === a.eventId)?.code} • {a.description}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => resolveAppeal(a.id, 'approved', 'Upheld by Jury Desk')} className="rounded-xl bg-emerald-500/20 text-emerald-400 px-3 py-1.5 text-xs cursor-pointer">Approve</button>
               <button type="button" onClick={() => resolveAppeal(a.id, 'rejected', 'No rule violation found')} className="rounded-xl bg-rose-500/20 text-rose-400 px-3 py-1.5 text-xs cursor-pointer">Reject</button>
+              {confirmDelete === `appeal-${a.id}` ? (
+                <>
+                  <button type="button" onClick={() => { deleteAppeal(a.id); setConfirmDelete(null) }} className="rounded-xl bg-red-600 text-white px-3 py-1.5 text-xs font-bold cursor-pointer">Delete for good</button>
+                  <button type="button" onClick={() => setConfirmDelete(null)} className="rounded-xl border border-current/25 px-3 py-1.5 text-xs cursor-pointer">Cancel</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setConfirmDelete(`appeal-${a.id}`)} className="rounded-xl border border-red-500/40 text-red-400 px-3 py-1.5 text-xs cursor-pointer">Delete</button>
+              )}
             </div>
           </div>
         ))}
@@ -682,12 +693,22 @@ export const AdminAppealsPage: React.FC = () => {
               <p className="text-sm font-semibold mt-2">{r.reason}</p>
               <p className="text-xs opacity-70">{colleges.find((c) => c.id === r.collegeId)?.shortName} • {r.previousParticipantId} → {r.newParticipantId}</p>
             </div>
-            {r.status === 'pending' && (
-              <div className="flex gap-2">
-                <button type="button" onClick={() => resolveReplacement(r.id, 'approved')} className="rounded-xl bg-emerald-500/20 text-emerald-400 px-3 py-1.5 text-xs cursor-pointer">Approve</button>
-                <button type="button" onClick={() => resolveReplacement(r.id, 'rejected')} className="rounded-xl bg-rose-500/20 text-rose-400 px-3 py-1.5 text-xs cursor-pointer">Reject</button>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {r.status === 'pending' && (
+                <>
+                  <button type="button" onClick={() => resolveReplacement(r.id, 'approved')} className="rounded-xl bg-emerald-500/20 text-emerald-400 px-3 py-1.5 text-xs cursor-pointer">Approve</button>
+                  <button type="button" onClick={() => resolveReplacement(r.id, 'rejected')} className="rounded-xl bg-rose-500/20 text-rose-400 px-3 py-1.5 text-xs cursor-pointer">Reject</button>
+                </>
+              )}
+              {confirmDelete === `replacement-${r.id}` ? (
+                <>
+                  <button type="button" onClick={() => { deleteReplacement(r.id); setConfirmDelete(null) }} className="rounded-xl bg-red-600 text-white px-3 py-1.5 text-xs font-bold cursor-pointer">Delete for good</button>
+                  <button type="button" onClick={() => setConfirmDelete(null)} className="rounded-xl border border-current/25 px-3 py-1.5 text-xs cursor-pointer">Cancel</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setConfirmDelete(`replacement-${r.id}`)} className="rounded-xl border border-red-500/40 text-red-400 px-3 py-1.5 text-xs cursor-pointer">Delete</button>
+              )}
+            </div>
           </div>
         ))}
       </div>
