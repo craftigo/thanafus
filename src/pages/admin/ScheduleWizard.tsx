@@ -727,7 +727,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
         {step === 5 && (
           <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(4, 'Confirm', 'This is what gets saved and locked. Auto-Generate then fills the rest of the day around it.')}
+            {stepTitle(5, 'Confirm', 'This is what gets saved and locked. Auto-Generate then fills the rest of the day around it.')}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className={cn(softCard, 'p-3')}>
                 <p className="text-[10px] font-bold uppercase tracking-wide opacity-60">Date</p>
