@@ -8,6 +8,7 @@ import {
   clockOf,
   contestantsFor,
   detectProgramConflicts,
+  hasRealContestants,
   minutesPerContestantOf,
   programMinutes,
   timesForPrograms,
@@ -16,6 +17,7 @@ import {
   withDayWindow,
   venueOptions,
 } from '@/lib/scheduleEngine'
+import { contestantCounts, entriesByProgram } from '@/utils/contestants'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import type { FestProgram, ProgramPlacement } from '@/types'
@@ -67,6 +69,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   initialGateway,
 }) => {
   const programs = useFestStore((s) => s.programs)
+  const registrations = useFestStore((s) => s.registrations)
+  const colleges = useFestStore((s) => s.colleges)
   const settings = useFestStore((s) => s.scheduleSettings)
   const updateProgram = useFestStore((s) => s.updateProgram)
   const addProgram = useFestStore((s) => s.addProgram)
@@ -100,7 +104,17 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     name: stage.name.trim() || 'Untitled stage',
     gateways: [gateway],
   }))
-  const gatewayPrograms = programs.filter((program) => program.gateway === gateway)
+  // Lengths come from who actually registered, so the counts travel with the programs.
+  const counts = contestantCounts(programs, registrations, colleges)
+  const entries = entriesByProgram(programs, registrations, colleges)
+  const gatewayPrograms = programs
+    .filter((program) => program.gateway === gateway)
+    .map((program) => ({
+      ...program,
+      registeredContestants: counts.get(program.id),
+      // Real entries decide who cannot be in two places at once.
+      registeredParticipants: entries.get(program.id) ?? program.registeredParticipants,
+    }))
   // Step 2 lists the day's programs themselves, not the colleges: search narrows it.
   const visible = gatewayPrograms.filter((program) => {
     const needle = query.trim().toLowerCase()
@@ -722,9 +736,34 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         )}{' '}
                         min total
                       </span>
-                      <span className="text-[11px] opacity-60">
-                        × {contestantsFor(program, settings)} contestants · the scheduler sets the
-                        start time
+                      <label
+                        className="text-[10px] font-bold uppercase tracking-wide opacity-60"
+                        htmlFor={`contestants-${program.id}`}
+                      >
+                        Contestants
+                      </label>
+                      <input
+                        id={`contestants-${program.id}`}
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={contestantsFor(program, settings)}
+                        onChange={(event) =>
+                          updateProgram(program.id, {
+                            contestantsOverride: Math.max(1, Number(event.target.value) || 1),
+                          })
+                        }
+                        className={cn(field, 'w-20')}
+                      />
+                      <span
+                        className={cn(
+                          'text-[11px]',
+                          hasRealContestants(program) ? 'text-emerald-400' : 'opacity-60',
+                        )}
+                      >
+                        {hasRealContestants(program)
+                          ? 'registered'
+                          : `no registrations yet, using ${settings.contestants?.[program.gateway] ?? 13}`}
                       </span>
                     </div>
                   </div>

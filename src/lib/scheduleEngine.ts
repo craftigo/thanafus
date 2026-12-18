@@ -46,6 +46,8 @@ export interface ScheduleSettings {
   venues: VenueSetting[]
   /** How many contestants each program has, per gateway day. */
   contestants: Record<string, number>
+  /** Entries close on this date; until then lengths and conflicts are provisional. */
+  registrationClosesOn: string
   /** Older saved settings carried three slot windows; the day is one block now. */
   slots?: LegacySlotSetting[]
 }
@@ -64,6 +66,7 @@ export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = {
     { id: 'ven-4', name: 'Gateway 3 — Alakkode Arena', gateways: [GATEWAYS[2]] },
     { id: 'ven-1', name: 'Main Stage — Jamia Darussalam Nandi', gateways: [] },
   ],
+  registrationClosesOn: '2026-12-22',
   // 13 colleges enter a program, and Gateway 3 gets one more.
   contestants: {
     [GATEWAYS[0]]: 13,
@@ -117,12 +120,26 @@ export const normaliseSettings = (raw?: Partial<ScheduleSettings> | null): Sched
     venues:
       Array.isArray(raw.venues) && raw.venues.length > 0 ? raw.venues : base.venues,
     contestants: { ...base.contestants, ...(raw.contestants ?? {}) },
+    registrationClosesOn: raw.registrationClosesOn ?? base.registrationClosesOn,
   }
 }
 
-/** How many contestants one program has on that gateway's day. */
+/**
+ * How many contestants one program has on that gateway's day: the count he
+ * confirmed, else the real registrations, else the day's default.
+ */
 export const contestantsFor = (program: FestProgram, settings: ScheduleSettings): number =>
-  Math.max(1, settings.contestants?.[program.gateway] ?? 13)
+  Math.max(
+    1,
+    program.contestantsOverride ??
+      program.registeredContestants ??
+      settings.contestants?.[program.gateway] ??
+      13,
+  )
+
+/** True when the count came from real registrations or his own confirmation. */
+export const hasRealContestants = (program: FestProgram): boolean =>
+  Boolean(program.contestantsOverride ?? program.registeredContestants)
 
 /** How long one contestant takes on this program. */
 export const minutesPerContestantOf = (program: FestProgram): number =>
@@ -335,6 +352,16 @@ export function detectProgramConflicts(
       }
       if (a.collegeName === b.collegeName) {
         const message = `${a.collegeName} has two programs at ${ta.start}`
+        add(a.id, 'clash', message)
+        add(b.id, 'clash', message)
+      }
+      // A student entered in both programs cannot be on two stages at once.
+      const shared = a.registeredParticipants.filter((person) =>
+        b.registeredParticipants.includes(person),
+      )
+      if (shared.length > 0) {
+        const who = shared.length === 1 ? 'One student is' : `${shared.length} students are`
+        const message = `${who} in ${a.title} and ${b.title} at ${ta.start}`
         add(a.id, 'clash', message)
         add(b.id, 'clash', message)
       }
