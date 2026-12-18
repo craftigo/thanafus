@@ -588,15 +588,6 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 ))}
               </div>
             </div>
-            <div className={cn(softCard, 'flex flex-wrap items-center gap-3 p-3 text-xs')}>
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <Clock className="h-3.5 w-3.5" /> {slotLabel(settings, slot)}
-              </span>
-              <span className="opacity-70">
-                {meta ? `${meta.start} – ${meta.end}` : ''} · {chosen.length} program
-                {chosen.length === 1 ? '' : 's'} picked so far
-              </span>
-            </div>
           </div>
         )}
 
