@@ -29,6 +29,7 @@ import {
   minutesOf,
   detectProgramConflicts,
   contestantsFor,
+  hasEntries,
   gatewayDay,
   minutesPerContestantOf,
   normaliseSettings,
@@ -120,12 +121,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
           ...patch,
         },
       },
-    }))
-
-  const setDraftContestants = (gateway: string, value: number) =>
-    setDraft((current) => ({
-      ...current,
-      contestants: { ...current.contestants, [gateway]: Math.max(1, value || 1) },
     }))
 
   const setDraftVenue = (venueId: string, patch: Partial<VenueSetting>) =>
@@ -468,6 +463,9 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <span className="opacity-40">·</span>
           <span className={muted}>{minutesPerContestantOf(program)} min each</span>
         </div>
+        {!hasEntries(program) && (
+          <p className="text-[10px] opacity-60">Entries have not come in yet.</p>
+        )}
         <div className="flex flex-wrap items-center gap-1.5">
           {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
           {program.isLocked && <StatusBadge label="Locked" variant="gold" />}
@@ -823,9 +821,11 @@ export const AdminScheduleManagerPage: React.FC = () => {
         ) : (
           <div className="space-y-2">
             {unplaced.map((program) => {
-              const reason =
-                lastRun.find((entry) => entry.programId === program.id)?.reason ??
-                'Not placed yet: give it a stage and a time, or run Auto-Schedule Day'
+              const noEntries = !hasEntries(program)
+              const reason = noEntries
+                ? 'No entries yet, so it has no length to place.'
+                : (lastRun.find((entry) => entry.programId === program.id)?.reason ??
+                  'Not placed yet: give it a stage and a time, or run Auto-Schedule Day')
               return (
                 <div
                   key={program.id}
@@ -838,13 +838,15 @@ export const AdminScheduleManagerPage: React.FC = () => {
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#F4A629]">{reason}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openPlaceModal(program)}
-                    className="rounded-lg border border-[#F4A629]/60 px-2.5 py-1 text-[11px] font-semibold text-[#F4A629] cursor-pointer"
-                  >
-                    Place it
-                  </button>
+                  {!noEntries && (
+                    <button
+                      type="button"
+                      onClick={() => openPlaceModal(program)}
+                      className="rounded-lg border border-[#F4A629]/60 px-2.5 py-1 text-[11px] font-semibold text-[#F4A629] cursor-pointer"
+                    >
+                      Place it
+                    </button>
+                  )}
                 </div>
               )
             })}
@@ -1084,10 +1086,9 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide">Gateway days</p>
             <p className={cn('text-[11px]', muted)}>
-              Each day has its own date, window and fallback contestant count. A program's length
-              is its minutes per contestant (set on Events &amp; Items) times its contestants, and
-              those contestants come from the entries colleges send in. The number here is only
-              used while a program on that day has no entries yet.
+              Each day has its own date and window. A program's length is its minutes per
+              contestant (set on Events &amp; Items) times its contestants, and those contestants
+              are the entries colleges send in. A program with no entries has no length yet.
             </p>
             {GATEWAYS.map((each) => (
               <div key={each} className="flex flex-wrap items-center gap-2">
@@ -1117,15 +1118,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   aria-label={`${gatewayShort(each)} ends at`}
                   className={field}
                 />
-                <input
-                  type="number"
-                  min={1}
-                  value={draft.contestants[each] ?? 13}
-                  onChange={(event) => setDraftContestants(each, Number(event.target.value))}
-                  aria-label={`${gatewayShort(each)} contestants per program`}
-                  className={cn(field, 'w-20')}
-                />
-                <span className={cn('text-[11px]', muted)}>contestants until entries come in</span>
               </div>
             ))}
           </div>

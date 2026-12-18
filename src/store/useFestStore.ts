@@ -908,6 +908,8 @@ export const useFestStore = create<FestState>()(
       autoSchedulePrograms: (gateway) => {
         const state = get()
         const result = autoScheduleGateway(state.programs, gateway, state.scheduleSettings)
+        const waiting = result.unscheduled.filter((entry) => entry.kind === 'no-entries').length
+        const overflow = result.unscheduled.length - waiting
         set({
           programs: result.programs,
           toastMessage:
@@ -915,7 +917,11 @@ export const useFestStore = create<FestState>()(
               ? `${result.placed} programs scheduled for ${gatewayShort(gateway)}${
                   result.keptLocked > 0 ? `, ${result.keptLocked} locked kept in place` : ''
                 }`
-              : `${result.placed} scheduled, ${result.unscheduled.length} could not fit`,
+              : overflow === 0
+                ? `${result.placed} scheduled, ${waiting} waiting for entries`
+                : `${result.placed} scheduled, ${overflow} could not fit${
+                    waiting > 0 ? `, ${waiting} waiting for entries` : ''
+                  }`,
         })
         return { placed: result.placed, keptLocked: result.keptLocked, unscheduled: result.unscheduled }
       },

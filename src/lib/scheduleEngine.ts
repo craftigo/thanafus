@@ -44,8 +44,6 @@ export interface ScheduleSettings {
   /** The window a day uses when it has none of its own. */
   dayEnd: string
   venues: VenueSetting[]
-  /** How many contestants each program has, per gateway day. */
-  contestants: Record<string, number>
   /** Older saved settings carried three slot windows; the day is one block now. */
   slots?: LegacySlotSetting[]
 }
@@ -64,12 +62,6 @@ export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = {
     { id: 'ven-4', name: 'Gateway 3 — Alakkode Arena', gateways: [GATEWAYS[2]] },
     { id: 'ven-1', name: 'Main Stage — Jamia Darussalam Nandi', gateways: [] },
   ],
-  // 13 colleges enter a program, and Gateway 3 gets one more.
-  contestants: {
-    [GATEWAYS[0]]: 13,
-    [GATEWAYS[1]]: 13,
-    [GATEWAYS[2]]: 14,
-  },
 }
 
 export const minutesOf = (clock: string): number => {
@@ -116,36 +108,29 @@ export const normaliseSettings = (raw?: Partial<ScheduleSettings> | null): Sched
     dayEnd: fallbackEnd,
     venues:
       Array.isArray(raw.venues) && raw.venues.length > 0 ? raw.venues : base.venues,
-    contestants: { ...base.contestants, ...(raw.contestants ?? {}) },
   }
 }
 
 /**
- * How many contestants one program has on that gateway's day: the entries the
- * colleges actually sent in, and the day's fallback number only while a program
- * has none. Nobody types this number; it follows the registrations.
+ * How many contestants one program has on that gateway's day: only the entries
+ * the colleges sent in. There is no fallback, so a program with no entries has
+ * none yet and its length is zero.
  */
-export const contestantsFor = (program: FestProgram, settings: ScheduleSettings): number =>
-  Math.max(1, program.registeredContestants ?? settings.contestants?.[program.gateway] ?? 13)
+export const contestantsFor = (program: FestProgram, _settings?: ScheduleSettings): number =>
+  Math.max(0, program.registeredContestants ?? 0)
 
-/** True when the count came from real registrations. */
-export const hasRealContestants = (program: FestProgram): boolean =>
-  Boolean(program.registeredContestants)
+/** True when the program has entries, so a length means something. */
+export const hasEntries = (program: FestProgram): boolean =>
+  (program.registeredContestants ?? 0) > 0
 
 /**
- * Where a program's contestant number stands. Entries keep coming until the
- * registration window closes, so a count from them is provisional until then;
- * a program with no entries shows the day's fallback instead.
+ * Where a program's contestant number stands: entries keep coming until the
+ * registration window closes, so a count from them is provisional until then.
  */
-export type ContestantSource = 'day-default' | 'provisional' | 'final'
+export type ContestantSource = 'provisional' | 'final'
 
-export const contestantSource = (
-  program: FestProgram,
-  entriesOpen: boolean,
-): ContestantSource => {
-  if (!program.registeredContestants) return 'day-default'
-  return entriesOpen ? 'provisional' : 'final'
-}
+export const contestantSource = (entriesOpen: boolean): ContestantSource =>
+  entriesOpen ? 'provisional' : 'final'
 
 /** How long one contestant takes on this program. */
 export const minutesPerContestantOf = (program: FestProgram): number =>
@@ -235,7 +220,7 @@ const priorityOf = (program: FestProgram): number => {
 export const programMinutes = (program: FestProgram, settings?: ScheduleSettings): number => {
   if (settings) {
     return Math.max(
-      1,
+      0,
       Math.round(minutesPerContestantOf(program) * contestantsFor(program, settings)),
     )
   }
@@ -388,6 +373,8 @@ export interface UnscheduledProgram {
   title: string
   collegeName: string
   reason: string
+  /** Why it stayed out: no entries yet, or no room left in the day. */
+  kind?: 'no-entries' | 'no-space'
 }
 
 export interface AutoScheduleResult {
@@ -490,6 +477,18 @@ export function autoScheduleGateway(
 
   for (const program of ordered) {
     const length = programMinutes(program, settings)
+    // A program with no entries has no length yet, so there is nothing to place.
+    if (length === 0) {
+      placements.set(program.id, null)
+      unscheduled.push({
+        programId: program.id,
+        title: program.title,
+        collegeName: program.collegeName,
+        reason: 'No entries yet, so there is no length to schedule',
+        kind: 'no-entries',
+      })
+      continue
+    }
     // Its own stage first, then the quietest ones.
     const preferred = program.placement?.venueId
     const stages = [...venueIds].sort((a, b) => {
@@ -512,6 +511,7 @@ export function autoScheduleGateway(
         title: program.title,
         collegeName: program.collegeName,
         reason: `No free ${length} minutes on any stage between ${clockOf(from)} and ${clockOf(to)} without a clash`,
+        kind: 'no-space',
       })
       continue
     }

@@ -8,6 +8,7 @@ import {
   clockOf,
   contestantsFor,
   contestantSource,
+  hasEntries,
   detectProgramConflicts,
   minutesPerContestantOf,
   programMinutes,
@@ -683,8 +684,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
           <div className={cn(panel, 'space-y-3')}>
             {stepTitle(2, 'Per-program time', "Tick the programs that run on this day. A program's length is its minutes per contestant times its contestants, and the scheduler sets its start time.")}
             <p className="text-[11px] opacity-70">
-              Contestants come from the entries colleges send in, so the count is provisional until
-              entries close. A program with no entries yet shows the day's fallback number.
+              Contestants are the entries colleges send in, so the count is provisional until
+              entries close. A program with no entries yet shows 0 contestants and 0 min.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <input
@@ -701,7 +702,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
             <div className="max-h-[330px] space-y-2 overflow-y-auto pr-1">
               {visible.map((program) => {
                 const pick = picks[program.id]
-                const source = contestantSource(program, entriesOpen)
+                const source = contestantSource(entriesOpen)
                 return (
                   <div
                     key={program.id}
@@ -777,24 +778,22 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         )}{' '}
                         min
                       </span>
-                      <span
-                        className={cn(
-                          'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
-                          source === 'final'
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : source === 'provisional'
-                              ? 'bg-amber-500/15 text-amber-400'
-                              : light
-                                ? 'bg-[#0D0D0D]/8 text-[#0D0D0D]/50'
-                                : 'bg-white/8 text-white/45',
-                        )}
-                      >
-                        {source === 'final'
-                          ? 'final'
-                          : source === 'provisional'
-                            ? 'provisional'
-                            : 'day default'}
-                      </span>
+                      {hasEntries(program) ? (
+                        <span
+                          className={cn(
+                            'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
+                            source === 'final'
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : 'bg-amber-500/15 text-amber-400',
+                          )}
+                        >
+                          {source === 'final' ? 'final' : 'provisional'}
+                        </span>
+                      ) : (
+                        <span className="ml-auto text-[10px] opacity-60">
+                          Entries have not come in yet.
+                        </span>
+                      )}
                     </div>
                   </div>
                 )
