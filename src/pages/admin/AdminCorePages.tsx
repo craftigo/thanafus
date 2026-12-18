@@ -41,6 +41,7 @@ import { cn } from '@/utils/cn'
 import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/gateways'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
+import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
 
 export const AdminDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -969,6 +970,7 @@ export const AdminRegistrationsPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
   const colleges = useFestStore((s) => s.colleges)
   const participants = useFestStore((s) => s.participants)
+  const scores = useFestStore((s) => s.scores)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
   const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
   const deleteRegistration = useFestStore((s) => s.deleteRegistration)
@@ -979,6 +981,10 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [viewMode, setViewMode] = useState<'by-college' | 'entries'>('by-college')
   const [statusFilter, setStatusFilter] = useState<'all' | 'registered' | 'pending'>('all')
+  const [printOpen, setPrintOpen] = useState(false)
+  const [printGateway, setPrintGateway] = useState<string>('all')
+  const [printEventId, setPrintEventId] = useState<string>('all')
+  const [printBusy, setPrintBusy] = useState(false)
   const softCard = cn('rounded-2xl border', light ? 'bg-white border-[#0D0D0D]/10' : 'bg-[#070D1F] border-white/[0.08]')
 
   // Edit dialog state. Everything the entry holds can be corrected here: the
@@ -1274,6 +1280,131 @@ export const AdminRegistrationsPage: React.FC = () => {
     showToast('Registration control PDF downloaded')
   }
 
+  // Section printed in the Session line. Events carry a category, not a
+  // section, so the section is the event's own category.
+  const sectionFor = (event: EventItem | undefined): string => {
+    const labels: Record<string, string> = {
+      music: 'Music Section',
+      literature: 'Literature Section',
+      theatre: 'Theatre Section',
+      dance: 'Dance Section',
+      visual_arts: 'Visual Arts Section',
+      digital_arts: 'Digital Arts Section',
+      cultural: 'Cultural Section',
+      general: 'General Section',
+    }
+    return event ? labels[event.category] ?? 'General Section' : 'General Section'
+  }
+
+  const rankLabel = (position?: 1 | 2 | 3): string =>
+    position === 1 ? '1st' : position === 2 ? '2nd' : position === 3 ? '3rd' : ''
+
+  // One tabulation sheet and one stage slip per item, per gateway: ranks and
+  // points are awarded inside a gateway, so a sheet never mixes gateways.
+  const buildPrintSheets = (): PrintFormSheet[] => {
+    const gateways = printGateway === 'all' ? [...GATEWAYS] : [printGateway]
+    const scopeEvents = events.filter((ev) => printEventId === 'all' || ev.id === printEventId)
+    const sheets: PrintFormSheet[] = []
+
+    gateways.forEach((gateway) => {
+      scopeEvents.forEach((event) => {
+        const entries = registrations
+          .filter((reg) => {
+            if (reg.eventId !== event.id) return false
+            if (reg.status === 'rejected') return false
+            const college = colleges.find((c) => c.id === reg.collegeId)
+            return college ? collegeGateway(college) === gateway : false
+          })
+          .slice()
+          .sort((a, b) => a.codeLetter.localeCompare(b.codeLetter, undefined, { numeric: true }))
+
+        if (entries.length === 0) return
+
+        const rows = entries.map((reg, index) => {
+          const eventScores = scores
+            .filter((score) => score.registrationId === reg.id && score.eventId === event.id)
+            .slice()
+            .sort((a, b) => a.judgeId.localeCompare(b.judgeId))
+          const marks = eventScores.slice(0, 3).map((score) => String(score.totalScore))
+          const totalValue = eventScores.reduce((sum, score) => sum + (Number(score.totalScore) || 0), 0)
+          const withGrade = eventScores.find((score) => score.grade)
+          const withPosition = eventScores.find((score) => score.position)
+          const points = Math.max(0, ...eventScores.map((score) => Number(score.pointsAwarded) || 0))
+          const chestNumbers = reg.participantIds
+            .map((pid) => participants.find((p) => p.id === pid)?.chestNumber ?? '')
+            .filter(Boolean)
+            .join(', ')
+          return {
+            serial: index + 1,
+            codeLetter: reg.codeLetter,
+            chestNumbers,
+            judgeMarks: [marks[0] ?? '', marks[1] ?? '', marks[2] ?? ''] as [string, string, string],
+            total: eventScores.length > 0 ? String(totalValue) : '',
+            grade: withGrade?.grade ?? '',
+            rank: rankLabel(withPosition?.position),
+            point: points > 0 ? String(points) : '',
+          }
+        })
+
+        const slipRows = entries.flatMap((reg) => {
+          const college = colleges.find((c) => c.id === reg.collegeId)
+          const people = reg.participantIds
+            .map((pid) => participants.find((p) => p.id === pid))
+            .filter(Boolean)
+          if (people.length === 0) {
+            return [{ codeLetter: reg.codeLetter, chest: '', name: '', college: college?.name ?? '' }]
+          }
+          return people.map((person) => ({
+            codeLetter: reg.codeLetter,
+            chest: person!.chestNumber,
+            name: person!.fullName,
+            college: college?.name ?? '',
+          }))
+        })
+
+        sheets.push({
+          gateway,
+          section: sectionFor(event),
+          eventCode: event.code,
+          eventTitle: event.title,
+          rows,
+          slipRows,
+        })
+      })
+    })
+
+    return sheets
+  }
+
+  const exportPrintForms = async () => {
+    const sheets = buildPrintSheets()
+    if (sheets.length === 0) {
+      showToast('Nothing to print for that selection yet')
+      return
+    }
+    setPrintBusy(true)
+    try {
+      const scopeGateway = printGateway === 'all' ? 'All gateways' : gatewayShort(printGateway)
+      const scopeEvent =
+        printEventId === 'all' ? 'All items' : events.find((ev) => ev.id === printEventId)?.code ?? 'One item'
+      const blob = await buildPrintFormsPdf(
+        sheets,
+        `THANAFUS 7.0 • ${scopeGateway} • ${scopeEvent} • ${sheets.length} sheet(s) • printed ${new Date().toLocaleString()}`,
+      )
+      const name =
+        printEventId === 'all'
+          ? `thanafus-forms-${printGateway === 'all' ? 'all-gateways' : gatewayShort(printGateway).toLowerCase().replace(/\s+/g, '-')}.pdf`
+          : `thanafus-forms-${events.find((ev) => ev.id === printEventId)?.code.toLowerCase() ?? 'item'}.pdf`
+      downloadBlob(blob, name)
+      showToast(`${sheets.length} item sheet(s) downloaded`)
+      setPrintOpen(false)
+    } catch {
+      showToast('Could not build the print PDF')
+    } finally {
+      setPrintBusy(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1456,6 +1587,13 @@ export const AdminRegistrationsPage: React.FC = () => {
               ))}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setPrintOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#F4A629]/45 px-4 py-2.5 text-xs font-bold text-[#F4A629] transition hover:bg-[#F4A629]/10 cursor-pointer"
+              >
+                <FileDown className="h-3.5 w-3.5" /> Print forms
+              </button>
               <button
                 type="button"
                 onClick={exportCollegeWiseCsv}
@@ -1677,6 +1815,80 @@ export const AdminRegistrationsPage: React.FC = () => {
           })}
         </div>
       )}
+
+      <Modal
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        title="Print forms"
+        subtitle="A tabulation sheet and a stage slip for each item, A4 portrait, ruled for a pen."
+        light={light}
+        maxWidth="max-w-lg"
+        sheetOnMobile
+        footer={
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setPrintOpen(false)}
+              className="w-full rounded-2xl border border-current/20 px-5 py-3 text-sm font-bold transition hover:bg-current/5 cursor-pointer sm:w-auto"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={exportPrintForms}
+              disabled={printBusy}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer disabled:opacity-50 sm:w-auto"
+            >
+              <FileDown className="h-4 w-4" /> {printBusy ? 'Building PDF...' : 'Download PDF'}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Session</p>
+            <div className="flex flex-wrap gap-2">
+              {(['all', ...GATEWAYS] as string[]).map((gateway) => (
+                <button
+                  key={gateway}
+                  type="button"
+                  onClick={() => setPrintGateway(gateway)}
+                  className={cn(
+                    'rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer',
+                    printGateway === gateway
+                      ? 'bg-[#F4A629] text-[#0D0D0D] shadow'
+                      : light
+                        ? 'border border-[#0D0D0D]/12 text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                        : 'border border-white/15 text-[#F5F2EA]/70 hover:bg-white/5',
+                  )}
+                >
+                  {gateway === 'all' ? 'All gateways' : gatewayShort(gateway)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Item</p>
+            <CustomSelect
+              value={printEventId}
+              onChange={setPrintEventId}
+              ariaLabel="Choose the item to print"
+              options={[
+                { value: 'all', label: `All items (${events.length})` },
+                ...events.map((ev) => ({ value: ev.id, label: `${ev.code} — ${ev.title}`, badge: ev.participationType })),
+              ]}
+            />
+          </div>
+
+          <div className={cn(softCard, 'space-y-1.5 p-3 text-[11px] leading-relaxed opacity-80')}>
+            <p className="font-bold">Each item prints two pages:</p>
+            <p>Tabulation sheet with S.NO, L.NO, chest number, the three judge marks, total, grade, rank and point, then the judges block with name, phone and sign, the date and the stage manager line.</p>
+            <p>Stage slip with code number, chest number, name and college, and blank ABSENT/PRESENT and remarks columns, then the stage controller line.</p>
+            <p>Marks, grades, ranks and points are printed where the app has them; the rest is left blank for the desk to fill by hand.</p>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={Boolean(editingReg)}
