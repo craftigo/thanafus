@@ -352,7 +352,7 @@ as $$
     'scores', f.data -> 'scores',
     'judges', (
       select jsonb_agg(jsonb_build_object(
-        'id', j -> 'id', 'name', j -> 'name', 'expertise', j -> 'expertise', 'eventIds', j -> 'eventIds'
+        'id', j -> 'id', 'name', j -> 'name', 'expertise', j -> 'expertise', 'assignedEventIds', j -> 'assignedEventIds'
       ))
       from jsonb_array_elements(coalesce(f.data -> 'judges', '[]'::jsonb)) j
     )
@@ -473,7 +473,7 @@ begin
     raise exception 'score has no event';
   end if;
 
-  select j -> 'eventIds'
+  select j -> 'assignedEventIds'
     into v_assigned
   from public.fest_state f,
        jsonb_array_elements(f.data -> 'judges') j
