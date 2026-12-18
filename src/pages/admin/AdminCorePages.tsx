@@ -16,6 +16,10 @@ import {
 import {
   AlertTriangle,
   ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  Download,
+  FileDown,
   Lightbulb,
   Lock,
   Pencil,
@@ -25,6 +29,7 @@ import {
   Sparkles,
   Trash2,
   Unlock,
+  Users,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import type { College, EventItem, Registration } from '@/types'
@@ -33,7 +38,9 @@ import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/utils/cn'
-import { GATEWAYS, collegeGateway } from '@/utils/gateways'
+import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/gateways'
+import { downloadCsvFile } from '@/utils/export'
+import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 
 export const AdminDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -966,10 +973,13 @@ export const AdminRegistrationsPage: React.FC = () => {
   const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
   const deleteRegistration = useFestStore((s) => s.deleteRegistration)
   const updateRegistration = useFestStore((s) => s.updateRegistration)
+  const showToast = useFestStore((s) => s.showToast)
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
   const [collegeFilter, setCollegeFilter] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [viewMode, setViewMode] = useState<'by-college' | 'entries'>('by-college')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'registered' | 'pending'>('all')
+  const softCard = cn('rounded-2xl border', light ? 'bg-white border-[#0D0D0D]/10' : 'bg-[#070D1F] border-white/[0.08]')
 
   // Edit dialog state. Everything the entry holds can be corrected here: the
   // event, the artists on it, the captain, the team name and the code letter.
@@ -1078,31 +1088,200 @@ export const AdminRegistrationsPage: React.FC = () => {
     })
   }, [registrations, colleges, events, participants, gatewayFilter, collegeFilter, searchQuery])
 
-  const regsByCollege = useMemo(() => {
-    const map = new Map<string, { college: College | undefined; items: Registration[] }>()
-    filteredRegs.forEach((reg) => {
-      const existing = map.get(reg.collegeId)
-      if (existing) {
-        existing.items.push(reg)
-      } else {
-        map.set(reg.collegeId, {
-          college: colleges.find((c) => c.id === reg.collegeId),
-          items: [reg],
+  // One row per college, registered or not, so the pending ones are visible too.
+  const collegeRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return colleges
+      .filter((c) => gatewayFilter === 'all' || collegeGateway(c) === gatewayFilter)
+      .filter((c) => collegeFilter === 'all' || c.id === collegeFilter)
+      .map((college) => {
+        const items = registrations.filter((reg) => reg.collegeId === college.id)
+        const studentIds = new Set(items.flatMap((reg) => reg.participantIds))
+        const lastSubmit = items.reduce((latest, reg) => {
+          const time = new Date(reg.submittedAt).getTime()
+          return Number.isNaN(time) ? latest : Math.max(latest, time)
+        }, 0)
+        return { college, items, studentCount: studentIds.size, lastSubmit }
+      })
+      .filter((row) => {
+        if (statusFilter === 'registered' && row.items.length === 0) return false
+        if (statusFilter === 'pending' && row.items.length > 0) return false
+        if (!q) return true
+        if (row.college.name.toLowerCase().includes(q) || row.college.code.toLowerCase().includes(q)) return true
+        return row.items.some((reg) => {
+          const ev = events.find((e) => e.id === reg.eventId)
+          if (ev && (ev.title.toLowerCase().includes(q) || ev.code.toLowerCase().includes(q))) return true
+          if (reg.codeLetter.toLowerCase().includes(q)) return true
+          return reg.participantIds.some((pid) => {
+            const student = participants.find((p) => p.id === pid)
+            return Boolean(
+              student &&
+                (student.fullName.toLowerCase().includes(q) || student.chestNumber.toLowerCase().includes(q)),
+            )
+          })
         })
+      })
+      .sort(
+        (a, b) =>
+          gatewayOrder(collegeGateway(a.college)) - gatewayOrder(collegeGateway(b.college)) ||
+          a.college.code.localeCompare(b.college.code),
+      )
+  }, [colleges, registrations, events, participants, gatewayFilter, collegeFilter, statusFilter, searchQuery])
+
+  const registeredCollegeIds = useMemo(
+    () => new Set(registrations.map((reg) => reg.collegeId)),
+    [registrations],
+  )
+  const registeredCount = colleges.filter((c) => registeredCollegeIds.has(c.id)).length
+  const pendingCount = colleges.length - registeredCount
+  const registeredPercent = colleges.length > 0 ? Math.round((registeredCount / colleges.length) * 100) : 0
+  const gatewaySummary = GATEWAYS.map((gateway) => {
+    const inGateway = colleges.filter((c) => collegeGateway(c) === gateway)
+    const registered = inGateway.filter((c) => registeredCollegeIds.has(c.id)).length
+    return { gateway, total: inGateway.length, registered, pending: inGateway.length - registered }
+  })
+
+  const formatSubmitTime = (time: number) =>
+    time > 0
+      ? new Date(time).toLocaleString(undefined, {
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '—'
+
+  // The exports follow the filters on screen, so what is downloaded is what is seen.
+  const exportRows = () =>
+    collegeRows.flatMap((row) => {
+      const gateway = collegeGateway(row.college)
+      if (row.items.length === 0) {
+        return [
+          [
+            row.college.code,
+            row.college.name,
+            gateway,
+            'Not registered',
+            '0',
+            '0',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+          ],
+        ]
+      }
+      return row.items
+        .slice()
+        .sort((a, b) => new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime())
+        .map((reg) => {
+          const ev = events.find((e) => e.id === reg.eventId)
+          const names = reg.participantIds
+            .map((pid) => participants.find((p) => p.id === pid)?.fullName ?? '')
+            .filter(Boolean)
+          const chests = reg.participantIds
+            .map((pid) => participants.find((p) => p.id === pid)?.chestNumber ?? '')
+            .filter(Boolean)
+          return [
+            row.college.code,
+            row.college.name,
+            gateway,
+            'Registered',
+            String(row.items.length),
+            String(row.studentCount),
+            ev?.code ?? '',
+            ev?.title ?? '',
+            names.join(' / '),
+            chests.join(' / '),
+            reg.codeLetter,
+            formatSubmitTime(new Date(reg.submittedAt).getTime()),
+          ]
+        })
+    })
+
+  const exportCollegeWiseCsv = () => {
+    downloadCsvFile(
+      'thanafus-registration-control.csv',
+      [
+        'College Code',
+        'College',
+        'Gateway',
+        'Status',
+        'Entries',
+        'Students',
+        'Event Code',
+        'Event',
+        'Participants',
+        'Chest Numbers',
+        'Code Letter',
+        'Submitted At',
+      ],
+      exportRows(),
+    )
+    showToast('Registration control CSV downloaded')
+  }
+
+  const exportCollegeWisePdf = () => {
+    const scope =
+      gatewayFilter === 'all' ? 'All gateways' : gatewayFilter
+    const sections: PdfTableSection[] = GATEWAYS.filter(
+      (gateway) => gatewayFilter === 'all' || gateway === gatewayFilter,
+    ).map((gateway) => {
+      const rows = collegeRows.filter((row) => collegeGateway(row.college) === gateway)
+      return {
+        heading: `${gatewayShort(gateway)} — ${rows.filter((r) => r.items.length > 0).length} of ${rows.length} registered`,
+        emptyNote: 'No colleges in this view.',
+        columns: [
+          { label: 'College', width: 130 },
+          { label: 'Event', width: 120 },
+          { label: 'Participants', width: 140 },
+          { label: 'Code', width: 45 },
+          { label: 'Submitted', width: 64 },
+        ],
+        rows: rows.flatMap((row) => {
+          if (row.items.length === 0) {
+            return [[`${row.college.code} — ${row.college.name}`, 'Not registered', '', '', '']]
+          }
+          return row.items.map((reg) => {
+            const ev = events.find((e) => e.id === reg.eventId)
+            const names = reg.participantIds
+              .map((pid) => {
+                const student = participants.find((p) => p.id === pid)
+                return student ? `${student.fullName} (${student.chestNumber})` : ''
+              })
+              .filter(Boolean)
+              .join(', ')
+            return [
+              `${row.college.code} — ${row.college.name}`,
+              ev ? `${ev.code} ${ev.title}` : 'Unknown event',
+              names || `${reg.participantIds.length} participant(s)`,
+              reg.codeLetter,
+              formatSubmitTime(new Date(reg.submittedAt).getTime()),
+            ]
+          })
+        }),
       }
     })
-    return Array.from(map.values()).sort((a, b) =>
-      (a.college?.code ?? '').localeCompare(b.college?.code ?? '')
-    )
-  }, [filteredRegs, colleges])
+    const blob = buildTablePdf({
+      title: 'THANAFUS 7.0 — Registration Control',
+      subtitle: `${registeredCount} of ${colleges.length} colleges registered • ${pendingCount} pending`,
+      meta: `${scope} • ${statusFilter === 'all' ? 'All colleges' : statusFilter === 'registered' ? 'Registered only' : 'Not registered only'} • ${collegeRows.length} colleges in view`,
+      sections,
+    })
+    downloadBlob(blob, 'thanafus-registration-control.pdf')
+    showToast('Registration control PDF downloaded')
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-bold">Registration Control</h1>
-          <p className="text-xs opacity-70 mt-1">
-            Entries are approved automatically when a college registers. Search by program or filter by college to see who registered.
+        <div className="space-y-1">
+          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Admin Command</p>
+          <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Registration Control</h1>
+          <p className="text-xs leading-relaxed opacity-70">
+            Every college, what it entered and who is on each entry. Entries are approved automatically when a college registers.
           </p>
         </div>
         <button
@@ -1140,7 +1319,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                 className={cn(
                   'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
                   gatewayFilter === gw
-                    ? 'bg-[#38BDF8] text-[#090D1F]'
+                    ? 'bg-[#F4A629] text-[#0D0D0D]'
                     : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
                 )}
               >
@@ -1156,17 +1335,17 @@ export const AdminRegistrationsPage: React.FC = () => {
             onClick={() => setViewMode('by-college')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition',
-              viewMode === 'by-college' ? 'bg-[#38BDF8] text-[#090D1F]' : 'text-slate-300 hover:text-white'
+              viewMode === 'by-college' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
             )}
           >
-            By College ({regsByCollege.length})
+            By College ({registeredCount})
           </button>
           <button
             type="button"
             onClick={() => setViewMode('entries')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition',
-              viewMode === 'entries' ? 'bg-[#38BDF8] text-[#090D1F]' : 'text-slate-300 hover:text-white'
+              viewMode === 'entries' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
             )}
           >
             All Entries ({filteredRegs.length})
@@ -1185,7 +1364,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             placeholder="Search program (e.g. Qira'ath, TF-01), student name, chest no, or college..."
             className={cn(
               'w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs outline-none',
-              light ? 'bg-white border-[#0D0D0D]/15 text-[#0D0D0D]' : 'bg-[#0B1430] border-white/15 text-white'
+              light ? 'bg-white border-[#0D0D0D]/15 text-[#0D0D0D]' : 'bg-[#070D1F] border-white/15 text-white'
             )}
           />
         </div>
@@ -1204,122 +1383,236 @@ export const AdminRegistrationsPage: React.FC = () => {
         />
       </div>
 
-      {filteredRegs.length === 0 ? (
-        <div
-          className={cn(
-            'rounded-2xl border p-8 text-center text-xs opacity-75',
-            light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
-          )}
-        >
-          No registrations match your current search or filter.
-        </div>
-      ) : viewMode === 'by-college' ? (
+      {viewMode === 'by-college' ? (
         <div className="space-y-4">
-          {regsByCollege.map(({ college: col, items }) => {
-            const uniqueStudentIds = new Set(items.flatMap((r) => r.participantIds))
-            return (
-              <div
-                key={col?.id ?? items[0].collegeId}
-                className={cn(
-                  'rounded-2xl border p-5 space-y-4',
-                  light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/20'
-                )}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-current/10 pb-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#38BDF8]/15 text-[#38BDF8]">
-                        {col?.code ?? 'DSAHFZ'}
-                      </span>
-                      <span className="text-xs opacity-70">{col ? collegeGateway(col) : 'Gateway'}</span>
-                    </div>
-                    <h2 className="font-heading font-bold text-base mt-1">
-                      {col?.name ?? 'Unknown College'}
-                    </h2>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="rounded-lg bg-white/5 border border-current/10 px-2.5 py-1 font-semibold">
-                      {items.length} Program(s)
-                    </span>
-                    <span className="rounded-lg bg-[#F5A623]/15 text-[#F5A623] px-2.5 py-1 font-semibold">
-                      {uniqueStudentIds.size} Student(s)
-                    </span>
-                  </div>
+          <div className={cn(softCard, 'space-y-3 p-4')}>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="flex items-end gap-5">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Registered</p>
+                  <p className="font-heading text-2xl font-extrabold text-[#F4A629]">
+                    {registeredCount}
+                    <span className="text-sm font-bold opacity-55"> / {colleges.length}</span>
+                  </p>
                 </div>
-
-                <div className="space-y-2.5">
-                  {items.map((reg) => {
-                    const ev = events.find((e) => e.id === reg.eventId)
-                    const regParticipants = reg.participantIds
-                      .map((pid) => participants.find((p) => p.id === pid))
-                      .filter(Boolean)
-                    return (
-                      <div
-                        key={reg.id}
-                        className={cn(
-                          'rounded-xl border p-3.5 flex flex-wrap items-start justify-between gap-3',
-                          light ? 'bg-slate-50 border-[#0D0D0D]/10' : 'bg-[#090F24] border-white/10'
-                        )}
-                      >
-                        <div className="min-w-0 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-[#38BDF8]">
-                              {ev?.code ?? 'PROG'}
-                            </span>
-                            <span className="font-heading font-semibold text-sm">{ev?.title}</span>
-                            <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-white/10 text-slate-300">
-                              Code {reg.codeLetter}
-                            </span>
-                            <StatusBadge
-                              label={reg.status}
-                              variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'}
-                            />
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {regParticipants.length > 0 ? (
-                              regParticipants.map((p) => (
-                                <span
-                                  key={p!.id}
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#38BDF8]/10 border border-[#38BDF8]/20 px-2.5 py-1 text-xs"
-                                >
-                                  <span className="font-semibold">{p!.fullName}</span>
-                                  <span className="font-mono text-[11px] text-[#38BDF8]">
-                                    ({p!.chestNumber})
-                                  </span>
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-xs opacity-60">
-                                {reg.participantIds.length} participant(s)
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(reg)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-[#38BDF8]/20 text-[#38BDF8] px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                            aria-label={`Edit registration ${reg.codeLetter}`}
-                          >
-                            <Pencil className="w-3.5 h-3.5" /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteRegistration(reg.id)}
-                            className="rounded-xl bg-white/5 hover:bg-rose-500/20 text-rose-400 px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                            aria-label="Delete registration"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" /> Delete
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Pending</p>
+                  <p className="font-heading text-2xl font-extrabold">{pendingCount}</p>
                 </div>
               </div>
-            )
-          })}
+              <p className="text-[11px] opacity-60">
+                {registeredPercent}% of colleges have entered at least one item
+              </p>
+            </div>
+
+            <div className="h-2 overflow-hidden rounded-full bg-current/10">
+              <div className="h-full rounded-full bg-[#F4A629]" style={{ width: `${registeredPercent}%` }} />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {gatewaySummary.map((summary) => {
+                const percent = summary.total > 0 ? Math.round((summary.registered / summary.total) * 100) : 0
+                return (
+                  <div
+                    key={summary.gateway}
+                    className={cn(
+                      'rounded-xl border p-3',
+                      light ? 'border-[#0D0D0D]/10 bg-white' : 'border-white/10 bg-white/[0.02]',
+                    )}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="truncate text-[11px] font-bold">{gatewayShort(summary.gateway)}</p>
+                      <p className="font-mono text-[11px] font-bold text-[#F4A629]">
+                        {summary.registered}/{summary.total}
+                      </p>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-current/10">
+                      <div className="h-full rounded-full bg-[#F4A629]" style={{ width: `${percent}%` }} />
+                    </div>
+                    <p className="mt-1.5 text-[10px] opacity-55">{summary.pending} still pending</p>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {([
+                { id: 'all' as const, label: `All colleges (${colleges.length})` },
+                { id: 'registered' as const, label: `Registered (${registeredCount})` },
+                { id: 'pending' as const, label: `Not registered (${pendingCount})` },
+              ]).map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setStatusFilter(chip.id)}
+                  className={cn(
+                    'rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer',
+                    statusFilter === chip.id
+                      ? 'bg-[#F4A629] text-[#0D0D0D] shadow'
+                      : light
+                        ? 'border border-[#0D0D0D]/12 text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                        : 'border border-white/15 text-[#F5F2EA]/70 hover:bg-white/5',
+                  )}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={exportCollegeWiseCsv}
+                className={cn(
+                  'inline-flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition cursor-pointer',
+                  light
+                    ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5'
+                    : 'border-white/15 hover:bg-white/5',
+                )}
+              >
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={exportCollegeWisePdf}
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+              >
+                <FileDown className="h-3.5 w-3.5" /> Export PDF
+              </button>
+            </div>
+          </div>
+
+          {collegeRows.length === 0 ? (
+            <div className={cn(softCard, 'flex flex-col items-center gap-2 px-4 py-10 text-center')}>
+              <Users className="h-6 w-6 text-[#F4A629]" />
+              <p className="text-sm font-bold">No colleges match this view</p>
+              <p className="max-w-xs text-xs leading-relaxed opacity-65">
+                Clear the search or pick a different gateway to see the full list.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {collegeRows.map((row) => {
+                const registered = row.items.length > 0
+                return (
+                  <div key={row.college.id} className={cn(softCard, 'p-3.5 sm:p-4')}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                            {row.college.code}
+                          </span>
+                          <span className="text-[10px] font-semibold opacity-55">
+                            {gatewayShort(collegeGateway(row.college))}
+                          </span>
+                          {registered ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                              <CheckCircle2 className="h-3 w-3" /> Registered
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#E45231]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF6B4A]">
+                              <Clock className="h-3 w-3" /> Not registered
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-sm font-bold leading-snug break-words">{row.college.name}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
+                          {row.items.length} {row.items.length === 1 ? 'entry' : 'entries'}
+                        </span>
+                        <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
+                          {row.studentCount} {row.studentCount === 1 ? 'student' : 'students'}
+                        </span>
+                        <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold opacity-70">
+                          {registered ? `Last ${formatSubmitTime(row.lastSubmit)}` : 'Nothing submitted'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {registered ? (
+                      <div className="mt-2.5 space-y-1.5">
+                        {row.items.map((reg) => {
+                          const ev = events.find((e) => e.id === reg.eventId)
+                          const regParticipants = reg.participantIds
+                            .map((pid) => participants.find((p) => p.id === pid))
+                            .filter(Boolean)
+                          return (
+                            <div
+                              key={reg.id}
+                              className={cn(
+                                'rounded-xl border p-2.5',
+                                light ? 'border-[#0D0D0D]/10 bg-slate-50' : 'border-white/10 bg-white/[0.03]',
+                              )}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                  <span className="font-mono text-[11px] font-bold text-[#F4A629]">
+                                    {ev?.code ?? 'PROG'}
+                                  </span>
+                                  <span className="text-xs font-semibold">{ev?.title ?? 'Unknown event'}</span>
+                                  <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono text-[10px]">
+                                    Code {reg.codeLetter}
+                                  </span>
+                                  <StatusBadge
+                                    label={reg.status}
+                                    variant={
+                                      reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'
+                                    }
+                                  />
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEdit(reg)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#F4A629]/40 px-2 py-1 text-[10px] font-semibold text-[#F4A629] cursor-pointer"
+                                    aria-label={`Edit registration ${reg.codeLetter}`}
+                                  >
+                                    <Pencil className="h-3 w-3" /> Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteRegistration(reg.id)}
+                                    className="rounded-lg p-1 text-[#FF6B4A] transition hover:bg-[#FF6B4A]/10 cursor-pointer"
+                                    aria-label="Delete registration"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                {regParticipants.length > 0 ? (
+                                  regParticipants.map((p) => (
+                                    <span
+                                      key={p!.id}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-[#F4A629]/25 bg-[#F4A629]/10 px-1.5 py-0.5 text-[11px]"
+                                    >
+                                      <span className="font-semibold">{p!.fullName}</span>
+                                      <span className="font-mono text-[10px] text-[#F4A629]">{p!.chestNumber}</span>
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className="text-[11px] opacity-60">
+                                    {reg.participantIds.length} participant(s)
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-[11px] opacity-55">
+                        No entries yet. The roster has{' '}
+                        {participants.filter((p) => p.collegeId === row.college.id).length} member(s) ready to enter.
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -1335,12 +1628,12 @@ export const AdminRegistrationsPage: React.FC = () => {
                 key={reg.id}
                 className={cn(
                   'rounded-2xl border p-5 flex flex-wrap items-start justify-between gap-4',
-                  light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+                  light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#070D1F] border-white/[0.08]'
                 )}
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-[#38BDF8]">Code {reg.codeLetter}</span>
+                    <span className="font-mono text-xs text-[#F4A629]">Code {reg.codeLetter}</span>
                     <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">{gw}</span>
                     <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
                   </div>
@@ -1355,10 +1648,10 @@ export const AdminRegistrationsPage: React.FC = () => {
                       regParticipants.map((p) => (
                         <span
                           key={p!.id}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#38BDF8]/10 border border-[#38BDF8]/20 px-2.5 py-1 text-xs"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4A629]/10 border border-[#F4A629]/25 px-2.5 py-1 text-xs"
                         >
                           <span className="font-semibold">{p!.fullName}</span>
-                          <span className="font-mono text-[11px] text-[#38BDF8]">({p!.chestNumber})</span>
+                          <span className="font-mono text-[11px] text-[#F4A629]">({p!.chestNumber})</span>
                         </span>
                       ))
                     ) : (
@@ -1370,7 +1663,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openEdit(reg)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#38BDF8]/20 text-[#38BDF8] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#F4A629]/40 text-[#F4A629] px-3 py-1.5 text-xs font-semibold cursor-pointer"
                     aria-label={`Edit registration ${reg.codeLetter}`}
                   >
                     <Pencil className="w-3.5 h-3.5" /> Edit
@@ -1438,7 +1731,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                       onClick={() => toggleEditParticipant(p.id)}
                       className={cn(
                         'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs cursor-pointer',
-                        selected ? 'bg-[#38BDF8]/20 text-[#38BDF8]' : 'hover:bg-current/5',
+                        selected ? 'border border-[#F4A629]/40 text-[#F4A629]' : 'hover:bg-current/5',
                       )}
                     >
                       <span className="min-w-0 truncate">
