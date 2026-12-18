@@ -150,6 +150,10 @@ export const cellTimes = (
     const aStart = a.placement?.startTime ? minutesOf(a.placement.startTime) : Number.MAX_SAFE_INTEGER
     const bStart = b.placement?.startTime ? minutesOf(b.placement.startTime) : Number.MAX_SAFE_INTEGER
     if (aStart !== bStart) return aStart - bStart
+    // Same start: the run order the admin set wins.
+    const aSeq = a.sequence ?? Number.MAX_SAFE_INTEGER
+    const bSeq = b.sequence ?? Number.MAX_SAFE_INTEGER
+    if (aSeq !== bSeq) return aSeq - bSeq
     const byPriority = priorityOf(a) - priorityOf(b)
     if (byPriority !== 0) return byPriority
     return a.title.localeCompare(b.title)

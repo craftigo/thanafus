@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { AlertTriangle, Check, CheckCircle2, Clock, MapPin, Plus, Trash2, Users } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, MapPin, Plus, Trash2, Users } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useFestStore } from '@/store/useFestStore'
@@ -29,6 +29,16 @@ interface Pick {
   start: string
   minutes: number
   venueId: string
+}
+
+interface BlockRow {
+  id: string
+  title: string
+  subtitle: string
+  start: string
+  minutes: number
+  venueId: string
+  isCustom: boolean
 }
 
 interface CustomRow {
@@ -67,13 +77,16 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     Math.max(1, venueOptions(settings, initialGateway).length),
   )
   const [customs, setCustoms] = useState<CustomRow[]>([])
+  const [stageNames, setStageNames] = useState<Record<string, string>>({})
+  const [order, setOrder] = useState<string[]>([])
+  const [activeStage, setActiveStage] = useState('')
   const [college, setCollege] = useState('all')
   const [query, setQuery] = useState('')
 
   const gatewayVenues = venueOptions(settings, gateway)
   // The stages this block runs on: the venues he already has, plus any extra
   // stages he asks for here. New ones are created when the wizard is saved.
-  const offered = [
+  const baseStages = [
     ...gatewayVenues,
     ...Array.from({ length: Math.max(0, stageCount - gatewayVenues.length) }, (_, index) => ({
       id: `new-stage-${gatewayVenues.length + index + 1}`,
@@ -81,6 +94,11 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
       gateways: [gateway],
     })),
   ].slice(0, Math.max(1, stageCount))
+  // He names the stages himself; a name he has not touched keeps the venue's own.
+  const offered = baseStages.map((venue) => ({
+    ...venue,
+    name: stageNames[venue.id]?.trim() ? (stageNames[venue.id] as string) : venue.name,
+  }))
   const gatewayPrograms = programs.filter((program) => program.gateway === gateway)
   const colleges = Array.from(new Set(gatewayPrograms.map((program) => program.collegeName))).sort()
   const visible = gatewayPrograms.filter((program) => {
@@ -107,6 +125,9 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   }
 
   const toggle = (program: FestProgram) => {
+    setOrder((current) =>
+      current.includes(program.id) ? current.filter((id) => id !== program.id) : [...current, program.id],
+    )
     setPicks((current) => {
       if (current[program.id]) {
         const next = { ...current }
@@ -125,22 +146,34 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     })
   }
 
-  const addCustom = () =>
+  const addCustom = () => {
+    const id = `custom-${Date.now()}-${customs.length}`
     setCustoms((current) => [
       ...current,
-      {
-        id: `custom-${Date.now()}-${current.length}`,
-        title: '',
-        start: nextFreeStart(),
-        minutes: 30,
-        venueId: offered[0]?.id ?? '',
-      },
+      { id, title: '', start: nextFreeStart(), minutes: 30, venueId: offered[0]?.id ?? '' },
     ])
+    setOrder((current) => [...current, id])
+  }
+
+  const moveOrder = (id: string, direction: -1 | 1) =>
+    setOrder((current) => {
+      const index = current.indexOf(id)
+      const target = index + direction
+      if (index < 0 || target < 0 || target >= current.length) return current
+      const next = [...current]
+      const swap = next[target]
+      next[target] = next[index]
+      next[index] = swap
+      return next
+    })
 
   const setCustom = (id: string, patch: Partial<CustomRow>) =>
     setCustoms((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 
-  const removeCustom = (id: string) => setCustoms((current) => current.filter((row) => row.id !== id))
+  const removeCustom = (id: string) => {
+    setCustoms((current) => current.filter((row) => row.id !== id))
+    setOrder((current) => current.filter((each) => each !== id))
+  }
 
   const setPick = (programId: string, patch: Partial<Pick>) =>
     setPicks((current) => ({ ...current, [programId]: { ...current[programId], ...patch } }))
@@ -170,6 +203,36 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     offered.find((venue) => venue.id === id)?.name ??
     id
   const filledCustoms = customs.filter((row) => row.title.trim().length > 0)
+  const blockRows: BlockRow[] = order
+    .map((id) => {
+      const program = chosen.find((each) => each.id === id)
+      if (program) {
+        const pick = picks[id]
+        return {
+          id,
+          title: program.title,
+          subtitle: `${program.collegeName} · ${program.categoryGroup} · ${program.type}`,
+          start: pick.start,
+          minutes: pick.minutes,
+          venueId: pick.venueId,
+          isCustom: false,
+        }
+      }
+      const row = customs.find((each) => each.id === id && each.title.trim().length > 0)
+      if (row) {
+        return {
+          id,
+          title: row.title,
+          subtitle: 'Custom program, not a college entry',
+          start: row.start,
+          minutes: row.minutes,
+          venueId: row.venueId,
+          isCustom: true,
+        }
+      }
+      return null
+    })
+    .filter((row): row is BlockRow => row !== null)
   const customPreview: FestProgram[] = filledCustoms.map((row) => ({
     id: row.id,
     title: row.title,
@@ -199,6 +262,9 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     setStep(1)
     setPicks({})
     setCustoms([])
+    setOrder([])
+    setStageNames({})
+    setActiveStage('')
     setCollege('all')
     setQuery('')
   }
@@ -217,11 +283,16 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         `venue-${gatewayShort(gateway).replace(/\s+/g, '').toLowerCase()}-${venue.id.split('-').pop()}-${Date.now()}`,
       )
     }
-    if (created.length > 0) {
+    const renamedVenues = settings.venues.map((venue) => {
+      const typed = stageNames[venue.id]?.trim()
+      return typed && typed !== venue.name ? { ...venue, name: typed } : venue
+    })
+    const namedVenuesChanged = renamedVenues.some((venue, index) => venue !== settings.venues[index])
+    if (created.length > 0 || namedVenuesChanged) {
       setScheduleSettings({
         ...settings,
         venues: [
-          ...settings.venues,
+          ...renamedVenues,
           ...created.map((venue) => ({
             id: idMap.get(venue.id) ?? venue.id,
             name: venue.name,
@@ -240,6 +311,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         placement: { slot, venueId: resolve(pick.venueId), startTime: pick.start },
         pinnedSlot: slot,
         isLocked: true,
+        sequence: order.indexOf(program.id) + 1,
       })
     }
     for (const row of filledCustoms) {
@@ -256,6 +328,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         placement: { slot, venueId: resolve(row.venueId), startTime: row.start },
         pinnedSlot: slot,
         isLocked: true,
+        sequence: order.indexOf(row.id) + 1,
         status: 'Draft',
       })
     }
@@ -583,9 +656,28 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 className={cn(field, 'w-20')}
               />
               <span className="text-[11px] opacity-60">
-                {offered.length} stage{offered.length === 1 ? '' : 's'}:{' '}
-                {offered.map((venue) => venue.name).join(' · ')}
+                {offered.length} stage{offered.length === 1 ? '' : 's'} in this block
               </span>
+            </div>
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Stage names</p>
+              {offered.map((venue) => (
+                <div key={venue.id} className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={stageNames[venue.id] ?? venue.name}
+                    onChange={(event) =>
+                      setStageNames((current) => ({ ...current, [venue.id]: event.target.value }))
+                    }
+                    aria-label={`Stage name ${venue.name}`}
+                    className={cn(field, 'min-w-[180px] flex-1')}
+                  />
+                  {venue.id.startsWith('new-stage-') && (
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#F4A629]">
+                      New stage
+                    </span>
+                  )}
+                </div>
+              ))}
             </div>
             <div className="space-y-2">
               {chosen.map((program) => {
@@ -635,7 +727,59 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
         {step === 4 && (
           <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(4, 'Custom programs', 'Add anything that is not in the college list: an inauguration, a guest item, a break. Each one gets its own time, length and stage.')}
+            {stepTitle(4, 'Custom programs and run order', 'Set the order the block runs in, and add anything that is not in the college list: an inauguration, a guest item, a break.')}
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide opacity-60">Run order</p>
+              {blockRows.length === 0 && (
+                <p className="text-xs opacity-60">Nothing to order yet. Pick programs in step 2 first.</p>
+              )}
+              {blockRows.map((row, index) => (
+                <div
+                  key={row.id}
+                  className={cn(softCard, 'flex flex-wrap items-center justify-between gap-2 p-2.5')}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#F4A629] text-[11px] font-black text-[#0D0D0D]">
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{row.title}</p>
+                      <p className="text-[11px] opacity-60">
+                        {row.start} – {clockOf(minutesOf(row.start) + row.minutes)} ·{' '}
+                        {venueName(row.venueId)}
+                        {row.isCustom ? ' · Custom' : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveOrder(row.id, -1)}
+                      disabled={index === 0}
+                      aria-label={`Move ${row.title} earlier`}
+                      className={cn(
+                        'rounded-lg border p-1.5 cursor-pointer disabled:opacity-30',
+                        light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                      )}
+                    >
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveOrder(row.id, 1)}
+                      disabled={index === blockRows.length - 1}
+                      aria-label={`Move ${row.title} later`}
+                      className={cn(
+                        'rounded-lg border p-1.5 cursor-pointer disabled:opacity-30',
+                        light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                      )}
+                    >
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
             <div className="space-y-2">
               {customs.map((row, index) => (
                 <div key={row.id} className={cn(softCard, 'space-y-2 p-3')}>
@@ -754,34 +898,56 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
             )}
 
             <div className="space-y-2">
-              {chosen.map((program, index) => {
-                const pick = picks[program.id]
-                return (
-                  <div
-                    key={program.id}
-                    className={cn(softCard, 'flex flex-wrap items-center justify-between gap-2 p-3')}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold">
-                        #{index + 1} · {program.title}
-                      </p>
-                      <p className="text-[11px] opacity-65">
-                        {program.collegeName} · {program.categoryGroup} · {program.type}
-                      </p>
+              <p className="text-[11px] font-bold uppercase tracking-wide opacity-60">By stage</p>
+              <div className="flex flex-wrap gap-2">
+                {offered.map((venue) => {
+                  const count = blockRows.filter((row) => row.venueId === venue.id).length
+                  const active = (activeStage || offered[0]?.id) === venue.id
+                  return (
+                    <button
+                      key={venue.id}
+                      type="button"
+                      onClick={() => setActiveStage(venue.id)}
+                      className={cn(
+                        'rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer',
+                        active
+                          ? 'bg-[#38BDF8] text-[#090D1F]'
+                          : light
+                            ? 'border border-[#0D0D0D]/15'
+                            : 'border border-white/15',
+                      )}
+                    >
+                      {venue.name} ({count})
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="space-y-2">
+                {blockRows.filter((row) => row.venueId === (activeStage || offered[0]?.id)).length === 0 && (
+                  <p className="text-xs opacity-60">No program on this stage in this block.</p>
+                )}
+                {blockRows
+                  .filter((row) => row.venueId === (activeStage || offered[0]?.id))
+                  .sort((a, b) => minutesOf(a.start) - minutesOf(b.start))
+                  .map((row) => (
+                    <div
+                      key={row.id}
+                      className={cn(softCard, 'flex flex-wrap items-center justify-between gap-2 p-3')}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{row.title}</p>
+                        <p className="text-[11px] opacity-65">{row.subtitle}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="inline-flex items-center gap-1 opacity-80">
+                          <Clock className="h-3 w-3" /> {row.start} –{' '}
+                          {clockOf(minutesOf(row.start) + row.minutes)} ({row.minutes} min)
+                        </span>
+                        {row.isCustom && <StatusBadge label="Custom" variant="gold" />}
+                      </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1 opacity-80">
-                        <Clock className="h-3 w-3" /> {pick.start} –{' '}
-                        {clockOf(minutesOf(pick.start) + pick.minutes)} ({pick.minutes} min)
-                      </span>
-                      <span className="inline-flex items-center gap-1 opacity-80">
-                        <MapPin className="h-3 w-3" /> {venueName(pick.venueId)}
-                      </span>
-                      {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
-                    </div>
-                  </div>
-                )
-              })}
+                  ))}
+              </div>
             </div>
 
             {customPreview.length > 0 && (

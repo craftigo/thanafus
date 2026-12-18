@@ -382,6 +382,8 @@ export interface FestProgram {
   pinnedSlot: SlotNumber | null
   /** Locked programs keep their exact slot and venue when the day is re-run. */
   isLocked: boolean
+  /** The run order the admin set inside a block, 1 first. */
+  sequence?: number
   status: ProgramStatus
   notes?: string
 }
