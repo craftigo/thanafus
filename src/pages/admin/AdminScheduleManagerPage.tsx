@@ -20,25 +20,22 @@ import { Modal } from '@/components/ui/Modal'
 import { ScheduleWizard } from './ScheduleWizard'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
-  UNIT_MINUTES,
-  cellLoad,
+  clockOf,
   dateLabelOf,
   minutesOf,
   detectProgramConflicts,
   gatewayDay,
-  cellTimes,
-  slotCapacity,
-  slotLabel,
-  slotWindow,
+  normaliseSettings,
+  stageLoad,
+  stageTimes,
   venueOptions,
   type ScheduleSettings,
-  type SlotSetting,
   type UnscheduledProgram,
   type VenueSetting,
 } from '@/lib/scheduleEngine'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
-import type { FestProgram, ProgramCategoryGroup, ProgramType, SlotNumber } from '@/types'
+import type { FestProgram, ProgramCategoryGroup, ProgramType } from '@/types'
 
 const CATEGORY_GROUPS: ProgramCategoryGroup[] = ['Juniors', 'Seniors', 'General']
 const PROGRAM_TYPES: ProgramType[] = ['Gateway', 'Individual', 'Group', 'Custom']
@@ -51,7 +48,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
   const autoSchedulePrograms = useFestStore((s) => s.autoSchedulePrograms)
   const moveProgram = useFestStore((s) => s.moveProgram)
-  const unpinProgram = useFestStore((s) => s.unpinProgram)
   const updateProgram = useFestStore((s) => s.updateProgram)
   const deleteProgram = useFestStore((s) => s.deleteProgram)
   const addProgram = useFestStore((s) => s.addProgram)
@@ -63,7 +59,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const [search, setSearch] = useState('')
 
   const [placing, setPlacing] = useState<FestProgram | null>(null)
-  const [placeSlot, setPlaceSlot] = useState<SlotNumber>(1)
+  const [placeStart, setPlaceStart] = useState('09:00')
   const [placeVenue, setPlaceVenue] = useState('')
   const [placeLock, setPlaceLock] = useState(true)
 
@@ -82,8 +78,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
 
   const openSettings = () => {
     setDraft({
+      ...normaliseSettings(settings),
       gatewayDates: { ...settings.gatewayDates },
-      slots: settings.slots.map((slot) => ({ ...slot })),
       venues: settings.venues.map((venue) => ({ ...venue })),
     })
     setSettingsOpen(true)
@@ -96,12 +92,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
         ...current.gatewayDates,
         [each]: { isoDate, dateLabel: isoDate ? dateLabelOf(isoDate) : 'Day' },
       },
-    }))
-
-  const setDraftSlot = (slot: number, patch: Partial<SlotSetting>) =>
-    setDraft((current) => ({
-      ...current,
-      slots: current.slots.map((each) => (each.slot === slot ? { ...each, ...patch } : each)),
     }))
 
   const setDraftVenue = (venueId: string, patch: Partial<VenueSetting>) =>
@@ -168,7 +158,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   }
 
   const placed = gatewayPrograms.filter((program) => program.placement !== null)
-  const pinned = gatewayPrograms.filter((program) => program.pinnedSlot !== null)
+  const locked = gatewayPrograms.filter((program) => program.isLocked && program.placement !== null)
   const autoScheduled = placed.filter((program) => !program.isLocked)
   const clashCount = Array.from(conflicts.values())
     .flat()
@@ -184,18 +174,14 @@ export const AdminScheduleManagerPage: React.FC = () => {
 
   const openPlaceModal = (program: FestProgram) => {
     setPlacing(program)
-    setPlaceSlot(program.placement?.slot ?? program.pinnedSlot ?? 1)
+    setPlaceStart(program.placement?.startTime ?? settings.dayStart)
     setPlaceVenue(program.placement?.venueId ?? gatewayVenues[0]?.id ?? '')
-    setPlaceLock(program.isLocked || program.pinnedSlot !== null)
+    setPlaceLock(program.isLocked)
   }
 
   const savePlacement = () => {
     if (!placing || !placeVenue) return
-    moveProgram(
-      placing.id,
-      { slot: placeSlot, venueId: placeVenue, startTime: placing.placement?.startTime },
-      placeLock,
-    )
+    moveProgram(placing.id, { venueId: placeVenue, startTime: placeStart }, placeLock)
     setPlacing(null)
   }
 
@@ -271,7 +257,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
-          {program.pinnedSlot !== null && <StatusBadge label="Pinned" variant="terracotta" />}
           {program.isLocked && <StatusBadge label="Locked" variant="gold" />}
           {clash && (
             <span
@@ -303,18 +288,9 @@ export const AdminScheduleManagerPage: React.FC = () => {
             onClick={() => openPlaceModal(program)}
             className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] font-semibold cursor-pointer hover:border-current/50"
           >
-            <MapPin className="h-3 w-3" /> Pin / Move
+            <MapPin className="h-3 w-3" /> Move
           </button>
-          {program.pinnedSlot !== null && (
-            <button
-              type="button"
-              onClick={() => unpinProgram(program.id)}
-              className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] cursor-pointer hover:border-current/50"
-            >
-              <Unlock className="h-3 w-3" /> Unpin
-            </button>
-          )}
-          {program.pinnedSlot === null && program.isLocked && (
+          {program.isLocked && (
             <button
               type="button"
               onClick={() => updateProgram(program.id, { isLocked: false })}
@@ -323,7 +299,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
               <Unlock className="h-3 w-3" /> Unlock
             </button>
           )}
-          {program.pinnedSlot === null && !program.isLocked && program.placement && (
+          {!program.isLocked && program.placement && (
             <button
               type="button"
               onClick={() => updateProgram(program.id, { isLocked: true })}
@@ -354,7 +330,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold sm:text-3xl">Schedule Manager</h1>
           <p className={cn('mt-1 text-sm', muted)}>
-            Pin the first-run items, auto-fill the rest of the day, then publish.
+            Place the first-run items, auto-fill the rest of the day, then publish.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -433,14 +409,14 @@ export const AdminScheduleManagerPage: React.FC = () => {
           to="/admin/schedule"
           className={cn('ml-auto inline-flex items-center gap-1 text-xs font-semibold', muted)}
         >
-          Slot timetable <ArrowRight className="h-3.5 w-3.5" />
+          Event timetable <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
 
-      <div className={cn('grid gap-3 rounded-2xl border p-4 sm:grid-cols-3 lg:grid-cols-6', panel)}>
+      <div className={cn('grid grid-cols-2 gap-3 rounded-2xl border p-4 sm:grid-cols-3 lg:grid-cols-6', panel)}>
         {[
           { label: 'Total', value: gatewayPrograms.length },
-          { label: 'Pinned', value: pinned.length },
+          { label: 'Locked', value: locked.length },
           { label: 'Auto-scheduled', value: autoScheduled.length },
           { label: 'Conflicts', value: clashCount },
           { label: 'Draft', value: gatewayPrograms.length - published.length },
@@ -509,58 +485,40 @@ export const AdminScheduleManagerPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {settings.slots.map((meta) => {
-          const inSlot = gatewayPrograms.filter(
-            (program) => program.placement?.slot === meta.slot && matchesFilters(program),
+      <div
+        className="grid gap-4"
+        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}
+      >
+        {gatewayVenues.map((venue) => {
+          const onStage = gatewayPrograms.filter(
+            (program) => program.placement?.venueId === venue.id && matchesFilters(program),
           )
+          const times = stageTimes(onStage, settings)
+          const cards = [...onStage].sort(
+            (a, b) => (times.get(a.id)?.position ?? 0) - (times.get(b.id)?.position ?? 0),
+          )
+          const load = stageLoad(cards)
+          const opens = times.get(cards[0]?.id ?? '')?.start
+          const lastEnd = cards
+            .map((program) => times.get(program.id)?.end ?? '')
+            .sort()
+            .pop()
           return (
-            <div key={meta.slot} className={cn('rounded-2xl border p-4 space-y-3', panel)}>
+            <div key={venue.id} className={cn('rounded-2xl border p-4 space-y-3', panel)}>
               <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-heading text-base font-bold">{meta.label}</h2>
-                <span className={cn('text-[11px]', muted)}>
-                  {meta.start} – {meta.end}
+                <h2 className="font-heading text-base font-bold">{venue.name}</h2>
+                <span className={cn('text-[10px] font-mono', muted)}>
+                  {cards.length} · {Math.floor(load / 60)}h{String(load % 60).padStart(2, '0')}
                 </span>
               </div>
-              {gatewayVenues.map((venue) => {
-                const times = cellTimes(
-                  inSlot.filter((program) => program.placement?.venueId === venue.id),
-                  meta.slot,
-                  settings,
-                )
-                const cards = inSlot
-                  .filter((program) => program.placement?.venueId === venue.id)
-                  .sort((a, b) => (times.get(a.id)?.position ?? 0) - (times.get(b.id)?.position ?? 0))
-                const load = cellLoad(cards)
-                return (
-                  <div
-                    key={venue.id}
-                    className={cn(
-                      'rounded-xl border p-3 space-y-2',
-                      light ? 'border-[#0D0D0D]/10' : 'border-[#38BDF8]/12',
-                    )}
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className={cn('text-[11px] font-semibold uppercase tracking-wide', muted)}>
-                        {venue.name}
-                      </p>
-                      <span
-                        className={cn(
-                          'text-[10px] font-mono',
-                          load > slotCapacity(settings, meta.slot) ? 'text-[#FF4D2E]' : muted,
-                        )}
-                      >
-                        {cards.length} · {load}/{slotCapacity(settings, meta.slot)}
-                      </span>
-                    </div>
-                    {cards.length === 0 ? (
-                      <p className={cn('text-[11px]', muted)}>Free</p>
-                    ) : (
-                      cards.map((program) => renderCard(program, times.get(program.id)))
-                    )}
-                  </div>
-                )
-              })}
+              <p className={cn('text-[10px] uppercase tracking-wide', muted)}>
+                {cards.length === 0 ? 'Free all day' : `${opens} – ${lastEnd}`}
+              </p>
+              {cards.length === 0 ? (
+                <p className={cn('text-[11px]', muted)}>Nothing on this stage yet</p>
+              ) : (
+                cards.map((program) => renderCard(program, times.get(program.id)))
+              )}
             </div>
           )
         })}
@@ -572,13 +530,13 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <span className={cn('text-[11px]', muted)}>{unplaced.length} not placed</span>
         </div>
         {unplaced.length === 0 && lastRun.length === 0 ? (
-          <p className={cn('text-xs', muted)}>Every program in this gateway has a slot and a venue.</p>
+          <p className={cn('text-xs', muted)}>Every program in this gateway has a stage and a time.</p>
         ) : (
           <div className="space-y-2">
             {unplaced.map((program) => {
               const reason =
                 lastRun.find((entry) => entry.programId === program.id)?.reason ??
-                'Not placed yet: pin it to a slot or run Auto-Schedule Day'
+                'Not placed yet: give it a stage and a time, or run Auto-Schedule Day'
               return (
                 <div
                   key={program.id}
@@ -596,7 +554,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                     onClick={() => openPlaceModal(program)}
                     className="rounded-lg border border-[#F4A629]/60 px-2.5 py-1 text-[11px] font-semibold text-[#F4A629] cursor-pointer"
                   >
-                    Pin to a slot
+                    Place it
                   </button>
                 </div>
               )
@@ -615,8 +573,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
       <Modal
         open={placing !== null}
         onClose={() => setPlacing(null)}
-        title={placing ? `Pin / move: ${placing.title}` : 'Pin / move'}
-        subtitle={placing ? `${placing.collegeName} · ${slotLabel(settings, placeSlot)}` : undefined}
+        title={placing ? `Move: ${placing.title}` : 'Move'}
+        subtitle={placing ? `${placing.collegeName} · ${placeStart}` : undefined}
         light={light}
         sheetOnMobile
         footer={
@@ -640,27 +598,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
       >
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wide">Time slot</p>
-            <div className="flex flex-wrap gap-2">
-              {settings.slots.map((meta) => (
-                <button
-                  key={meta.slot}
-                  type="button"
-                  onClick={() => setPlaceSlot(meta.slot)}
-                  className={cn(
-                    'rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer',
-                    placeSlot === meta.slot
-                      ? 'bg-[#38BDF8] text-[#090D1F]'
-                      : 'border border-current/25',
-                  )}
-                >
-                  {meta.label} · {slotWindow(settings, meta.slot)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wide">Venue</p>
+            <p className="text-xs font-semibold uppercase tracking-wide">Stage</p>
             <div className="flex flex-wrap gap-2">
               {gatewayVenues.map((venue) => (
                 <button
@@ -677,13 +615,35 @@ export const AdminScheduleManagerPage: React.FC = () => {
               ))}
             </div>
           </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="place-start">
+              Start time
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="place-start"
+                type="time"
+                value={placeStart}
+                onChange={(event) => setPlaceStart(event.target.value)}
+                className={field}
+              />
+              <span className={cn('text-[11px]', muted)}>
+                ends{' '}
+                {clockOf(
+                  minutesOf(placeStart) +
+                    (placing?.durationMinutes ?? (placing?.durationSlots ?? 1) * 30),
+                )}{' '}
+                · day runs {settings.dayStart} – {settings.dayEnd}
+              </span>
+            </div>
+          </div>
           <label className="flex items-center gap-2 text-xs font-semibold">
             <input
               type="checkbox"
               checked={placeLock}
               onChange={(event) => setPlaceLock(event.target.checked)}
             />
-            Lock this placement (keeps it here when the day is re-run)
+            Lock this placement (keeps its stage and time when the day is re-run)
           </label>
         </div>
       </Modal>
@@ -808,7 +768,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         title="Schedule settings"
-        subtitle="Gateway dates, slot times and the venues the timetable can use"
+        subtitle="Gateway dates, the day window and the stages the timetable can use"
         light={light}
         maxWidth="max-w-3xl"
         sheetOnMobile
@@ -854,36 +814,31 @@ export const AdminScheduleManagerPage: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide">Time slots</p>
-            {draft.slots.map((each) => (
-              <div key={each.slot} className="flex flex-wrap items-center gap-2">
-                <input
-                  value={each.label}
-                  onChange={(event) => setDraftSlot(each.slot, { label: event.target.value })}
-                  aria-label={`Slot ${each.slot} name`}
-                  className={cn(field, 'w-44')}
-                />
-                <input
-                  type="time"
-                  value={each.start}
-                  onChange={(event) => setDraftSlot(each.slot, { start: event.target.value })}
-                  aria-label={`Slot ${each.slot} start`}
-                  className={field}
-                />
-                <span className={cn('text-xs', muted)}>to</span>
-                <input
-                  type="time"
-                  value={each.end}
-                  onChange={(event) => setDraftSlot(each.slot, { end: event.target.value })}
-                  aria-label={`Slot ${each.slot} end`}
-                  className={field}
-                />
-                <span className={cn('text-[11px]', muted)}>
-                  {Math.max(1, Math.floor((minutesOf(each.end) - minutesOf(each.start)) / UNIT_MINUTES))}{' '}
-                  units
-                </span>
-              </div>
-            ))}
+            <p className="text-xs font-semibold uppercase tracking-wide">Day window</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="time"
+                value={draft.dayStart}
+                onChange={(event) => setDraft((current) => ({ ...current, dayStart: event.target.value }))}
+                aria-label="Day starts at"
+                className={field}
+              />
+              <span className={cn('text-xs', muted)}>to</span>
+              <input
+                type="time"
+                value={draft.dayEnd}
+                onChange={(event) => setDraft((current) => ({ ...current, dayEnd: event.target.value }))}
+                aria-label="Day ends at"
+                className={field}
+              />
+              <span className={cn('text-[11px]', muted)}>
+                {Math.max(0, minutesOf(draft.dayEnd) - minutesOf(draft.dayStart))} minutes to fill
+              </span>
+            </div>
+            <p className={cn('text-[11px]', muted)}>
+              Auto-Schedule fills this window across every stage of the day. A program placed outside
+              it keeps its own time.
+            </p>
           </div>
 
           <div className="space-y-2">

@@ -356,10 +356,12 @@ export type ProgramStatus = 'Draft' | 'Published'
 export type SlotNumber = 1 | 2 | 3
 
 export interface ProgramPlacement {
-  slot: SlotNumber
+  /** The stage this program runs on. */
   venueId: string
   /** The exact start the admin set for this program, e.g. '14:15'. */
   startTime?: string
+  /** Left over from the old three-slot day; saved programs may still carry it. */
+  slot?: SlotNumber
 }
 
 export interface FestProgram {
@@ -378,9 +380,9 @@ export interface FestProgram {
   /** The program's own length in minutes, when the admin set one. */
   durationMinutes?: number
   placement: ProgramPlacement | null
-  /** A slot the admin pinned this program to before auto-scheduling. */
+  /** Left over from the old three-slot day; nothing reads it now. */
   pinnedSlot: SlotNumber | null
-  /** Locked programs keep their exact slot and venue when the day is re-run. */
+  /** Locked programs keep their exact stage and time when the day is re-run. */
   isLocked: boolean
   /** The run order the admin set inside a block, 1 first. */
   sequence?: number

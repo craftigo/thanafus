@@ -6,19 +6,18 @@ import { useFestStore } from '@/store/useFestStore'
 import {
   UNIT_MINUTES,
   clockOf,
+  dayWindow,
   detectProgramConflicts,
   gatewayDay,
   minutesOf,
-  slotLabel,
-  slotMeta,
   venueOptions,
 } from '@/lib/scheduleEngine'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
-import type { FestProgram, ProgramPlacement, SlotNumber } from '@/types'
+import type { FestProgram, ProgramPlacement } from '@/types'
 
 const STEPS = [
-  { n: 1 as const, label: 'Date', short: 'Date', hint: 'Day and slot' },
+  { n: 1 as const, label: 'Date', short: 'Date', hint: 'Which day' },
   { n: 2 as const, label: 'Times', short: 'Times', hint: 'Per program' },
   { n: 3 as const, label: 'Stages', short: 'Stages', hint: 'Count and assign' },
   { n: 4 as const, label: 'Custom', short: 'Custom', hint: 'Extra items' },
@@ -73,7 +72,6 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [gateway, setGateway] = useState(initialGateway)
   const [date, setDate] = useState(gatewayDay(settings, initialGateway).isoDate)
-  const [slot, setSlot] = useState<SlotNumber>(settings.slots[0]?.slot ?? 1)
   const [picks, setPicks] = useState<Record<string, Pick>>({})
   const [stages, setStages] = useState<Array<{ id: string; name: string }>>(() =>
     venueOptions(settings, initialGateway).map((venue) => ({ id: venue.id, name: venue.name })),
@@ -83,7 +81,6 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const [order, setOrder] = useState<string[]>([])
   const [activeStage, setActiveStage] = useState('')
   const [autoAfter, setAutoAfter] = useState(true)
-  const [college, setCollege] = useState('all')
   const [query, setQuery] = useState('')
 
   // The stages this block runs on: the venues he already has, plus any extra
@@ -95,18 +92,17 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     gateways: [gateway],
   }))
   const gatewayPrograms = programs.filter((program) => program.gateway === gateway)
-  const colleges = Array.from(new Set(gatewayPrograms.map((program) => program.collegeName))).sort()
+  // Step 2 lists the day's programs themselves, not the colleges: search narrows it.
   const visible = gatewayPrograms.filter((program) => {
-    if (college !== 'all' && program.collegeName !== college) return false
     const needle = query.trim().toLowerCase()
     if (needle && !`${program.title} ${program.collegeName}`.toLowerCase().includes(needle)) return false
     return true
   })
 
   const chosen = gatewayPrograms.filter((program) => picks[program.id])
-  const meta = slotMeta(settings, slot)
-  const windowStart = meta ? minutesOf(meta.start) : 9 * 60
-  const windowEnd = meta ? minutesOf(meta.end) : 12 * 60
+  const day = dayWindow(settings)
+  const windowStart = day.start
+  const windowEnd = day.end
 
   const defaultVenueId = offered[0]?.id ?? ''
 
@@ -249,13 +245,13 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const preview = gatewayPrograms.map((program) => {
     const pick = picks[program.id]
     if (!pick) return program
-    const placement: ProgramPlacement = { slot, venueId: pick.venueId, startTime: pick.start }
+    const placement: ProgramPlacement = { venueId: pick.venueId, startTime: pick.start }
     return {
       ...program,
       placement,
       durationMinutes: pick.minutes,
       durationSlots: Math.max(1, Math.ceil(pick.minutes / UNIT_MINUTES)),
-      pinnedSlot: slot,
+      pinnedSlot: null,
       isLocked: true,
     }
   })
@@ -304,8 +300,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     registeredParticipants: [],
     durationSlots: Math.max(1, Math.ceil(row.minutes / UNIT_MINUTES)),
     durationMinutes: row.minutes,
-    placement: { slot, venueId: row.venueId, startTime: row.start },
-    pinnedSlot: slot,
+    placement: { venueId: row.venueId, startTime: row.start },
+    pinnedSlot: null,
     isLocked: true,
     status: 'Draft',
   }))
@@ -325,7 +321,6 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     setCustoms([])
     setOrder([])
     setActiveStage('')
-    setCollege('all')
     setQuery('')
   }
 
@@ -383,8 +378,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
       updateProgram(program.id, {
         durationMinutes: pick.minutes,
         durationSlots: Math.max(1, Math.ceil(pick.minutes / UNIT_MINUTES)),
-        placement: { slot, venueId: resolve(pick.venueId), startTime: pick.start },
-        pinnedSlot: slot,
+        placement: { venueId: resolve(pick.venueId), startTime: pick.start },
+        pinnedSlot: null,
         isLocked: pick.locked,
         sequence: order.indexOf(program.id) + 1,
       })
@@ -400,8 +395,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         registeredParticipants: [],
         durationMinutes: row.minutes,
         durationSlots: Math.max(1, Math.ceil(row.minutes / UNIT_MINUTES)),
-        placement: { slot, venueId: resolve(row.venueId), startTime: row.start },
-        pinnedSlot: slot,
+        placement: { venueId: resolve(row.venueId), startTime: row.start },
+        pinnedSlot: null,
         isLocked: true,
         sequence: order.indexOf(row.id) + 1,
         status: 'Draft',
@@ -533,7 +528,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
         {step === 1 && (
           <div className={cn(panel, 'space-y-4')}>
-            {stepTitle(1, 'Date and slot', 'Pick the day, then the slot the block runs in. Times and venues are set per program in the next two steps.')}
+            {stepTitle(1, 'Date', 'Pick the day this block runs on. Times and stages are set per program in the next steps.')}
             <div className="space-y-2">
               <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Date</p>
               <div className="flex flex-wrap gap-2">
@@ -565,57 +560,27 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                   className={field}
                 />
               </div>
-            </div>
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Slot</p>
-              <div className="flex flex-wrap gap-2">
-                {settings.slots.map((each) => (
-                  <button
-                    key={each.slot}
-                    type="button"
-                    onClick={() => setSlot(each.slot)}
-                    className={cn(
-                      'rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer',
-                      slot === each.slot
-                        ? 'bg-[#38BDF8] text-[#090D1F]'
-                        : light
-                          ? 'border border-[#0D0D0D]/15'
-                          : 'border border-white/15',
-                    )}
-                  >
-                    {each.label} · {each.start} – {each.end}
-                  </button>
-                ))}
-              </div>
+              <p className="text-[11px] opacity-60">
+                The day runs {settings.dayStart} – {settings.dayEnd}, across every stage.
+              </p>
             </div>
           </div>
         )}
 
         {step === 2 && (
           <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(2, 'Per-program time', 'Tick the programs that run in this block, then set each one\'s own start time and length.')}
+            {stepTitle(2, 'Per-program time', "Tick the programs that run on this day, then set each one's own start time and length.")}
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={college}
-                onChange={(event) => setCollege(event.target.value)}
-                aria-label="College filter"
-                className={field}
-              >
-                <option value="all">All colleges ({colleges.length})</option>
-                {colleges.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search program"
+                placeholder="Search program or college"
                 aria-label="Search program"
-                className={cn(field, 'min-w-[140px] flex-1')}
+                className={cn(field, 'min-w-[160px] flex-1')}
               />
-              <span className="text-xs opacity-70">{chosen.length} picked</span>
+              <span className="text-xs opacity-70">
+                {visible.length} program{visible.length === 1 ? '' : 's'} · {chosen.length} picked
+              </span>
             </div>
             <div className="max-h-[330px] space-y-2 overflow-y-auto pr-1">
               {visible.map((program) => {
@@ -686,14 +651,20 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                   </div>
                 )
               })}
+              {visible.length === 0 && (
+                <p className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3 text-xs text-[#F4A629]">
+                  No programs for {gatewayShort(gateway)} on this day. Add them from the board, or
+                  switch the day in step 1.
+                </p>
+              )}
             </div>
             {(overrun.length > 0 || beforeWindow.length > 0) && (
               <p className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3 text-xs text-[#F4A629]">
                 {overrun.length > 0
-                  ? `${overrun.length} program${overrun.length === 1 ? '' : 's'} run past the end of this slot.`
+                  ? `${overrun.length} program${overrun.length === 1 ? '' : 's'} run past ${clockOf(windowEnd)}.`
                   : ''}{' '}
                 {beforeWindow.length > 0
-                  ? `${beforeWindow.length} start before the slot opens.`
+                  ? `${beforeWindow.length} start before ${clockOf(windowStart)}.`
                   : ''}{' '}
                 They are still saved where you put them.
               </p>
@@ -703,13 +674,13 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
         {step === 3 && (
           <div className={cn(panel, 'space-y-4')}>
-            {stepTitle(3, 'Stages', 'Set how many stages run in this block, then put each program on one.')}
+            {stepTitle(3, 'Stages', 'Set the stages this day runs on, then put each program on one.')}
             <div className={cn(softCard, 'flex flex-wrap items-center gap-3 p-3')}>
               <label
                 htmlFor="stage-count"
                 className="text-[11px] font-bold uppercase tracking-wide opacity-70"
               >
-                Stages in this slot
+                Stages for the day
               </label>
               <input
                 id="stage-count"
@@ -721,7 +692,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 className={cn(field, 'w-20')}
               />
               <span className="text-[11px] opacity-60">
-                {offered.length} stage{offered.length === 1 ? '' : 's'} in this block
+                {offered.length} stage{offered.length === 1 ? '' : 's'} on this day
               </span>
             </div>
             <div className="space-y-2">
@@ -818,7 +789,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
         {step === 4 && (
           <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(4, 'Custom programs and run order', 'Set the order the block runs in, and add anything that is not in the college list: an inauguration, a guest item, a break.')}
+            {stepTitle(4, 'Custom programs and run order', 'Set the order the day runs in, and add anything that is not in the college list: an inauguration, a guest item, a break.')}
             <div className="space-y-2">
               <p className="text-[11px] font-bold uppercase tracking-wide opacity-60">Run order</p>
               {blockRows.length === 0 && (
@@ -989,9 +960,10 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 </p>
               </div>
               <div className={cn(softCard, 'p-3')}>
-                <p className="text-[10px] font-bold uppercase tracking-wide opacity-60">Slot window</p>
+                <p className="text-[10px] font-bold uppercase tracking-wide opacity-60">Day window</p>
                 <p className="text-sm font-semibold">
-                  {slotLabel(settings, slot)} · {meta ? `${meta.start} – ${meta.end}` : ''}
+                  {settings.dayStart} – {settings.dayEnd} · {offered.length} stage
+                  {offered.length === 1 ? '' : 's'}
                 </p>
               </div>
             </div>

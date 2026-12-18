@@ -8,6 +8,7 @@ import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
   DEFAULT_SCHEDULE_SETTINGS,
   autoScheduleGateway,
+  normaliseSettings,
   type ScheduleSettings,
   type UnscheduledProgram,
 } from '@/lib/scheduleEngine'
@@ -859,7 +860,7 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           programs: state.programs.map((program) =>
             program.id === programId
-              ? { ...program, placement, pinnedSlot: placement.slot, isLocked: lock }
+              ? { ...program, placement, pinnedSlot: null, isLocked: lock }
               : program
           ),
           toastMessage: lock ? 'Program moved and locked in place' : 'Program moved',
@@ -869,10 +870,10 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           programs: state.programs.map((program) =>
             program.id === programId
-              ? { ...program, placement, pinnedSlot: placement.slot, isLocked: true }
+              ? { ...program, placement, pinnedSlot: null, isLocked: true }
               : program
           ),
-          toastMessage: 'Program pinned: the next auto-schedule keeps it here',
+          toastMessage: 'Program placed: the next auto-schedule keeps it here',
         })),
 
       unpinProgram: (programId) =>
@@ -924,7 +925,7 @@ export const useFestStore = create<FestState>()(
       setScheduleSettings: (settings) =>
         set({
           scheduleSettings: settings,
-          toastMessage: 'Schedule settings saved: dates, slots and venues updated',
+          toastMessage: 'Schedule settings saved: dates, day window and stages updated',
         }),
 
       deleteScheduleSlot: (slotId) =>
@@ -1562,6 +1563,10 @@ export const useFestStore = create<FestState>()(
         return {
           ...currentState,
           ...persisted,
+          // Settings saved before the day became one block carry three slot windows.
+          scheduleSettings: normaliseSettings(
+            (persisted.scheduleSettings as ScheduleSettings | undefined) ?? currentState.scheduleSettings,
+          ),
           // Ranks are gateway-scoped: re-rank on load so a browser holding an older
           // saved state cannot keep showing an overall rank like #39.
           colleges: rankCollegesInGateways(mergedColleges),
@@ -1614,6 +1619,12 @@ export async function syncFestStateFromSupabase(): Promise<void> {
     // Signed out: read the public view only, and never write.
     if (!(await hasSupabaseSession())) {
       const snapshot = await fetchPublicSnapshot()
+      // The public view carries published programs only. A staff member who is
+      // signed into the dashboard but not into Supabase keeps their own working
+      // list, so drafts never vanish from the schedule manager.
+      const staffSession = ['super_admin', 'coordinator', 'media_team'].includes(
+        useFestStore.getState().authenticatedRole ?? '',
+      )
       if (snapshot) {
         isHydratingFromRemote = true
         try {
@@ -1621,8 +1632,12 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...prev,
             ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
-            ...(Array.isArray(snapshot.programs) ? { programs: snapshot.programs as FestProgram[] } : {}),
-            ...(snapshot.scheduleSettings ? { scheduleSettings: snapshot.scheduleSettings as ScheduleSettings } : {}),
+            ...(Array.isArray(snapshot.programs) && snapshot.programs.length > 0 && !staffSession
+              ? { programs: snapshot.programs as FestProgram[] }
+              : {}),
+            ...(snapshot.scheduleSettings
+              ? { scheduleSettings: normaliseSettings(snapshot.scheduleSettings as ScheduleSettings) }
+              : {}),
             ...(Array.isArray(snapshot.resultVersions) ? { resultVersions: snapshot.resultVersions as ResultVersion[] } : {}),
             ...(Array.isArray(snapshot.news) ? { news: snapshot.news as NewsUpdate[] } : {}),
             ...(Array.isArray(snapshot.announcements) ? { announcements: snapshot.announcements as Announcement[] } : {}),
@@ -1648,8 +1663,12 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...prev,
             ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
-            ...(Array.isArray(snapshot.programs) ? { programs: snapshot.programs as FestProgram[] } : {}),
-            ...(snapshot.scheduleSettings ? { scheduleSettings: snapshot.scheduleSettings as ScheduleSettings } : {}),
+            ...(Array.isArray(snapshot.programs) && snapshot.programs.length > 0
+              ? { programs: snapshot.programs as FestProgram[] }
+              : {}),
+            ...(snapshot.scheduleSettings
+              ? { scheduleSettings: normaliseSettings(snapshot.scheduleSettings as ScheduleSettings) }
+              : {}),
             ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
             ...(Array.isArray(snapshot.participants) ? { participants: snapshot.participants as Participant[] } : {}),
             ...(Array.isArray(snapshot.registrations) ? { registrations: snapshot.registrations as Registration[] } : {}),
@@ -1737,8 +1756,12 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ? { registrations: registrationMerge.merged }
             : {}),
           ...(Array.isArray(remote.schedule) ? { schedule: remote.schedule as ScheduleSlot[] } : {}),
-          ...(Array.isArray(remote.programs) ? { programs: remote.programs as FestProgram[] } : {}),
-          ...(remote.scheduleSettings ? { scheduleSettings: remote.scheduleSettings as ScheduleSettings } : {}),
+          ...(Array.isArray(remote.programs) && remote.programs.length > 0
+            ? { programs: remote.programs as FestProgram[] }
+            : {}),
+          ...(remote.scheduleSettings
+            ? { scheduleSettings: normaliseSettings(remote.scheduleSettings as ScheduleSettings) }
+            : {}),
           ...(Array.isArray(remote.judges) && remote.judges.length > 0
             ? { judges: remote.judges as Judge[] }
             : {}),

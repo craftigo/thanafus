@@ -2,7 +2,15 @@ import React, { useMemo, useState } from 'react'
 import { Clock, MapPin, Radio, Search } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { cellTimes, gatewayDay, slotPhase, venueOptions } from '@/lib/scheduleEngine'
+import {
+  dayPhase,
+  gatewayDay,
+  minutesOf,
+  nowMinutes,
+  stageTimes,
+  todayIso,
+  venueOptions,
+} from '@/lib/scheduleEngine'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import type { ProgramCategoryGroup } from '@/types'
@@ -19,6 +27,7 @@ export const SchedulePage: React.FC = () => {
   const [query, setQuery] = useState('')
 
   const day = gatewayDay(settings, gateway)
+  const phase = dayPhase(settings, gateway)
   const gatewayVenues = useMemo(() => venueOptions(settings, gateway), [settings, gateway])
 
   // The public page only ever sees what the admin published.
@@ -39,9 +48,26 @@ export const SchedulePage: React.FC = () => {
     needle.length > 0 && `${program.title} ${program.collegeName}`.toLowerCase().includes(needle)
 
   const venueName = (id: string) => settings.venues.find((venue) => venue.id === id)?.name ?? id
-  const usedVenues = gatewayVenues.filter((venue) =>
-    visible.some((program) => program.placement?.venueId === venue.id),
-  )
+
+  // One column per stage that has something on it, earliest stage first.
+  const stages = (venueId === 'all' ? gatewayVenues : gatewayVenues.filter((venue) => venue.id === venueId))
+    .map((venue) => {
+      const cards = visible.filter((program) => program.placement?.venueId === venue.id)
+      const stageClock = stageTimes(cards, settings)
+      const first = cards
+        .map((program) => stageClock.get(program.id)?.start ?? '99:99')
+        .sort()[0]
+      return { venue, cards, stageClock, first }
+    })
+    .filter((stage) => stage.cards.length > 0)
+    .sort((a, b) => (a.first ?? '').localeCompare(b.first ?? ''))
+
+  const liveNow = (clock?: { start: string; end: string }) => {
+    if (phase !== 'live' || !clock) return false
+    if (day.isoDate && todayIso() !== day.isoDate) return false
+    const now = nowMinutes()
+    return now >= minutesOf(clock.start) && now < minutesOf(clock.end)
+  }
 
   return (
     <section className="mx-auto max-w-[1440px] space-y-8 px-4 py-14 sm:px-8">
@@ -50,7 +76,8 @@ export const SchedulePage: React.FC = () => {
           <p className="text-xs uppercase tracking-[0.25em] text-[#38BDF8]">Gateway Timetable</p>
           <h1 className="mt-1 font-heading text-3xl font-bold sm:text-5xl">Festival Schedule</h1>
           <p className="mt-2 text-sm text-[#8E8E86]">
-            {gatewayShort(gateway)} runs on {day.dateLabel}, in three slots across the gateway's venues.
+            {gatewayShort(gateway)} runs on {day.dateLabel}, on {gatewayVenues.length} stage
+            {gatewayVenues.length === 1 ? '' : 's'}. Each stage runs its own order through the day.
           </p>
         </div>
         <div className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] px-4 py-3 text-right">
@@ -82,6 +109,11 @@ export const SchedulePage: React.FC = () => {
             </button>
           )
         })}
+        {phase === 'live' && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#FF4D2E] px-2.5 py-1 text-[10px] font-bold uppercase text-white">
+            <Radio className="h-3 w-3 animate-pulse" /> On today
+          </span>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -113,10 +145,10 @@ export const SchedulePage: React.FC = () => {
         <select
           value={venueId}
           onChange={(event) => setVenueId(event.target.value)}
-          aria-label="Filter by venue"
+          aria-label="Filter by stage"
           className="rounded-full border border-[#38BDF8]/25 bg-[#0B1430] px-4 py-2 text-xs outline-none"
         >
-          <option value="all">All venues</option>
+          <option value="all">All stages</option>
           {gatewayVenues.map((venue) => (
             <option key={venue.id} value={venue.id}>
               {venue.name}
@@ -143,93 +175,95 @@ export const SchedulePage: React.FC = () => {
             The {gatewayShort(gateway)} schedule goes live here as soon as the organisers publish it.
           </p>
         </div>
+      ) : stages.length === 0 ? (
+        <div className="rounded-3xl border border-[#38BDF8]/20 bg-[#0B1430] p-10 text-center">
+          <Clock className="mx-auto h-6 w-6 text-[#38BDF8]" />
+          <p className="mt-3 font-heading text-lg font-bold">Nothing on this stage yet</p>
+          <p className="mt-1 text-sm text-[#8E8E86]">Clear the filters to see the whole day.</p>
+        </div>
       ) : (
-        <div className="space-y-8">
-          {settings.slots.map((meta) => {
-            const inSlot = visible.filter((program) => program.placement?.slot === meta.slot)
-            const phase = slotPhase(settings, gateway, meta.slot)
+        <div
+          className="grid gap-5"
+          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}
+        >
+          {stages.map(({ venue, cards, stageClock }) => {
+            const firstStart = cards
+              .map((program) => stageClock.get(program.id)?.start ?? '')
+              .sort()[0]
+            const lastEnd = cards
+              .map((program) => stageClock.get(program.id)?.end ?? '')
+              .sort()
+              .pop()
             return (
-              <div key={meta.slot} className="space-y-3">
+              <div
+                key={venue.id}
+                className="rounded-2xl border border-[#38BDF8]/18 bg-[#0B1430] p-4 space-y-3"
+              >
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#38BDF8]/15 pb-2">
-                  <div className="flex items-center gap-3">
-                    <h2 className="font-heading text-xl font-bold">{meta.label}</h2>
-                    {phase === 'live' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FF4D2E] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
-                        <Radio className="h-3 w-3 animate-pulse" /> Live
-                      </span>
-                    )}
-                    {phase === 'upcoming' && <StatusBadge label="Upcoming" variant="gold" />}
-                  </div>
-                  <span className="text-xs text-[#8E8E86]">
-                    {meta.start} – {meta.end} · {inSlot.length} program{inSlot.length === 1 ? '' : 's'}
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#38BDF8]">
+                    <MapPin className="h-3.5 w-3.5" /> {venue.name}
+                  </p>
+                  <span className="text-[10px] text-[#8E8E86]">
+                    {firstStart} – {lastEnd} · {cards.length} program{cards.length === 1 ? '' : 's'}
                   </span>
                 </div>
-
-                {inSlot.length === 0 ? (
-                  <p className="text-xs text-[#8E8E86]">No published programs in this slot.</p>
-                ) : (
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {(usedVenues.length > 0 ? usedVenues : gatewayVenues).map((venue) => {
-                      const times = cellTimes(
-                        inSlot.filter((program) => program.placement?.venueId === venue.id),
-                        meta.slot,
-                        settings,
-                      )
-                      const cards = inSlot
-                        .filter((program) => program.placement?.venueId === venue.id)
-                        .sort((a, b) => (times.get(a.id)?.position ?? 0) - (times.get(b.id)?.position ?? 0))
-                      if (cards.length === 0) return null
+                <div className="space-y-2">
+                  {[...cards]
+                    .sort(
+                      (a, b) =>
+                        minutesOf(stageClock.get(a.id)?.start ?? '99:99') -
+                        minutesOf(stageClock.get(b.id)?.start ?? '99:99'),
+                    )
+                    .map((program) => {
+                      const clock = stageClock.get(program.id)
+                      const highlighted = matchesSearch(program)
+                      const live = liveNow(clock)
                       return (
                         <div
-                          key={venue.id}
-                          className="rounded-2xl border border-[#38BDF8]/18 bg-[#0B1430] p-4 space-y-3"
+                          key={program.id}
+                          className={cn(
+                            'rounded-xl border border-[#38BDF8]/15 bg-[#070D1F] p-3 space-y-1.5 transition',
+                            needle.length > 0 && !highlighted && 'opacity-45',
+                            highlighted && 'border-[#F4A629] ring-1 ring-[#F4A629]/60',
+                            live && 'border-[#FF4D2E]/60',
+                          )}
                         >
-                          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#38BDF8]">
-                            <MapPin className="h-3.5 w-3.5" /> {venue.name}
-                          </p>
-                          {cards.map((program) => {
-                            const highlighted = matchesSearch(program)
-                            const time = times.get(program.id)
-                            return (
-                              <div
-                                key={program.id}
-                                className={cn(
-                                  'rounded-xl border border-[#38BDF8]/15 bg-[#070D1F] p-3 space-y-1.5 transition',
-                                  needle.length > 0 && !highlighted && 'opacity-45',
-                                  highlighted && 'border-[#F4A629] ring-1 ring-[#F4A629]/60',
-                                )}
-                              >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0">
-                                    {time && (
-                                      <p className="text-[10px] font-mono uppercase tracking-wide text-[#38BDF8]">
-                                        {time.start} – {time.end}
-                                      </p>
-                                    )}
-                                    <h3 className="font-heading text-sm font-bold leading-snug">
-                                      {program.title}
-                                    </h3>
-                                  </div>
-                                  {program.type === 'Custom' && (
-                                    <StatusBadge label="Custom" variant="gold" />
-                                  )}
-                                </div>
-                                <p className="text-[11px] text-[#8E8E86]">
-                                  {program.collegeName} · {program.categoryGroup} · {program.type}
-                                  {' · '}
-                                  {program.durationMinutes ?? program.durationSlots * 30} min
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              {clock && (
+                                <p className="text-[10px] font-mono uppercase tracking-wide text-[#38BDF8]">
+                                  {clock.start} – {clock.end}
                                 </p>
-                                {program.pinnedSlot !== null && (
-                                  <StatusBadge label="Pinned slot" variant="terracotta" />
-                                )}
-                              </div>
-                            )
-                          })}
+                              )}
+                              <h3 className="font-heading text-sm font-bold leading-snug">
+                                {program.title}
+                              </h3>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              {live && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FF4D2E] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
+                                  <Radio className="h-2.5 w-2.5 animate-pulse" /> Live
+                                </span>
+                              )}
+                              {program.type === 'Custom' && (
+                                <StatusBadge label="Custom" variant="gold" />
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-[#8E8E86]">
+                            {program.collegeName} · {program.categoryGroup} · {program.type}
+                            {' · '}
+                            {clock
+                              ? `${Math.max(
+                                  5,
+                                  minutesOf(clock.end) - minutesOf(clock.start),
+                                )} min`
+                              : `${program.durationMinutes ?? program.durationSlots * 30} min`}
+                          </p>
                         </div>
                       )
                     })}
-                  </div>
-                )}
+                </div>
               </div>
             )
           })}
@@ -237,10 +271,8 @@ export const SchedulePage: React.FC = () => {
       )}
 
       <p className="text-[11px] text-[#8E8E86]">
-        Venues in play:{' '}
-        {usedVenues.length > 0
-          ? usedVenues.map((venue) => venueName(venue.id)).join(' · ')
-          : 'to be announced'}
+        Stages in play:{' '}
+        {stages.length > 0 ? stages.map((stage) => venueName(stage.venue.id)).join(' · ') : 'to be announced'}
       </p>
     </section>
   )
