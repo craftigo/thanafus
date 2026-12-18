@@ -114,6 +114,7 @@ alter table public.fest_state force row level security;
 
 revoke all on public.fest_state from anon;
 grant select, insert, update on public.fest_state to authenticated;
+grant select on public.fest_state to service_role;
 
 drop policy if exists "Allow public read fest_state" on public.fest_state;
 drop policy if exists "Allow public insert fest_state" on public.fest_state;
