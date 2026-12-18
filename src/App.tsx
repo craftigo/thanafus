@@ -47,7 +47,6 @@ const AdminCollegesPage = lazy(() => import('@/pages/admin/AdminCorePages').then
 const AdminEventsPage = lazy(() => import('@/pages/admin/AdminCorePages').then((m) => ({ default: m.AdminEventsPage })))
 const AdminRegistrationsPage = lazy(() => import('@/pages/admin/AdminCorePages').then((m) => ({ default: m.AdminRegistrationsPage })))
 const AdminScheduleManagerPage = lazy(() => import('@/pages/admin/AdminScheduleManagerPage').then((m) => ({ default: m.AdminScheduleManagerPage })))
-const AdminSchedulePage = lazy(() => import('@/pages/admin/AdminScheduleAndJudgesPages').then((m) => ({ default: m.AdminSchedulePage })))
 const AdminJudgesPage = lazy(() => import('@/pages/admin/AdminScheduleAndJudgesPages').then((m) => ({ default: m.AdminJudgesPage })))
 const AdminResultsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminResultsPage })))
 const AdminScannerPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminScannerPage })))
@@ -190,7 +189,6 @@ export function App() {
             <Route path="limits" element={<AdminParticipationLimitsPage />} />
             <Route path="registrations" element={<AdminRegistrationsPage />} />
             <Route path="schedule-manager" element={<AdminScheduleManagerPage />} />
-            <Route path="schedule" element={<AdminSchedulePage />} />
             <Route path="code-letters" element={<AdminCodeLettersPage />} />
             <Route path="judges" element={<AdminJudgesPage />} />
             <Route path="results" element={<AdminResultsPage />} />

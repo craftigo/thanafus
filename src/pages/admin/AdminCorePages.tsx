@@ -148,7 +148,7 @@ export const AdminDashboardPage: React.FC = () => {
             <AlertTriangle className="w-4 h-4 text-[#E85432] shrink-0" />
             <span>{conflicts.length} schedule conflict(s) detected.</span>
           </div>
-          <Link to="/admin/schedule" className="font-bold underline shrink-0">
+          <Link to="/admin/schedule-manager" className="font-bold underline shrink-0">
             Resolve →
           </Link>
         </div>
@@ -444,10 +444,10 @@ export const AdminDashboardPage: React.FC = () => {
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
-                to="/admin/schedule"
+                to="/admin/schedule-manager"
                 className="rounded-xl bg-[#1D9FD8] text-white px-4 py-2 text-xs font-bold hover:brightness-110 transition"
               >
-                Open Schedule Builder →
+                Open Schedule Manager →
               </Link>
               <Link
                 to="/admin/judges"

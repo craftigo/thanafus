@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useOutletContext } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowRight,
   CalendarClock,
   CheckCircle2,
   Clock,
+  FileText,
   Lock,
   MapPin,
   Plus,
@@ -41,6 +42,7 @@ import {
   type VenueSetting,
 } from '@/lib/scheduleEngine'
 import { downloadCsv, columnIndex, parseCsv } from '@/lib/csv'
+import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { contestantCounts, entriesByProgram } from '@/utils/contestants'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
@@ -257,6 +259,59 @@ export const AdminScheduleManagerPage: React.FC = () => {
         ]),
     ]
     downloadCsv(`thanafus-${gatewayShort(gateway).replace(/\s+/g, '-').toLowerCase()}-schedule.csv`, rows)
+  }
+
+  /** The day's schedule as a printable PDF: gateway and date, the window, then each stage in order. */
+  const exportSchedulePdf = () => {
+    const placed = gatewayPrograms.filter((program) => program.placement !== null)
+    const times = timesForPrograms(placed, settings)
+    const columns = [
+      { label: 'Time', width: 62 },
+      { label: 'Program', width: 247.28 },
+      { label: 'Contestants', width: 90 },
+      { label: 'Minutes', width: 100 },
+    ]
+    const rowOf = (program: FestProgram) => [
+      times.get(program.id)?.start ?? '-',
+      program.title,
+      String(contestantsFor(program, settings)),
+      `${programMinutes(program, settings)} min`,
+    ]
+    const sections: PdfTableSection[] = gatewayVenues.map((venue) => ({
+      heading: venue.name,
+      emptyNote: 'Nothing placed on this stage yet.',
+      columns,
+      rows: placed
+        .filter((program) => program.placement?.venueId === venue.id)
+        .sort((a, b) =>
+          (times.get(a.id)?.start ?? '99:99').localeCompare(times.get(b.id)?.start ?? '99:99'),
+        )
+        .map(rowOf),
+    }))
+    const unplaced = gatewayPrograms.filter((program) => program.placement === null)
+    if (unplaced.length > 0) {
+      sections.push({
+        heading: `Not placed yet (${unplaced.length})`,
+        emptyNote: '',
+        columns,
+        rows: unplaced.map(rowOf),
+      })
+    }
+    const printedOn = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+    const blob = buildTablePdf({
+      title: 'THANAFUS 7.0 - SCHEDULE',
+      subtitle: `${gatewayShort(gateway)} - ${day.dateLabel}`,
+      meta: `Day window ${day.dayStart} - ${day.dayEnd} | ${gatewayPrograms.length} programs | ${placed.length} placed | printed ${printedOn}`,
+      sections,
+    })
+    downloadBlob(
+      blob,
+      `thanafus-${gatewayShort(gateway).replace(/\s+/g, '-').toLowerCase()}-${day.dateLabel.replace(/\s+/g, '-').toLowerCase()}.pdf`,
+    )
   }
 
   /** Read a CSV of programs into this gateway's day. */
@@ -567,12 +622,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
             </button>
           )
         })}
-        <Link
-          to="/admin/schedule"
-          className={cn('ml-auto inline-flex items-center gap-1 text-xs font-semibold', muted)}
-        >
-          Event timetable <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
       </div>
 
       <div className={cn('grid grid-cols-2 gap-3 rounded-2xl border p-4 sm:grid-cols-3 lg:grid-cols-6', panel)}>
@@ -645,6 +694,17 @@ export const AdminScheduleManagerPage: React.FC = () => {
           )}
         >
           <ArrowRight className="h-4 w-4 rotate-90" /> Export
+        </button>
+        <button
+          type="button"
+          onClick={exportSchedulePdf}
+          aria-label={`Export ${gatewayShort(gateway)} schedule as PDF`}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <FileText className="h-4 w-4" /> Export PDF
         </button>
         <label
           className={cn(
