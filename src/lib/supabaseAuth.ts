@@ -162,3 +162,30 @@ export async function adminSetJudgeCredential(judgeId: string, email: string, pa
     return false
   }
 }
+
+/** Sets a leader's password in Supabase Auth and in the credentials table together. */
+export async function adminSetLeaderPassword(collegeId: string, password: string): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { data, error } = await supabase.rpc('admin_set_leader_password', {
+      p_college_id: collegeId,
+      p_password: password,
+    })
+    return !error && data === true
+  } catch {
+    return false
+  }
+}
+
+export async function adminSetJudgePassword(judgeId: string, password: string): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { data, error } = await supabase.rpc('admin_set_judge_password', {
+      p_judge_id: judgeId,
+      p_password: password,
+    })
+    return !error && data === true
+  } catch {
+    return false
+  }
+}

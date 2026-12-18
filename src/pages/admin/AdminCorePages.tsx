@@ -32,7 +32,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
-import { adminSetCredential } from '@/lib/supabaseAuth'
+import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
 import type { College, EventItem, Registration } from '@/types'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Modal } from '@/components/ui/Modal'
@@ -742,7 +742,9 @@ export const AdminCollegesPage: React.FC = () => {
               })
               // Passwords live in the database, not in the store.
               if (password.trim()) {
-                void adminSetCredential(editingCollegeId, username.trim().toUpperCase(), password.trim())
+                void adminSetLeaderPassword(editingCollegeId, password.trim())
+              } else if (username.trim()) {
+                void adminSetCredential(editingCollegeId, username.trim().toUpperCase(), '')
               }
               setEditingCollegeId(null)
             } else {

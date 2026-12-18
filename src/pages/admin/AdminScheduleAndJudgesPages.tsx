@@ -5,7 +5,7 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities'
 import { AlertTriangle, CalendarClock, CheckCircle2, FileDown, GripVertical, Lock, Mail, Pencil, Phone, Plus, Shield, Trash2, User } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
-import { adminSetJudgeCredential } from '@/lib/supabaseAuth'
+import { adminSetJudgePassword } from '@/lib/supabaseAuth'
 import type { ScheduleSlot } from '@/types'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
@@ -1011,7 +1011,7 @@ export const AdminJudgesPage: React.FC = () => {
       })
       // Judge passwords live in the database, not in the store.
       if (password.trim()) {
-        void adminSetJudgeCredential(editingId, email.trim(), password.trim())
+        void adminSetJudgePassword(editingId, password.trim())
       }
       setEditingId(null)
     } else {

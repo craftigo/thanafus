@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
+import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
@@ -1256,11 +1256,17 @@ export const useFestStore = create<FestState>()(
           toastMessage: `Password reset request submitted for ${input.username}`,
         })),
 
-      approvePasswordReset: (requestId, customPassword) =>
+      approvePasswordReset: (requestId, customPassword) => {
         set((state) => {
           const req = state.passwordResetRequests.find((r) => r.id === requestId)
           if (!req) return state
           const nextPwd = (customPassword ?? req.requestedPassword).trim()
+          // The password has to change in Supabase Auth as well, or the leader cannot sign in.
+          if (req.targetType === 'college') {
+            void adminSetLeaderPassword(req.targetId, nextPwd)
+          } else if (req.targetType === 'judge') {
+            void adminSetJudgePassword(req.targetId, nextPwd)
+          }
           return {
             colleges:
               req.targetType === 'college'
@@ -1275,7 +1281,8 @@ export const useFestStore = create<FestState>()(
             ),
             toastMessage: `Password updated for ${req.displayName} (${req.username})`,
           }
-        }),
+        })
+      },
 
       dismissPasswordReset: (requestId) =>
         set((state) => ({
