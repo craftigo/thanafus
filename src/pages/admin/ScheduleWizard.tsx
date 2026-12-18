@@ -82,6 +82,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const [activeStage, setActiveStage] = useState('')
   const [autoAfter, setAutoAfter] = useState(true)
   const [query, setQuery] = useState('')
+  // Each program's own length, visible and editable on its row before it is picked.
+  const [minutes, setMinutes] = useState<Record<string, number>>({})
 
   // The stages this block runs on: the venues he already has, plus any extra
   // stages he asks for here. New ones are created when the wizard is saved.
@@ -105,6 +107,21 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const windowEnd = day.end
 
   const defaultVenueId = offered[0]?.id ?? ''
+
+  const minutesOfProgram = (program: FestProgram): number =>
+    minutes[program.id] ??
+    program.durationMinutes ??
+    Math.max(15, (program.durationSlots || 1) * UNIT_MINUTES)
+
+  const setProgramMinutes = (program: FestProgram, value: number) => {
+    const next = Math.max(5, value || 5)
+    setMinutes((current) => ({ ...current, [program.id]: next }))
+    setPicks((current) =>
+      current[program.id]
+        ? { ...current, [program.id]: { ...current[program.id], minutes: next } }
+        : current,
+    )
+  }
 
   const nextFreeStart = (): string => {
     let cursor = windowStart
@@ -130,7 +147,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         ...current,
         [program.id]: {
           start,
-          minutes: program.durationMinutes ?? Math.max(15, (program.durationSlots || 1) * UNIT_MINUTES),
+          minutes: minutesOfProgram(program),
           venueId: program.placement?.venueId ?? defaultVenueId,
           locked: true,
         },
@@ -376,8 +393,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     for (const program of chosen) {
       const pick = picks[program.id]
       updateProgram(program.id, {
-        durationMinutes: pick.minutes,
-        durationSlots: Math.max(1, Math.ceil(pick.minutes / UNIT_MINUTES)),
+        durationMinutes: minutesOfProgram(program),
+        durationSlots: Math.max(1, Math.ceil(minutesOfProgram(program) / UNIT_MINUTES)),
         placement: { venueId: resolve(pick.venueId), startTime: pick.start },
         pinnedSlot: null,
         isLocked: pick.locked,
@@ -605,7 +622,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold">{program.title}</span>
                         <span className="block text-[11px] opacity-65">
-                          {program.collegeName} · {program.categoryGroup} · {program.type}
+                          {program.collegeName} · {program.categoryGroup} · {program.type} ·{' '}
+                          {minutesOfProgram(program)} min
                         </span>
                       </span>
                       <span
@@ -617,37 +635,39 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         {pick && <Check className="h-3.5 w-3.5" />}
                       </span>
                     </button>
-                    {pick && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`start-${program.id}`}>
-                          Start
-                        </label>
-                        <input
-                          id={`start-${program.id}`}
-                          type="time"
-                          value={pick.start}
-                          onChange={(event) => setPick(program.id, { start: event.target.value })}
-                          className={field}
-                        />
-                        <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`mins-${program.id}`}>
-                          Minutes
-                        </label>
-                        <input
-                          id={`mins-${program.id}`}
-                          type="number"
-                          min={5}
-                          step={5}
-                          value={pick.minutes}
-                          onChange={(event) =>
-                            setPick(program.id, { minutes: Math.max(5, Number(event.target.value) || 5) })
-                          }
-                          className={cn(field, 'w-20')}
-                        />
-                        <span className="text-[11px] opacity-60">
-                          ends {clockOf(minutesOf(pick.start) + pick.minutes)}
-                        </span>
-                      </div>
-                    )}
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`mins-${program.id}`}>
+                        Minutes
+                      </label>
+                      <input
+                        id={`mins-${program.id}`}
+                        type="number"
+                        min={5}
+                        step={5}
+                        value={minutesOfProgram(program)}
+                        onChange={(event) => setProgramMinutes(program, Number(event.target.value))}
+                        className={cn(field, 'w-20')}
+                      />
+                      {pick ? (
+                        <>
+                          <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`start-${program.id}`}>
+                            Start
+                          </label>
+                          <input
+                            id={`start-${program.id}`}
+                            type="time"
+                            value={pick.start}
+                            onChange={(event) => setPick(program.id, { start: event.target.value })}
+                            className={field}
+                          />
+                          <span className="text-[11px] opacity-60">
+                            ends {clockOf(minutesOf(pick.start) + minutesOfProgram(program))}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[11px] opacity-50">tick to set its start time</span>
+                      )}
+                    </div>
                   </div>
                 )
               })}
