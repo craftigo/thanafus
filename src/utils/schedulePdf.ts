@@ -194,6 +194,12 @@ function finalize(doc: DocState): Blob {
   const pages = doc.pages.filter((page) => page.length > 0)
   const pageCount = pages.length || 1
 
+  // A page number on every page, so a printed stack can be put back in order.
+  const footer = (pageNumber: number, total: number): string =>
+    `BT /F1 8 Tf 0.45 g 1 0 0 1 ${(PAGE_WIDTH - MARGIN - 62).toFixed(2)} ${(MARGIN - 20).toFixed(2)} Tm ` +
+    `(Page ${pageNumber} of ${total}) Tj ET 0 G`
+  pages.forEach((ops, index) => ops.push(footer(index + 1, pageCount)))
+
   const objects: string[] = []
   const pageObjectNumbers: number[] = []
   let nextNumber = 5

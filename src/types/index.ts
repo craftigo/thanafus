@@ -7,6 +7,9 @@ export type DemoRole =
   | 'participant'
 
 export type EventCategoryId =
+  /** The two sectors every item now belongs to. */
+  | 'dawa'
+  | 'hifz'
   | 'music'
   | 'literature'
   | 'theatre'
@@ -74,11 +77,18 @@ export interface ScoringCriterion {
   maxScore: number
 }
 
+/** The two sectors the fest's items are shown under: Dawa and Hifz. */
+export type EventSection = 'dawa' | 'hifz'
+
 export interface EventItem {
   id: string
   code: string
   title: string
   category: EventCategoryId
+  /** Which sector tab this item belongs to. Unset means "work it out from the title". */
+  section?: EventSection
+  /** How long one contestant takes. The item's length is this times the contestant count. */
+  minutesPerContestant?: number
   stageType: 'stage' | 'off_stage'
   participationType: 'individual' | 'group' | 'general'
   ageCategories: AgeCategory[]
@@ -345,4 +355,53 @@ export interface IncidentReport {
   status: 'open' | 'resolved'
   reportedBy: string
   timestamp: string
+}
+
+// ---------------------------------------------------------------- schedule manager
+// A program is one item as it runs on the day: one entry (event + college) that
+// needs a time slot and a venue. Each gateway day is scheduled on its own.
+export type ProgramCategoryGroup = 'Juniors' | 'Seniors' | 'General'
+export type ProgramType = 'Gateway' | 'Individual' | 'Group' | 'Custom'
+export type ProgramStatus = 'Draft' | 'Published'
+export type SlotNumber = 1 | 2 | 3
+
+export interface ProgramPlacement {
+  /** The stage this program runs on. */
+  venueId: string
+  /** The exact start the admin set for this program, e.g. '14:15'. */
+  startTime?: string
+  /** Left over from the old three-slot day; saved programs may still carry it. */
+  slot?: SlotNumber
+}
+
+export interface FestProgram {
+  id: string
+  title: string
+  /** The events item this program comes from, when it came from one. */
+  eventId?: string
+  /** How long one contestant takes; the program's length is this times the contestants. */
+  minutesPerContestant?: number
+  /** Counted from the entries on this program's gateway day; never typed. */
+  registeredContestants?: number
+  /** The gateway (and so the day) this program runs on. */
+  gateway: string
+  categoryGroup: ProgramCategoryGroup
+  type: ProgramType
+  collegeName: string
+  collegeId?: string
+  /** Student or team ids entered in this program. */
+  registeredParticipants: string[]
+  /** How many time slots the program runs for, 1-3. */
+  durationSlots: number
+  /** The program's own length in minutes, when the admin set one. */
+  durationMinutes?: number
+  placement: ProgramPlacement | null
+  /** Left over from the old three-slot day; nothing reads it now. */
+  pinnedSlot: SlotNumber | null
+  /** Locked programs keep their exact stage and time when the day is re-run. */
+  isLocked: boolean
+  /** The run order the admin set inside a block, 1 first. */
+  sequence?: number
+  status: ProgramStatus
+  notes?: string
 }

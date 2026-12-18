@@ -5,9 +5,18 @@ import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
-import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
+import {
+  DEFAULT_SCHEDULE_SETTINGS,
+  autoScheduleGateway,
+  normaliseSettings,
+  type ScheduleSettings,
+  type UnscheduledProgram,
+} from '@/lib/scheduleEngine'
+import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { INITIAL_EVENTS } from '@/data/mock/events'
+import { INITIAL_PROGRAMS } from '@/data/mock/schedulePrograms'
+import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
   INITIAL_ALBUMS,
@@ -37,12 +46,15 @@ import type {
   DemoRole,
   DemoUserAccount,
   EventItem,
+  FestProgram,
   IncidentReport,
   Judge,
   MediaAlbum,
   NewsUpdate,
   Participant,
   Penalty,
+  ProgramPlacement,
+  ProgramStatus,
   Registration,
   ReplacementRequest,
   ResultVersion,
@@ -118,6 +130,12 @@ interface FestState {
   registrations: Registration[]
   venues: Venue[]
   schedule: ScheduleSlot[]
+  /** The gateway schedule manager: one entry per program, with its slot and venue. */
+  programs: FestProgram[]
+  /** Which pass of the Dawa/Hifz re-file this state has been through. */
+  eventSectionVersion: number
+  /** Gateway dates, slot windows and the venue list the timetable runs on. */
+  scheduleSettings: ScheduleSettings
   judges: Judge[]
   scores: ScoreEntry[]
   resultVersions: ResultVersion[]
@@ -212,6 +230,22 @@ interface FestState {
   deleteScheduleSlot: (slotId: string) => void
   updateScheduleSlot: (slotId: string, patch: Partial<ScheduleSlot>) => void
   getScheduleConflicts: () => ScheduleConflict[]
+  addProgram: (program: FestProgram) => void
+  updateProgram: (programId: string, patch: Partial<FestProgram>) => void
+  deleteProgram: (programId: string) => void
+  /** Put the standard program list back, for a browser that lost it. */
+  restoreSeedPrograms: () => number
+  /** Place a program by hand; a locked placement survives "Auto-Schedule Day". */
+  moveProgram: (programId: string, placement: ProgramPlacement, lock?: boolean) => void
+  pinProgram: (programId: string, placement: ProgramPlacement) => void
+  unpinProgram: (programId: string) => void
+  autoSchedulePrograms: (gateway: string) => {
+    placed: number
+    keptLocked: number
+    unscheduled: UnscheduledProgram[]
+  }
+  setGatewayProgramStatus: (gateway: string, status: ProgramStatus) => number
+  setScheduleSettings: (settings: ScheduleSettings) => void
 
   // Judging & Scoring
   saveScore: (entry: Omit<ScoreEntry, 'id' | 'updatedAt'>) => void
@@ -300,6 +334,9 @@ const getInitialState = () => ({
   registrations: INITIAL_REGISTRATIONS,
   venues: INITIAL_VENUES,
   schedule: INITIAL_SCHEDULE,
+  programs: INITIAL_PROGRAMS,
+  eventSectionVersion: EVENT_SECTION_VERSION,
+  scheduleSettings: DEFAULT_SCHEDULE_SETTINGS,
   judges: INITIAL_JUDGES,
   scores: INITIAL_SCORES,
   resultVersions: INITIAL_RESULT_VERSIONS,
@@ -806,6 +843,119 @@ export const useFestStore = create<FestState>()(
         })
         return { created: created.length, kept: fixedSlots.length, unscheduled, avoided }
       },
+
+      addProgram: (program) =>
+        set((state) => ({
+          programs: [...state.programs, program],
+          toastMessage: 'Program added to the day',
+        })),
+
+      updateProgram: (programId, patch) =>
+        set((state) => ({
+          programs: state.programs.map((program) =>
+            program.id === programId ? { ...program, ...patch } : program
+          ),
+        })),
+
+      deleteProgram: (programId) =>
+        set((state) => ({
+          programs: state.programs.filter((program) => program.id !== programId),
+          toastMessage: 'Program removed from the day',
+        })),
+
+      restoreSeedPrograms: () => {
+        const state = get()
+        const have = new Set(state.programs.map((program) => program.id))
+        const missing = INITIAL_PROGRAMS.filter((program) => !have.has(program.id))
+        if (missing.length === 0) {
+          set({ toastMessage: 'The standard program list is already there' })
+          return 0
+        }
+        set({
+          programs: [...state.programs, ...missing],
+          toastMessage: `${missing.length} programs restored: run Auto-Schedule Day to place them`,
+        })
+        return missing.length
+      },
+
+      // A hand-placed program is locked, so re-running the day leaves it exactly there.
+      moveProgram: (programId, placement, lock = true) =>
+        set((state) => ({
+          programs: state.programs.map((program) =>
+            program.id === programId
+              ? { ...program, placement, pinnedSlot: null, isLocked: lock }
+              : program
+          ),
+          toastMessage: lock ? 'Program moved and locked in place' : 'Program moved',
+        })),
+
+      pinProgram: (programId, placement) =>
+        set((state) => ({
+          programs: state.programs.map((program) =>
+            program.id === programId
+              ? { ...program, placement, pinnedSlot: null, isLocked: true }
+              : program
+          ),
+          toastMessage: 'Program placed: the next auto-schedule keeps it here',
+        })),
+
+      unpinProgram: (programId) =>
+        set((state) => ({
+          programs: state.programs.map((program) =>
+            program.id === programId ? { ...program, pinnedSlot: null, isLocked: false } : program
+          ),
+          toastMessage: 'Program unpinned',
+        })),
+
+      autoSchedulePrograms: (gateway) => {
+        const state = get()
+        const result = autoScheduleGateway(state.programs, gateway, state.scheduleSettings)
+        const waiting = result.unscheduled.filter((entry) => entry.kind === 'no-entries').length
+        const overflow = result.unscheduled.length - waiting
+        set({
+          programs: result.programs,
+          toastMessage:
+            result.unscheduled.length === 0
+              ? `${result.placed} programs scheduled for ${gatewayShort(gateway)}${
+                  result.keptLocked > 0 ? `, ${result.keptLocked} locked kept in place` : ''
+                }`
+              : overflow === 0
+                ? `${result.placed} scheduled, ${waiting} waiting for entries`
+                : `${result.placed} scheduled, ${overflow} could not fit${
+                    waiting > 0 ? `, ${waiting} waiting for entries` : ''
+                  }`,
+        })
+        return { placed: result.placed, keptLocked: result.keptLocked, unscheduled: result.unscheduled }
+      },
+
+      setGatewayProgramStatus: (gateway, status) => {
+        const state = get()
+        const placed = state.programs.filter(
+          (program) => program.gateway === gateway && program.placement !== null,
+        )
+        if (placed.length === 0) {
+          set({ toastMessage: 'Nothing is placed yet: auto-schedule the day first' })
+          return 0
+        }
+        set({
+          programs: state.programs.map((program) =>
+            program.gateway === gateway && program.placement !== null
+              ? { ...program, status }
+              : program
+          ),
+          toastMessage:
+            status === 'Published'
+              ? `${placed.length} programs published for ${gatewayShort(gateway)}`
+              : `${placed.length} programs saved as draft: the public page keeps the last published view`,
+        })
+        return placed.length
+      },
+
+      setScheduleSettings: (settings) =>
+        set({
+          scheduleSettings: settings,
+          toastMessage: 'Schedule settings saved: dates, day window and stages updated',
+        }),
 
       deleteScheduleSlot: (slotId) =>
         set((state) => ({
@@ -1374,6 +1524,7 @@ export const useFestStore = create<FestState>()(
           appeals: [] as Appeal[],
           replacements: [] as ReplacementRequest[],
           schedule: [] as ScheduleSlot[],
+          programs: [] as FestProgram[],
         }
         writeStoredTime(CLEARED_AT_KEY, Date.now())
         set({ ...next, toastMessage: 'All entries, participants and results cleared' })
@@ -1397,6 +1548,7 @@ export const useFestStore = create<FestState>()(
       name: 'thanafus-store-v2-official',
       partialize: (state) => ({
         currentRole: state.currentRole,
+        eventSectionVersion: state.eventSectionVersion,
         authenticatedRole: state.authenticatedRole,
         authenticatedUsername: state.authenticatedUsername,
         currentCollegeId: state.currentCollegeId,
@@ -1411,6 +1563,8 @@ export const useFestStore = create<FestState>()(
         events: state.events,
         registrations: state.registrations,
         schedule: state.schedule,
+        programs: state.programs,
+        scheduleSettings: state.scheduleSettings,
         scores: state.scores,
         resultVersions: state.resultVersions,
         penalties: state.penalties,
@@ -1451,6 +1605,25 @@ export const useFestStore = create<FestState>()(
         return {
           ...currentState,
           ...persisted,
+          // Settings saved before the day became one block carry three slot windows.
+          scheduleSettings: normaliseSettings(
+            (persisted.scheduleSettings as ScheduleSettings | undefined) ?? currentState.scheduleSettings,
+          ),
+          // Items saved before the Dawa/Hifz split keep music/literature, and the
+          // first pass put most of them in Dawa. Every item in the list is a Hifz
+          // item, so a version 1 state is re-filed into Hifz once.
+          events:
+            ((persisted as { eventSectionVersion?: number }).eventSectionVersion ?? 1) <
+            EVENT_SECTION_VERSION
+              ? (
+                  ((persisted.events as FestState['events']) ?? currentState.events).map((event) => ({
+                    ...event,
+                    category: 'hifz' as const,
+                    section: 'hifz' as const,
+                  }))
+                )
+              : withEventSections((persisted.events as FestState['events']) ?? currentState.events),
+          eventSectionVersion: EVENT_SECTION_VERSION,
           // Ranks are gateway-scoped: re-rank on load so a browser holding an older
           // saved state cannot keep showing an overall rank like #39.
           colleges: rankCollegesInGateways(mergedColleges),
@@ -1475,6 +1648,8 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     events: state.events,
     registrations: state.registrations,
     schedule: state.schedule,
+    programs: state.programs,
+    scheduleSettings: state.scheduleSettings,
     judges: state.judges,
     scores: state.scores,
     resultVersions: state.resultVersions,
@@ -1501,13 +1676,27 @@ export async function syncFestStateFromSupabase(): Promise<void> {
     // Signed out: read the public view only, and never write.
     if (!(await hasSupabaseSession())) {
       const snapshot = await fetchPublicSnapshot()
+      // The public view carries published programs only. A staff member who is
+      // signed into the dashboard but not into Supabase keeps their own working
+      // list, so drafts never vanish from the schedule manager.
+      const staffSession = ['super_admin', 'coordinator', 'media_team'].includes(
+        useFestStore.getState().authenticatedRole ?? '',
+      )
       if (snapshot) {
         isHydratingFromRemote = true
         try {
           useFestStore.setState((prev) => ({
             ...prev,
-            ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
+            ...(Array.isArray(snapshot.events) && snapshot.events.length > 0
+              ? { events: withEventSections(snapshot.events as EventItem[]) }
+              : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
+            ...(Array.isArray(snapshot.programs) && snapshot.programs.length > 0 && !staffSession
+              ? { programs: snapshot.programs as FestProgram[] }
+              : {}),
+            ...(snapshot.scheduleSettings
+              ? { scheduleSettings: normaliseSettings(snapshot.scheduleSettings as ScheduleSettings) }
+              : {}),
             ...(Array.isArray(snapshot.resultVersions) ? { resultVersions: snapshot.resultVersions as ResultVersion[] } : {}),
             ...(Array.isArray(snapshot.news) ? { news: snapshot.news as NewsUpdate[] } : {}),
             ...(Array.isArray(snapshot.announcements) ? { announcements: snapshot.announcements as Announcement[] } : {}),
@@ -1533,6 +1722,12 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...prev,
             ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
+            ...(Array.isArray(snapshot.programs) && snapshot.programs.length > 0
+              ? { programs: snapshot.programs as FestProgram[] }
+              : {}),
+            ...(snapshot.scheduleSettings
+              ? { scheduleSettings: normaliseSettings(snapshot.scheduleSettings as ScheduleSettings) }
+              : {}),
             ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
             ...(Array.isArray(snapshot.participants) ? { participants: snapshot.participants as Participant[] } : {}),
             ...(Array.isArray(snapshot.registrations) ? { registrations: snapshot.registrations as Registration[] } : {}),
@@ -1614,12 +1809,18 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ? { participants: participantMerge.merged }
             : {}),
           ...(Array.isArray(remote.events) && remote.events.length > 0
-            ? { events: remote.events as EventItem[] }
+            ? { events: withEventSections(remote.events as EventItem[]) }
             : {}),
           ...(registrationMerge.merged !== prev.registrations
             ? { registrations: registrationMerge.merged }
             : {}),
           ...(Array.isArray(remote.schedule) ? { schedule: remote.schedule as ScheduleSlot[] } : {}),
+          ...(Array.isArray(remote.programs) && remote.programs.length > 0
+            ? { programs: remote.programs as FestProgram[] }
+            : {}),
+          ...(remote.scheduleSettings
+            ? { scheduleSettings: normaliseSettings(remote.scheduleSettings as ScheduleSettings) }
+            : {}),
           ...(Array.isArray(remote.judges) && remote.judges.length > 0
             ? { judges: remote.judges as Judge[] }
             : {}),
@@ -1671,6 +1872,9 @@ useFestStore.subscribe((state, prevState) => {
     state.registrations !== prevState.registrations ||
     state.scores !== prevState.scores ||
     state.judges !== prevState.judges ||
+    state.schedule !== prevState.schedule ||
+    state.programs !== prevState.programs ||
+    state.scheduleSettings !== prevState.scheduleSettings ||
     state.events !== prevState.events ||
     state.colleges !== prevState.colleges ||
     state.penalties !== prevState.penalties ||

@@ -1,0 +1,1222 @@
+import React, { useMemo, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Lock,
+  MapPin,
+  Plus,
+  Search,
+  RotateCcw,
+  Settings,
+  Trash2,
+  Upload,
+  Unlock,
+  Users,
+} from 'lucide-react'
+import { useFestStore } from '@/store/useFestStore'
+import { Modal } from '@/components/ui/Modal'
+import { ScheduleWizard } from './ScheduleWizard'
+import { StatusBadge } from '@/components/ui/StatusBadge'
+import {
+  UNIT_MINUTES,
+  clockOf,
+  dateLabelOf,
+  minutesOf,
+  detectProgramConflicts,
+  contestantsFor,
+  hasEntries,
+  gatewayDay,
+  minutesPerContestantOf,
+  normaliseSettings,
+  programMinutes,
+  stageLoad,
+  stageTimes,
+  timesForPrograms,
+  venueOptions,
+  type ScheduleSettings,
+  type UnscheduledProgram,
+  type VenueSetting,
+} from '@/lib/scheduleEngine'
+import { downloadCsv, columnIndex, parseCsv } from '@/lib/csv'
+import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
+import { contestantCounts, entriesByProgram } from '@/utils/contestants'
+import { GATEWAYS, gatewayShort } from '@/utils/gateways'
+import { cn } from '@/utils/cn'
+import type { FestProgram, ProgramCategoryGroup, ProgramStatus, ProgramType } from '@/types'
+
+const CATEGORY_GROUPS: ProgramCategoryGroup[] = ['Juniors', 'Seniors', 'General']
+const PROGRAM_TYPES: ProgramType[] = ['Gateway', 'Individual', 'Group', 'Custom']
+
+export const AdminScheduleManagerPage: React.FC = () => {
+  const { light } = useOutletContext<{ light: boolean }>()
+
+  const programs = useFestStore((s) => s.programs)
+  const registrations = useFestStore((s) => s.registrations)
+  const colleges = useFestStore((s) => s.colleges)
+  const participants = useFestStore((s) => s.participants)
+  const settings = useFestStore((s) => s.scheduleSettings)
+  const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
+  const autoSchedulePrograms = useFestStore((s) => s.autoSchedulePrograms)
+  const moveProgram = useFestStore((s) => s.moveProgram)
+  const updateProgram = useFestStore((s) => s.updateProgram)
+  const deleteProgram = useFestStore((s) => s.deleteProgram)
+  const addProgram = useFestStore((s) => s.addProgram)
+  const setGatewayProgramStatus = useFestStore((s) => s.setGatewayProgramStatus)
+  const restoreSeedPrograms = useFestStore((s) => s.restoreSeedPrograms)
+
+  const [gateway, setGateway] = useState<string>(GATEWAYS[0])
+  const [collegeFilter, setCollegeFilter] = useState('all')
+  const [categoryFilter, setCategoryFilter] = useState<'all' | ProgramCategoryGroup>('all')
+  const [search, setSearch] = useState('')
+
+  const [placing, setPlacing] = useState<FestProgram | null>(null)
+  const [placeStart, setPlaceStart] = useState('09:00')
+  const [placeVenue, setPlaceVenue] = useState('')
+  const [placeLock, setPlaceLock] = useState(true)
+
+  const [addingOpen, setAddingOpen] = useState(false)
+  const [newTitle, setNewTitle] = useState('')
+  const [newCollege, setNewCollege] = useState('')
+  const [newGroup, setNewGroup] = useState<ProgramCategoryGroup>('General')
+  const [newType, setNewType] = useState<ProgramType>('Custom')
+  const [newDuration, setNewDuration] = useState(1)
+
+  const [publishOpen, setPublishOpen] = useState(false)
+  const [lastRun, setLastRun] = useState<UnscheduledProgram[]>([])
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [wizardOpen, setWizardOpen] = useState(false)
+  const [draft, setDraft] = useState<ScheduleSettings>(settings)
+  const [importNote, setImportNote] = useState('')
+
+  const openSettings = () => {
+    setDraft({
+      ...normaliseSettings(settings),
+      gatewayDates: { ...settings.gatewayDates },
+      venues: settings.venues.map((venue) => ({ ...venue })),
+    })
+    setSettingsOpen(true)
+  }
+
+  const setDraftDate = (each: string, isoDate: string) =>
+    setDraft((current) => ({
+      ...current,
+      gatewayDates: {
+        ...current.gatewayDates,
+        [each]: { isoDate, dateLabel: isoDate ? dateLabelOf(isoDate) : 'Day' },
+      },
+    }))
+
+  const setDraftDay = (gateway: string, patch: Partial<{ dayStart: string; dayEnd: string }>) =>
+    setDraft((current) => ({
+      ...current,
+      gatewayDates: {
+        ...current.gatewayDates,
+        [gateway]: {
+          ...(current.gatewayDates[gateway] ?? { dateLabel: 'Day', isoDate: '' }),
+          ...patch,
+        },
+      },
+    }))
+
+  const setDraftVenue = (venueId: string, patch: Partial<VenueSetting>) =>
+    setDraft((current) => ({
+      ...current,
+      venues: current.venues.map((venue) => (venue.id === venueId ? { ...venue, ...patch } : venue)),
+    }))
+
+  const addDraftVenue = () =>
+    setDraft((current) => ({
+      ...current,
+      venues: [
+        ...current.venues,
+        { id: `venue-${Date.now()}`, name: 'New stage', gateways: [] },
+      ],
+    }))
+
+  const removeDraftVenue = (venueId: string) =>
+    setDraft((current) => ({
+      ...current,
+      venues: current.venues.filter((venue) => venue.id !== venueId),
+    }))
+
+  const saveSettings = () => {
+    const kept = new Set(draft.venues.map((venue) => venue.id))
+    for (const program of programs) {
+      if (program.placement && !kept.has(program.placement.venueId)) {
+        updateProgram(program.id, { placement: null, isLocked: false })
+      }
+    }
+    setScheduleSettings(draft)
+    setSettingsOpen(false)
+  }
+
+  const day = gatewayDay(settings, gateway)
+  const gatewayVenues = useMemo(() => venueOptions(settings, gateway), [settings, gateway])
+  const counts = useMemo(
+    () => contestantCounts(programs, registrations, colleges),
+    [programs, registrations, colleges],
+  )
+  const entries = useMemo(
+    () => entriesByProgram(programs, registrations, colleges),
+    [programs, registrations, colleges],
+  )
+  const gatewayPrograms = useMemo(
+    () =>
+      programs
+        .filter((program) => program.gateway === gateway)
+        .map((program) => ({
+          ...program,
+          registeredContestants: counts.get(program.id),
+          registeredParticipants: entries.get(program.id) ?? program.registeredParticipants,
+        })),
+    [programs, gateway, counts, entries],
+  )
+
+  const venueName = (venueId: string) =>
+    settings.venues.find((venue) => venue.id === venueId)?.name ?? venueId
+  const personName = (id: string) =>
+    participants.find((person) => person.id === id)?.fullName ?? id
+  const conflicts = useMemo(
+    () => detectProgramConflicts(gatewayPrograms, settings, venueName, personName),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gatewayPrograms, settings],
+  )
+
+  const collegeNames = useMemo(
+    () => Array.from(new Set(gatewayPrograms.map((program) => program.collegeName))).sort(),
+    [gatewayPrograms],
+  )
+
+  const matchesFilters = (program: FestProgram) => {
+    if (collegeFilter !== 'all' && program.collegeName !== collegeFilter) return false
+    if (categoryFilter !== 'all' && program.categoryGroup !== categoryFilter) return false
+    const needle = search.trim().toLowerCase()
+    if (needle) {
+      const haystack = `${program.title} ${program.collegeName} ${program.type}`.toLowerCase()
+      if (!haystack.includes(needle)) return false
+    }
+    return true
+  }
+
+  const placed = gatewayPrograms.filter((program) => program.placement !== null)
+  const locked = gatewayPrograms.filter((program) => program.isLocked && program.placement !== null)
+  const autoScheduled = placed.filter((program) => !program.isLocked)
+  const clashCount = Array.from(conflicts.values())
+    .flat()
+    .filter((conflict) => conflict.severity === 'clash').length
+  const published = gatewayPrograms.filter((program) => program.status === 'Published')
+  const unplaced = gatewayPrograms.filter((program) => program.placement === null)
+
+  const panel = light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+  const muted = light ? 'text-[#5B5B54]' : 'text-[#8E8E86]'
+  const field = light
+    ? 'rounded-lg border border-[#0D0D0D]/15 bg-white px-3 py-2 text-sm'
+    : 'rounded-lg border border-[#38BDF8]/25 bg-[#070D1F] px-3 py-2 text-sm'
+
+  const openPlaceModal = (program: FestProgram) => {
+    setPlacing(program)
+    setPlaceStart(program.placement?.startTime ?? settings.dayStart)
+    setPlaceVenue(program.placement?.venueId ?? gatewayVenues[0]?.id ?? '')
+    setPlaceLock(program.isLocked)
+  }
+
+  const savePlacement = () => {
+    if (!placing || !placeVenue) return
+    moveProgram(placing.id, { venueId: placeVenue, startTime: placeStart }, placeLock)
+    setPlacing(null)
+  }
+
+  /** The day's programs as a CSV he can edit and bring back with Import. */
+  const exportSchedule = () => {
+    const times = timesForPrograms(
+      gatewayPrograms.filter((program) => program.placement !== null),
+      settings,
+    )
+    const rows: Array<Array<string | number>> = [
+      ['Program', 'College', 'Category', 'Type', 'Minutes', 'Stage', 'Start', 'Locked', 'Status'],
+      ...[...gatewayPrograms]
+        .sort((a, b) => (times.get(a.id)?.start ?? '99:99').localeCompare(times.get(b.id)?.start ?? '99:99'))
+        .map((program) => [
+          program.title,
+          program.collegeName,
+          program.categoryGroup,
+          program.type,
+          program.durationMinutes ?? program.durationSlots * 30,
+          program.placement ? venueName(program.placement.venueId) : '',
+          times.get(program.id)?.start ?? '',
+          program.isLocked ? 'yes' : 'no',
+          program.status,
+        ]),
+    ]
+    downloadCsv(`thanafus-${gatewayShort(gateway).replace(/\s+/g, '-').toLowerCase()}-schedule.csv`, rows)
+  }
+
+  /** The day's schedule as a printable PDF: gateway and date, the window, then each stage in order. */
+  const exportSchedulePdf = () => {
+    const placed = gatewayPrograms.filter((program) => program.placement !== null)
+    const times = timesForPrograms(placed, settings)
+    const columns = [
+      { label: 'Time', width: 62 },
+      { label: 'Program', width: 247.28 },
+      { label: 'Contestants', width: 90 },
+      { label: 'Minutes', width: 100 },
+    ]
+    const rowOf = (program: FestProgram) => [
+      times.get(program.id)?.start ?? '-',
+      program.title,
+      String(contestantsFor(program, settings)),
+      `${programMinutes(program, settings)} min`,
+    ]
+    const sections: PdfTableSection[] = gatewayVenues.map((venue) => ({
+      heading: venue.name,
+      emptyNote: 'Nothing placed on this stage yet.',
+      columns,
+      rows: placed
+        .filter((program) => program.placement?.venueId === venue.id)
+        .sort((a, b) =>
+          (times.get(a.id)?.start ?? '99:99').localeCompare(times.get(b.id)?.start ?? '99:99'),
+        )
+        .map(rowOf),
+    }))
+    const unplaced = gatewayPrograms.filter((program) => program.placement === null)
+    if (unplaced.length > 0) {
+      sections.push({
+        heading: `Not placed yet (${unplaced.length})`,
+        emptyNote: '',
+        columns,
+        rows: unplaced.map(rowOf),
+      })
+    }
+    const printedOn = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+    const blob = buildTablePdf({
+      title: 'THANAFUS 7.0 - SCHEDULE',
+      subtitle: `${gatewayShort(gateway)} - ${day.dateLabel}`,
+      meta: `Day window ${day.dayStart} - ${day.dayEnd} | ${gatewayPrograms.length} programs | ${placed.length} placed | printed ${printedOn}`,
+      sections,
+    })
+    downloadBlob(
+      blob,
+      `thanafus-${gatewayShort(gateway).replace(/\s+/g, '-').toLowerCase()}-${day.dateLabel.replace(/\s+/g, '-').toLowerCase()}.pdf`,
+    )
+  }
+
+  /** Read a CSV of programs into this gateway's day. */
+  const importSchedule = async (file: File) => {
+    const rows = parseCsv(await file.text())
+    if (rows.length === 0) {
+      setImportNote('That file is empty.')
+      return
+    }
+    const header = rows[0].map((cell) => cell.trim().toLowerCase())
+    const at = (...names: string[]) => columnIndex(header, names)
+    const titleCol = at('program', 'title', 'program name', 'item', 'name')
+    if (titleCol === -1) {
+      setImportNote(
+        'No Program column found. The first row must name its columns, for example: Program, College, Category, Type, Minutes, Stage, Start.',
+      )
+      return
+    }
+    const collegeCol = at('college', 'college name')
+    const categoryCol = at('category', 'group')
+    const typeCol = at('type')
+    const minutesCol = at('minutes', 'duration', 'mins', 'length')
+    const stageCol = at('stage', 'venue', 'stage name')
+    const startCol = at('start', 'start time', 'time')
+    const lockedCol = at('locked', 'lock')
+
+    const groups: ProgramCategoryGroup[] = ['Juniors', 'Seniors', 'General']
+    const types: ProgramType[] = ['Gateway', 'Individual', 'Group', 'Custom']
+    const read = (row: string[], index: number) => (index >= 0 ? (row[index] ?? '').trim() : '')
+
+    let added = 0
+    let placedCount = 0
+    rows.slice(1).forEach((row, index) => {
+      const title = read(row, titleCol)
+      if (!title) return
+      const minutes = Math.max(5, Number(read(row, minutesCol)) || 30)
+      const categoryCell = read(row, categoryCol)
+      const categoryGroup =
+        groups.find((each) => each.toLowerCase() === categoryCell.toLowerCase()) ?? 'General'
+      const typeCell = read(row, typeCol)
+      const type = types.find((each) => each.toLowerCase() === typeCell.toLowerCase()) ?? 'Individual'
+      const stageCell = read(row, stageCol)
+      const venue = gatewayVenues.find(
+        (each) => each.name.toLowerCase() === stageCell.toLowerCase(),
+      )
+      const start = read(row, startCol)
+      const placed = Boolean(venue && /^\d{1,2}:\d{2}$/.test(start))
+      addProgram({
+        id: `prog-import-${Date.now()}-${index}`,
+        title,
+        gateway,
+        categoryGroup,
+        type,
+        collegeName: read(row, collegeCol) || 'All colleges',
+        registeredParticipants: [],
+        durationMinutes: minutes,
+        durationSlots: Math.max(1, Math.ceil(minutes / UNIT_MINUTES)),
+        placement: placed && venue ? { venueId: venue.id, startTime: start } : null,
+        pinnedSlot: null,
+        isLocked: placed && read(row, lockedCol).toLowerCase() !== 'no',
+        sequence: index + 1,
+        status: 'Draft' as ProgramStatus,
+      })
+      added += 1
+      if (placed) placedCount += 1
+    })
+    setImportNote(
+      added === 0
+        ? 'No rows with a program name were found.'
+        : `${added} program${added === 1 ? '' : 's'} imported into ${gatewayShort(gateway)}: ${placedCount} placed on a stage and locked, ${added - placedCount} in the queue. A stage name that does not belong to this gateway leaves its row in the queue.`,
+    )
+  }
+
+  const runAutoSchedule = () => {
+    const result = autoSchedulePrograms(gateway)
+    setLastRun(result.unscheduled)
+  }
+
+  const openAdd = () => {
+    setNewTitle('')
+    setNewCollege(collegeNames[0] ?? '')
+    setNewGroup('General')
+    setNewType('Custom')
+    setNewDuration(1)
+    setAddingOpen(true)
+  }
+
+  const saveNewProgram = () => {
+    const title = newTitle.trim()
+    if (!title) return
+    addProgram({
+      id: `prog-custom-${Date.now()}`,
+      title,
+      gateway,
+      categoryGroup: newGroup,
+      type: newType,
+      collegeName: newCollege.trim() || 'All colleges',
+      registeredParticipants: [],
+      durationSlots: newDuration,
+      placement: null,
+      pinnedSlot: null,
+      isLocked: false,
+      status: 'Draft',
+    })
+    setAddingOpen(false)
+  }
+
+  const renderCard = (
+    program: FestProgram,
+    time?: { start: string; end: string; position: number },
+  ) => {
+    const programConflicts = conflicts.get(program.id) ?? []
+    const clash = programConflicts.find((conflict) => conflict.severity === 'clash')
+    const warning = programConflicts.find((conflict) => conflict.severity === 'warning')
+    return (
+      <div
+        key={program.id}
+        className={cn(
+          'rounded-xl border p-3 space-y-1.5',
+          light ? 'bg-[#FBFAF6] border-[#0D0D0D]/12' : 'bg-[#070D1F] border-[#38BDF8]/15',
+          clash && 'border-[#FF4D2E]/60',
+        )}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            {time && (
+              <p className={cn('text-[10px] font-mono uppercase tracking-wide', muted)}>
+                #{time.position} · {time.start}–{time.end}
+              </p>
+            )}
+            <p className="text-sm font-semibold leading-snug">{program.title}</p>
+          </div>
+          {program.status === 'Published' ? (
+            <StatusBadge label="Published" variant="green" />
+          ) : (
+            <StatusBadge label="Draft" variant="muted" />
+          )}
+        </div>
+        <p className={cn('text-[11px]', muted)}>
+          {program.collegeName} · {program.categoryGroup} · {program.type}
+        </p>
+        <div
+          className={cn(
+            'inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2 py-1 text-[10px] font-semibold',
+            light ? 'border-[#0D0D0D]/12 bg-[#F2F1EA]' : 'border-white/10 bg-white/[0.03]',
+          )}
+        >
+          <span>{programMinutes(program, settings)} min</span>
+          <span className="opacity-40">·</span>
+          <span>
+            {contestantsFor(program, settings)} contestant
+            {contestantsFor(program, settings) === 1 ? '' : 's'}
+          </span>
+          <span className="opacity-40">·</span>
+          <span className={muted}>{minutesPerContestantOf(program)} min each</span>
+        </div>
+        {!hasEntries(program) && (
+          <p className="text-[10px] opacity-60">Entries have not come in yet.</p>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
+          {program.isLocked && <StatusBadge label="Locked" variant="gold" />}
+          {clash && (
+            <span
+              className="inline-flex items-center gap-1 rounded-md border border-[#FF4D2E] bg-[#FF4D2E]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#FF4D2E]"
+              title={programConflicts.map((conflict) => conflict.message).join(' · ')}
+            >
+              <AlertTriangle className="h-3 w-3" /> Clash
+            </span>
+          )}
+          {!clash && warning && (
+            <span
+              className="inline-flex items-center gap-1 rounded-md border border-[#F4A629] bg-[#F4A629]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#F4A629]"
+              title={programConflicts.map((conflict) => conflict.message).join(' · ')}
+            >
+              <AlertTriangle className="h-3 w-3" /> Check
+            </span>
+          )}
+          {program.registeredParticipants.length > 0 && (
+            <span className={cn('inline-flex items-center gap-1 text-[10px]', muted)}>
+              <Users className="h-3 w-3" /> {program.registeredParticipants.length}
+            </span>
+          )}
+        </div>
+        {clash && (
+          <p className="rounded-lg border border-[#FF4D2E]/50 bg-[#FF4D2E]/10 px-2 py-1 text-[11px] font-semibold text-[#FF4D2E]">
+            {clash.message}
+          </p>
+        )}
+        {!clash && warning && <p className="text-[11px] text-[#F4A629]">{warning.message}</p>}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <button
+            type="button"
+            onClick={() => openPlaceModal(program)}
+            className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] font-semibold cursor-pointer hover:border-current/50"
+          >
+            <MapPin className="h-3 w-3" /> Move
+          </button>
+          {program.isLocked && (
+            <button
+              type="button"
+              onClick={() => updateProgram(program.id, { isLocked: false })}
+              className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] cursor-pointer hover:border-current/50"
+            >
+              <Unlock className="h-3 w-3" /> Unlock
+            </button>
+          )}
+          {!program.isLocked && program.placement && (
+            <button
+              type="button"
+              onClick={() => updateProgram(program.id, { isLocked: true })}
+              className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] cursor-pointer hover:border-current/50"
+            >
+              <Lock className="h-3 w-3" /> Lock
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => deleteProgram(program.id)}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#FF4D2E]/40 px-2 py-1 text-[11px] text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+            aria-label={`Delete ${program.title}`}
+          >
+            <Trash2 className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className={cn('text-xs uppercase tracking-[0.25em]', light ? 'text-[#0D0D0D]/50' : 'text-[#38BDF8]')}>
+            Gateway Scheduling
+          </p>
+          <h1 className="mt-1 font-heading text-2xl font-bold sm:text-3xl">Schedule Manager</h1>
+          <p className={cn('mt-1 text-sm', muted)}>
+            Place the first-run items, auto-fill the rest of the day, then publish.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setWizardOpen(true)}
+            className="inline-flex items-center gap-2 rounded-full bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+          >
+            <Plus className="h-4 w-4" /> Manual scheduling
+          </button>
+          <button
+            type="button"
+            onClick={openSettings}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+              light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+            )}
+          >
+            <Settings className="h-4 w-4" /> Settings
+          </button>
+          <button
+            type="button"
+            onClick={runAutoSchedule}
+            className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+          >
+            <CalendarClock className="h-4 w-4" /> Auto-Schedule Day
+          </button>
+          <button
+            type="button"
+            onClick={() => setGatewayProgramStatus(gateway, 'Draft')}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+              light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+            )}
+          >
+            <Clock className="h-4 w-4" /> Save Draft
+          </button>
+          <button
+            type="button"
+            onClick={() => setPublishOpen(true)}
+            className="inline-flex items-center gap-2 rounded-full bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+          >
+            <CheckCircle2 className="h-4 w-4" /> Publish Schedule
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {GATEWAYS.map((each) => {
+          const meta = gatewayDay(settings, each)
+          const count = programs.filter((program) => program.gateway === each).length
+          const active = each === gateway
+          return (
+            <button
+              key={each}
+              type="button"
+              onClick={() => {
+                setGateway(each)
+                setCollegeFilter('all')
+                setLastRun([])
+              }}
+              className={cn(
+                'rounded-full px-4 py-2 text-xs font-semibold cursor-pointer',
+                active
+                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  : light
+                    ? 'border border-[#0D0D0D]/15 text-[#0D0D0D]/70'
+                    : 'border border-[#38BDF8]/25 text-[#8E8E86]',
+              )}
+            >
+              {gatewayShort(each)} · {meta.dateLabel} ({count})
+            </button>
+          )
+        })}
+      </div>
+
+      <div className={cn('grid grid-cols-2 gap-3 rounded-2xl border p-4 sm:grid-cols-3 lg:grid-cols-6', panel)}>
+        {[
+          { label: 'Total', value: gatewayPrograms.length },
+          { label: 'Locked', value: locked.length },
+          { label: 'Auto-scheduled', value: autoScheduled.length },
+          { label: 'Conflicts', value: clashCount },
+          { label: 'Draft', value: gatewayPrograms.length - published.length },
+          { label: 'Published', value: published.length },
+        ].map((item) => (
+          <div key={item.label}>
+            <p className={cn('text-[10px] uppercase tracking-[0.18em]', muted)}>{item.label}</p>
+            <p
+              className={cn(
+                'font-heading text-2xl font-bold',
+                item.label === 'Conflicts' && item.value > 0 && 'text-[#FF4D2E]',
+              )}
+            >
+              {item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          value={collegeFilter}
+          onChange={(event) => setCollegeFilter(event.target.value)}
+          aria-label="Filter by college"
+          className={field}
+        >
+          <option value="all">All colleges ({collegeNames.length})</option>
+          {collegeNames.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={categoryFilter}
+          onChange={(event) => setCategoryFilter(event.target.value as 'all' | ProgramCategoryGroup)}
+          aria-label="Filter by category"
+          className={field}
+        >
+          <option value="all">All categories</option>
+          {CATEGORY_GROUPS.map((group) => (
+            <option key={group} value={group}>
+              {group}
+            </option>
+          ))}
+        </select>
+        <div className="relative min-w-[180px] flex-1">
+          <Search className={cn('absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2', muted)} />
+          <input
+            type="text"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search program or college"
+            className={cn(field, 'w-full pl-9')}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={exportSchedule}
+          aria-label={`Export ${gatewayShort(gateway)} programs`}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <ArrowRight className="h-4 w-4 rotate-90" /> Export
+        </button>
+        <button
+          type="button"
+          onClick={exportSchedulePdf}
+          aria-label={`Export ${gatewayShort(gateway)} schedule as PDF`}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <FileText className="h-4 w-4" /> Export PDF
+        </button>
+        <label
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <Upload className="h-4 w-4" /> Import
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) void importSchedule(file)
+              event.target.value = ''
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={openAdd}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <Plus className="h-4 w-4" /> Add program
+        </button>
+      </div>
+
+      {importNote && (
+        <p
+          className={cn(
+            'rounded-2xl border p-3 text-xs',
+            light ? 'border-[#0D0D0D]/15' : 'border-[#38BDF8]/25',
+          )}
+        >
+          {importNote}
+        </p>
+      )}
+
+      {gatewayPrograms.length === 0 && (
+        <div className={cn('rounded-2xl border p-4 space-y-2', panel)}>
+          <h2 className="font-heading text-base font-bold">No programs on this day</h2>
+          <p className={cn('text-xs', muted)}>
+            This browser has no programs for {gatewayShort(gateway)}. Restore the standard list
+            (28 for Gateway 1, 14 for Gateway 2, 12 for Gateway 3) or bring your own file in with
+            Import. Placements are not part of the restore; Auto-Schedule Day rebuilds them.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                const count = restoreSeedPrograms()
+                setImportNote(
+                  count > 0
+                    ? `${count} programs restored. Press Auto-Schedule Day to place them.`
+                    : 'The standard program list is already there.',
+                )
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" /> Restore the standard list
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div
+        className="grid gap-4"
+        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}
+      >
+        {gatewayVenues.map((venue) => {
+          const onStage = gatewayPrograms.filter(
+            (program) => program.placement?.venueId === venue.id && matchesFilters(program),
+          )
+          const times = stageTimes(onStage, settings)
+          const cards = [...onStage].sort(
+            (a, b) => (times.get(a.id)?.position ?? 0) - (times.get(b.id)?.position ?? 0),
+          )
+          const load = stageLoad(cards, settings)
+          const opens = times.get(cards[0]?.id ?? '')?.start
+          const lastEnd = cards
+            .map((program) => times.get(program.id)?.end ?? '')
+            .sort()
+            .pop()
+          return (
+            <div key={venue.id} className={cn('rounded-2xl border p-4 space-y-3', panel)}>
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-heading text-base font-bold">{venue.name}</h2>
+                <span className={cn('text-[10px] font-mono', muted)}>
+                  {cards.length} · {Math.floor(load / 60)}h{String(load % 60).padStart(2, '0')}
+                </span>
+              </div>
+              <p className={cn('text-[10px] uppercase tracking-wide', muted)}>
+                {cards.length === 0 ? 'Free all day' : `${opens} – ${lastEnd}`}
+              </p>
+              {cards.length === 0 ? (
+                <p className={cn('text-[11px]', muted)}>Nothing on this stage yet</p>
+              ) : (
+                cards.map((program) => renderCard(program, times.get(program.id)))
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      <div className={cn('rounded-2xl border p-4 space-y-3', panel)}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-heading text-base font-bold">Unscheduled / clash queue</h2>
+          <span className={cn('text-[11px]', muted)}>{unplaced.length} not placed</span>
+        </div>
+        {unplaced.length === 0 && lastRun.length === 0 ? (
+          <p className={cn('text-xs', muted)}>Every program in this gateway has a stage and a time.</p>
+        ) : (
+          <div className="space-y-2">
+            {unplaced.map((program) => {
+              const noEntries = !hasEntries(program)
+              const reason = noEntries
+                ? 'No entries yet, so it has no length to place.'
+                : (lastRun.find((entry) => entry.programId === program.id)?.reason ??
+                  'Not placed yet: give it a stage and a time, or run Auto-Schedule Day')
+              return (
+                <div
+                  key={program.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F4A629]/40 bg-[#F4A629]/10 p-3"
+                >
+                  <div>
+                    <p className="text-sm font-semibold">{program.title}</p>
+                    <p className={cn('text-[11px]', muted)}>
+                      {program.collegeName} · {program.categoryGroup} · {program.type}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#F4A629]">{reason}</p>
+                  </div>
+                  {!noEntries && (
+                    <button
+                      type="button"
+                      onClick={() => openPlaceModal(program)}
+                      className="rounded-lg border border-[#F4A629]/60 px-2.5 py-1 text-[11px] font-semibold text-[#F4A629] cursor-pointer"
+                    >
+                      Place it
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+            {unplaced.length === 0 &&
+              lastRun.map((entry) => (
+                <div key={entry.programId} className="rounded-xl border border-[#F4A629]/30 p-3">
+                  <p className="text-sm font-semibold">{entry.title}</p>
+                  <p className="text-[11px] text-[#F4A629]">{entry.reason}</p>
+                </div>
+              ))}
+          </div>
+        )}
+      </div>
+
+      <Modal
+        open={placing !== null}
+        onClose={() => setPlacing(null)}
+        title={placing ? `Move: ${placing.title}` : 'Move'}
+        subtitle={placing ? `${placing.collegeName} · ${placeStart}` : undefined}
+        light={light}
+        sheetOnMobile
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPlacing(null)}
+              className="rounded-lg border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={savePlacement}
+              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+            >
+              Save placement
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-wide">Stage</p>
+            <div className="flex flex-wrap gap-2">
+              {gatewayVenues.map((venue) => (
+                <button
+                  key={venue.id}
+                  type="button"
+                  onClick={() => setPlaceVenue(venue.id)}
+                  className={cn(
+                    'rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer',
+                    placeVenue === venue.id ? 'bg-[#38BDF8] text-[#090D1F]' : 'border border-current/25',
+                  )}
+                >
+                  {venue.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="place-start">
+              Start time
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="place-start"
+                type="time"
+                value={placeStart}
+                onChange={(event) => setPlaceStart(event.target.value)}
+                className={field}
+              />
+              <span className={cn('text-[11px]', muted)}>
+                ends{' '}
+                {clockOf(
+                  minutesOf(placeStart) +
+                    (placing?.durationMinutes ?? (placing?.durationSlots ?? 1) * 30),
+                )}{' '}
+                · day runs {day.dayStart ?? settings.dayStart} – {day.dayEnd ?? settings.dayEnd}
+              </span>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold">
+            <input
+              type="checkbox"
+              checked={placeLock}
+              onChange={(event) => setPlaceLock(event.target.checked)}
+            />
+            Lock this placement (keeps its stage and time when the day is re-run)
+          </label>
+        </div>
+      </Modal>
+
+      <Modal
+        open={addingOpen}
+        onClose={() => setAddingOpen(false)}
+        title="Add a program"
+        subtitle={`${gatewayShort(gateway)} · ${day.dateLabel}`}
+        light={light}
+        sheetOnMobile
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAddingOpen(false)}
+              className="rounded-lg border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={saveNewProgram}
+              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+            >
+              Add program
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="program-title">
+              Title
+            </label>
+            <input
+              id="program-title"
+              value={newTitle}
+              onChange={(event) => setNewTitle(event.target.value)}
+              placeholder="e.g. Qiraath (Junior) final round"
+              className={cn(field, 'w-full')}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="program-college">
+              College
+            </label>
+            <input
+              id="program-college"
+              value={newCollege}
+              onChange={(event) => setNewCollege(event.target.value)}
+              placeholder="College name"
+              className={cn(field, 'w-full')}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="program-group">
+                Category
+              </label>
+              <select
+                id="program-group"
+                value={newGroup}
+                onChange={(event) => setNewGroup(event.target.value as ProgramCategoryGroup)}
+                className={cn(field, 'w-full')}
+              >
+                {CATEGORY_GROUPS.map((group) => (
+                  <option key={group} value={group}>
+                    {group}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="program-type">
+                Type
+              </label>
+              <select
+                id="program-type"
+                value={newType}
+                onChange={(event) => setNewType(event.target.value as ProgramType)}
+                className={cn(field, 'w-full')}
+              >
+                {PROGRAM_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="program-duration">
+                Slots
+              </label>
+              <select
+                id="program-duration"
+                value={newDuration}
+                onChange={(event) => setNewDuration(Number(event.target.value))}
+                className={cn(field, 'w-full')}
+              >
+                {[1, 2, 3].map((count) => (
+                  <option key={count} value={count}>
+                    {count}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {wizardOpen && (
+        <ScheduleWizard
+          open={wizardOpen}
+          onClose={() => setWizardOpen(false)}
+          light={light}
+          initialGateway={gateway}
+        />
+      )}
+
+      <Modal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="Schedule settings"
+        subtitle="Each gateway day's date and window, and the stages the timetable can use"
+        light={light}
+        maxWidth="max-w-3xl"
+        sheetOnMobile
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(false)}
+              className="rounded-lg border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={saveSettings}
+              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+            >
+              Save settings
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide">Gateway days</p>
+            <p className={cn('text-[11px]', muted)}>
+              Each day has its own date and window. A program's length is its minutes per
+              contestant (set on Events &amp; Items) times its contestants, and those contestants
+              are the entries colleges send in. A program with no entries has no length yet.
+            </p>
+            {GATEWAYS.map((each) => (
+              <div key={each} className="flex flex-wrap items-center gap-2">
+                <span className="w-20 text-sm font-semibold">{gatewayShort(each)}</span>
+                <input
+                  type="date"
+                  value={draft.gatewayDates[each]?.isoDate ?? ''}
+                  onChange={(event) => setDraftDate(each, event.target.value)}
+                  aria-label={`${gatewayShort(each)} date`}
+                  className={field}
+                />
+                <span className={cn('w-14 text-[11px]', muted)}>
+                  {draft.gatewayDates[each]?.dateLabel ?? 'Day'}
+                </span>
+                <input
+                  type="time"
+                  value={draft.gatewayDates[each]?.dayStart ?? draft.dayStart}
+                  onChange={(event) => setDraftDay(each, { dayStart: event.target.value })}
+                  aria-label={`${gatewayShort(each)} starts at`}
+                  className={field}
+                />
+                <span className={cn('text-xs', muted)}>to</span>
+                <input
+                  type="time"
+                  value={draft.gatewayDates[each]?.dayEnd ?? draft.dayEnd}
+                  onChange={(event) => setDraftDay(each, { dayEnd: event.target.value })}
+                  aria-label={`${gatewayShort(each)} ends at`}
+                  className={field}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide">Venues &amp; stages</p>
+              <button
+                type="button"
+                onClick={addDraftVenue}
+                className="inline-flex items-center gap-1 rounded-lg border border-current/25 px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="h-3 w-3" /> Add venue
+              </button>
+            </div>
+            {draft.venues.map((venue) => (
+              <div key={venue.id} className="flex flex-wrap items-center gap-2">
+                <input
+                  value={venue.name}
+                  onChange={(event) => setDraftVenue(venue.id, { name: event.target.value })}
+                  aria-label={`Venue name ${venue.id}`}
+                  className={cn(field, 'min-w-[180px] flex-1')}
+                />
+                <select
+                  value={venue.gateways[0] ?? 'all'}
+                  onChange={(event) =>
+                    setDraftVenue(venue.id, {
+                      gateways: event.target.value === 'all' ? [] : [event.target.value],
+                    })
+                  }
+                  aria-label={`Venue gateway ${venue.id}`}
+                  className={field}
+                >
+                  <option value="all">Shared by all gateways</option>
+                  {GATEWAYS.map((each) => (
+                    <option key={each} value={each}>
+                      {gatewayShort(each)}
+                    </option>
+                  ))}
+                </select>
+                <span className={cn('text-[11px]', muted)}>
+                  {programs.filter((program) => program.placement?.venueId === venue.id).length} placed
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeDraftVenue(venue.id)}
+                  aria-label={`Remove ${venue.name}`}
+                  className="rounded-lg border border-[#FF4D2E]/40 p-1.5 text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        title={`Publish ${gatewayShort(gateway)} schedule?`}
+        subtitle={`${day.dateLabel} · ${placed.length} placed programs`}
+        light={light}
+        sheetOnMobile
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPublishOpen(false)}
+              className="rounded-lg border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setGatewayProgramStatus(gateway, 'Published')
+                setPublishOpen(false)
+              }}
+              className="rounded-lg bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+            >
+              Publish {placed.length} programs
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-2 text-sm">
+          <p>
+            {placed.length} programs go live on the public schedule page. {unplaced.length} unplaced
+            program{unplaced.length === 1 ? '' : 's'} stay off it.
+          </p>
+          {clashCount > 0 && (
+            <p className="text-[#FF4D2E]">
+              {clashCount} clash{clashCount === 1 ? '' : 'es'} are still on the board. You can publish
+              anyway, or fix them first.
+            </p>
+          )}
+        </div>
+      </Modal>
+    </div>
+  )
+}

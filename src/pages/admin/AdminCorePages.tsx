@@ -33,7 +33,8 @@ import {
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
-import type { College, EventItem, Registration } from '@/types'
+import type { College, EventItem, EventSection, Registration } from '@/types'
+import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
@@ -147,7 +148,7 @@ export const AdminDashboardPage: React.FC = () => {
             <AlertTriangle className="w-4 h-4 text-[#E85432] shrink-0" />
             <span>{conflicts.length} schedule conflict(s) detected.</span>
           </div>
-          <Link to="/admin/schedule" className="font-bold underline shrink-0">
+          <Link to="/admin/schedule-manager" className="font-bold underline shrink-0">
             Resolve →
           </Link>
         </div>
@@ -443,10 +444,10 @@ export const AdminDashboardPage: React.FC = () => {
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
-                to="/admin/schedule"
+                to="/admin/schedule-manager"
                 className="rounded-xl bg-[#1D9FD8] text-white px-4 py-2 text-xs font-bold hover:brightness-110 transition"
               >
-                Open Schedule Builder →
+                Open Schedule Manager →
               </Link>
               <Link
                 to="/admin/judges"
@@ -807,32 +808,98 @@ export const AdminEventsPage: React.FC = () => {
   const addEvent = useFestStore((s) => s.addEvent)
   const updateEvent = useFestStore((s) => s.updateEvent)
   const deleteEvent = useFestStore((s) => s.deleteEvent)
+  const programs = useFestStore((s) => s.programs)
+  const updateProgram = useFestStore((s) => s.updateProgram)
 
+  const [section, setSection] = useState<EventSection>('hifz')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [formSection, setFormSection] = useState<EventSection>('hifz')
   const [code, setCode] = useState('')
   const [title, setTitle] = useState('')
   const [participationType, setParticipationType] = useState<'individual' | 'group'>('individual')
   const [stageType, setStageType] = useState<'stage' | 'off_stage'>('stage')
   const [durationMinutes, setDurationMinutes] = useState(10)
+  const [minutesPerContestant, setMinutesPerContestant] = useState(2)
+
+  const inSection = (each: EventSection) => events.filter((ev) => eventSection(ev) === each)
+
+  /** What the Export button writes: one row per item on the tab he is looking at. */
+  const exportItems = () => {
+    const rows = events.filter((ev) => eventSection(ev) === section)
+    const header = [
+      'Code',
+      'Program',
+      'Section',
+      'Category',
+      'Stage type',
+      'Participation',
+      'Members',
+      'Max per college',
+      'Minutes',
+      'Status',
+      'Results',
+      '1st',
+      '2nd',
+      '3rd',
+    ]
+    const cell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`
+    const lines = [
+      header.map(cell).join(','),
+      ...rows.map((ev) =>
+        [
+          ev.code,
+          ev.title,
+          SECTION_LABELS[eventSection(ev)],
+          ev.category,
+          ev.stageType === 'stage' ? 'Stage' : 'Off-stage',
+          ev.participationType,
+          `${ev.minMembers}-${ev.maxMembers}`,
+          ev.maxEntriesPerCollege,
+          ev.durationMinutes,
+          ev.resultsPublished ? 'Published' : ev.status.replace('_', ' '),
+          ev.resultsPublished ? 'Published' : 'Pending',
+          ev.pointsConfig.first,
+          ev.pointsConfig.second,
+          ev.pointsConfig.third,
+        ]
+          .map(cell)
+          .join(','),
+      ),
+    ]
+    // The BOM keeps Excel from mangling the dash in titles like "Hifz — 10 Juz".
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `thanafus-${section}-items.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
 
   const openCreate = () => {
     setEditingId(null)
+    setFormSection(section)
     setCode(`TF-${String(events.length + 1).padStart(2, '0')}`)
     setTitle('')
     setParticipationType('individual')
     setStageType('stage')
     setDurationMinutes(10)
+    setMinutesPerContestant(2)
     setModalOpen(true)
   }
 
   const openEdit = (ev: EventItem) => {
     setEditingId(ev.id)
+    setFormSection(eventSection(ev))
     setCode(ev.code)
     setTitle(ev.title)
     setParticipationType(ev.participationType === 'group' ? 'group' : 'individual')
     setStageType(ev.stageType)
     setDurationMinutes(ev.durationMinutes)
+    setMinutesPerContestant(ev.minutesPerContestant ?? ev.durationMinutes ?? 2)
     setModalOpen(true)
   }
 
@@ -843,15 +910,27 @@ export const AdminEventsPage: React.FC = () => {
       updateEvent(editingId, {
         code: code.trim(),
         title: title.trim(),
+        section: formSection,
+        category: formSection,
         participationType,
         stageType,
         durationMinutes: Number(durationMinutes) || 10,
+        minutesPerContestant: Math.max(1, Number(minutesPerContestant) || 2),
       })
+      // The programs that came from this item run on this number, so push it to them.
+      const perContestant = Math.max(1, Number(minutesPerContestant) || 2)
+      for (const program of programs) {
+        if (program.eventId === editingId) {
+          updateProgram(program.id, { minutesPerContestant: perContestant })
+        }
+      }
     } else {
       addEvent({
         code: code.trim() || `TF-${events.length + 1}`,
         title: title.trim(),
-        category: 'music',
+        category: formSection,
+        section: formSection,
+        minutesPerContestant: Math.max(1, Number(minutesPerContestant) || 2),
         stageType,
         participationType,
         ageCategories: ['junior'],
@@ -886,16 +965,53 @@ export const AdminEventsPage: React.FC = () => {
           <h1 className="font-heading text-2xl font-bold">Event &amp; Item Configuration</h1>
           <p className="text-xs opacity-70 mt-1">Add, edit, or delete programs, stage types, and scoring limits.</p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-bold cursor-pointer"
-        >
-          <Plus className="w-4 h-4" /> Add Program
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={exportItems}
+            aria-label={`Export ${SECTION_LABELS[section]} items`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-current/25 px-4 py-2 text-xs font-bold cursor-pointer"
+          >
+            <Download className="w-4 h-4" /> Export {SECTION_LABELS[section]}
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> Add Program
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {SECTIONS.map((each) => {
+          const active = each === section
+          return (
+            <button
+              key={each}
+              type="button"
+              onClick={() => setSection(each)}
+              aria-pressed={active}
+              className={cn(
+                'rounded-full px-4 py-2 text-xs font-bold cursor-pointer',
+                active
+                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  : light
+                    ? 'border border-[#0D0D0D]/15'
+                    : 'border border-[#38BDF8]/25',
+              )}
+            >
+              {SECTION_LABELS[each]} ({inSection(each).length})
+            </button>
+          )
+        })}
+        <span className="text-[11px] opacity-60">
+          {inSection(section).length} item{inSection(section).length === 1 ? '' : 's'} in{' '}
+          {SECTION_LABELS[section]}
+        </span>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {events.map((ev) => (
+        {events.filter((ev) => eventSection(ev) === section).map((ev) => (
           <div
             key={ev.id}
             className={cn(
@@ -904,12 +1020,15 @@ export const AdminEventsPage: React.FC = () => {
             )}
           >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-[#38BDF8]">{ev.code} • {ev.category}</span>
+              <span className="font-mono text-xs text-[#38BDF8]">
+                {ev.code} • {SECTION_LABELS[eventSection(ev)]}
+              </span>
               <StatusBadge label={ev.resultsPublished ? 'Published' : ev.status.replace('_', ' ')} variant={ev.resultsPublished ? 'green' : 'gold'} />
             </div>
             <h3 className="font-heading text-lg font-bold">{ev.title}</h3>
             <p className="text-xs opacity-75">
-              {ev.participationType} ({ev.minMembers}–{ev.maxMembers} members) • Max {ev.maxEntriesPerCollege}/college • {ev.durationMinutes} mins
+              {ev.participationType} ({ev.minMembers}–{ev.maxMembers} members) • Max {ev.maxEntriesPerCollege}/college •{' '}
+              {ev.minutesPerContestant ?? ev.durationMinutes} min per contestant
             </p>
             <div className="flex items-center justify-between gap-2 pt-1">
               <div className="text-xs opacity-70">
@@ -934,6 +1053,12 @@ export const AdminEventsPage: React.FC = () => {
             </div>
           </div>
         ))}
+        {inSection(section).length === 0 && (
+          <p className="rounded-2xl border border-current/15 p-5 text-sm opacity-70">
+            Nothing in {SECTION_LABELS[section]} yet. Use Add Program and pick the section, or open an
+            item's Edit and move it here.
+          </p>
+        )}
       </div>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Program' : 'Add New Program'} light={light}>
@@ -943,6 +1068,14 @@ export const AdminEventsPage: React.FC = () => {
             <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Program Title" className="col-span-2 rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
           </div>
           <div className="grid grid-cols-3 gap-3">
+            <CustomSelect
+              value={formSection}
+              onChange={(v) => setFormSection(v as EventSection)}
+              options={[
+                { value: 'dawa', label: 'Category: Dawa' },
+                { value: 'hifz', label: 'Category: Hifz' },
+              ]}
+            />
             <CustomSelect
               value={participationType}
               onChange={(v) => setParticipationType(v as 'individual' | 'group')}
@@ -960,6 +1093,25 @@ export const AdminEventsPage: React.FC = () => {
               ]}
             />
             <input type="number" min={1} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} placeholder="Mins" className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor="minutes-per-contestant">
+              Minutes per contestant
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="minutes-per-contestant"
+                type="number"
+                min={1}
+                value={minutesPerContestant}
+                onChange={(e) => setMinutesPerContestant(Number(e.target.value))}
+                className="w-24 rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+              />
+              <span className="text-[11px] opacity-60">
+                The program's length is this times its contestants, which come from the entries
+                colleges send in for that gateway's day.
+              </span>
+            </div>
           </div>
           <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#090D1F] py-2.5 text-xs font-bold cursor-pointer">
             {editingId ? 'Save Changes' : 'Create Program'}

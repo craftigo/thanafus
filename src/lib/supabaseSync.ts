@@ -9,6 +9,8 @@ export interface SyncableFestData {
   events?: unknown[]
   registrations?: unknown[]
   schedule?: unknown[]
+  programs?: unknown[]
+  scheduleSettings?: unknown
   judges?: unknown[]
   scores?: unknown[]
   resultVersions?: unknown[]

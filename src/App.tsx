@@ -21,7 +21,7 @@ const FaqPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ def
 
 const EventsListPage = lazy(() => import('@/pages/public/EventsPages').then((m) => ({ default: m.EventsListPage })))
 const EventDetailPage = lazy(() => import('@/pages/public/EventsPages').then((m) => ({ default: m.EventDetailPage })))
-const SchedulePage = lazy(() => import('@/pages/public/EventsPages').then((m) => ({ default: m.SchedulePage })))
+const SchedulePage = lazy(() => import('@/pages/public/SchedulePage').then((m) => ({ default: m.SchedulePage })))
 const LiveCenterPage = lazy(() => import('@/pages/public/EventsPages').then((m) => ({ default: m.LiveCenterPage })))
 
 const ResultsListPage = lazy(() => import('@/pages/public/ResultsLeaderboardPages').then((m) => ({ default: m.ResultsListPage })))
@@ -46,7 +46,7 @@ const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminCorePages').the
 const AdminCollegesPage = lazy(() => import('@/pages/admin/AdminCorePages').then((m) => ({ default: m.AdminCollegesPage })))
 const AdminEventsPage = lazy(() => import('@/pages/admin/AdminCorePages').then((m) => ({ default: m.AdminEventsPage })))
 const AdminRegistrationsPage = lazy(() => import('@/pages/admin/AdminCorePages').then((m) => ({ default: m.AdminRegistrationsPage })))
-const AdminSchedulePage = lazy(() => import('@/pages/admin/AdminScheduleAndJudgesPages').then((m) => ({ default: m.AdminSchedulePage })))
+const AdminScheduleManagerPage = lazy(() => import('@/pages/admin/AdminScheduleManagerPage').then((m) => ({ default: m.AdminScheduleManagerPage })))
 const AdminJudgesPage = lazy(() => import('@/pages/admin/AdminScheduleAndJudgesPages').then((m) => ({ default: m.AdminJudgesPage })))
 const AdminResultsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminResultsPage })))
 const AdminScannerPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminScannerPage })))
@@ -188,7 +188,7 @@ export function App() {
             <Route path="events" element={<AdminEventsPage />} />
             <Route path="limits" element={<AdminParticipationLimitsPage />} />
             <Route path="registrations" element={<AdminRegistrationsPage />} />
-            <Route path="schedule" element={<AdminSchedulePage />} />
+            <Route path="schedule-manager" element={<AdminScheduleManagerPage />} />
             <Route path="code-letters" element={<AdminCodeLettersPage />} />
             <Route path="judges" element={<AdminJudgesPage />} />
             <Route path="results" element={<AdminResultsPage />} />
