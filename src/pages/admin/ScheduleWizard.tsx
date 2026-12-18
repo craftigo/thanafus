@@ -127,9 +127,6 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
   const defaultVenueId = offered[0]?.id ?? ''
 
-  /** The length he sees: one contestant's minutes times the contestants on this day. */
-  const minutesOfProgram = (program: FestProgram): number => programMinutes(program, settings)
-
   /** Where a custom row starts: the day window opens there until the block fills it. */
   const nextFreeStart = (): string => clockOf(windowStart)
 
@@ -689,8 +686,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold">{program.title}</span>
                         <span className="block text-[11px] opacity-65">
-                          {program.collegeName} · {program.categoryGroup} · {program.type} ·{' '}
-                          {minutesOfProgram(program)} min
+                          {program.collegeName} · {program.categoryGroup} · {program.type}
                         </span>
                       </span>
                       <span
@@ -702,29 +698,45 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         {pick && <Check className="h-3.5 w-3.5" />}
                       </span>
                     </button>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`mins-${program.id}`}>
-                        Minutes each
-                      </label>
+                    <div
+                      className={cn(
+                        'mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 rounded-xl border px-2.5 py-2',
+                        light ? 'border-[#0D0D0D]/12 bg-[#F2F1EA]' : 'border-white/10 bg-white/[0.03]',
+                      )}
+                    >
                       <input
                         id={`mins-${program.id}`}
                         type="number"
                         min={1}
                         step={1}
+                        aria-label={`Minutes each for ${program.title}`}
                         value={pick ? pick.perContestant : minutesPerContestantOf(program)}
                         onChange={(event) => {
                           const value = Math.max(1, Number(event.target.value) || 1)
                           if (pick) setPerContestant(program.id, value)
                           else updateProgram(program.id, { minutesPerContestant: value })
                         }}
-                        className={cn(field, 'w-20')}
+                        className={cn(field, 'w-16 text-center')}
                       />
-                      <span
-                        className={cn(
-                          'rounded-lg border px-2.5 py-1 text-[11px] font-semibold',
-                          light ? 'border-[#0D0D0D]/15' : 'border-white/15',
-                        )}
-                      >
+                      <span className="text-[11px] opacity-70">min each</span>
+                      <span className="text-[11px] opacity-40">×</span>
+                      <input
+                        id={`contestants-${program.id}`}
+                        type="number"
+                        min={1}
+                        step={1}
+                        aria-label={`Contestants for ${program.title}`}
+                        value={contestantsFor(program, settings)}
+                        onChange={(event) =>
+                          updateProgram(program.id, {
+                            contestantsOverride: Math.max(1, Number(event.target.value) || 1),
+                          })
+                        }
+                        className={cn(field, 'w-16 text-center')}
+                      />
+                      <span className="text-[11px] opacity-70">contestants</span>
+                      <span className="text-[11px] opacity-40">=</span>
+                      <span className="text-sm font-extrabold">
                         {programMinutes(
                           {
                             ...program,
@@ -734,36 +746,19 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                           },
                           settings,
                         )}{' '}
-                        min total
+                        min
                       </span>
-                      <label
-                        className="text-[10px] font-bold uppercase tracking-wide opacity-60"
-                        htmlFor={`contestants-${program.id}`}
-                      >
-                        Contestants
-                      </label>
-                      <input
-                        id={`contestants-${program.id}`}
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={contestantsFor(program, settings)}
-                        onChange={(event) =>
-                          updateProgram(program.id, {
-                            contestantsOverride: Math.max(1, Number(event.target.value) || 1),
-                          })
-                        }
-                        className={cn(field, 'w-20')}
-                      />
                       <span
                         className={cn(
-                          'text-[11px]',
-                          hasRealContestants(program) ? 'text-emerald-400' : 'opacity-60',
+                          'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
+                          hasRealContestants(program)
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : light
+                              ? 'bg-[#0D0D0D]/8 text-[#0D0D0D]/50'
+                              : 'bg-white/8 text-white/45',
                         )}
                       >
-                        {hasRealContestants(program)
-                          ? 'registered'
-                          : `no registrations yet, using ${settings.contestants?.[program.gateway] ?? 13}`}
+                        {hasRealContestants(program) ? 'registered' : 'day default'}
                       </span>
                     </div>
                   </div>

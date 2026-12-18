@@ -314,6 +314,7 @@ export function detectProgramConflicts(
   programs: FestProgram[],
   settings: ScheduleSettings,
   venueName: (id: string) => string = (id) => id,
+  personName: (id: string) => string = (id) => id,
 ): Map<string, ProgramConflict[]> {
   const found = new Map<string, ProgramConflict[]>()
   const add = (programId: string, severity: ProgramConflict['severity'], message: string) => {
@@ -356,8 +357,13 @@ export function detectProgramConflicts(
         b.registeredParticipants.includes(person),
       )
       if (shared.length > 0) {
-        const who = shared.length === 1 ? 'One student is' : `${shared.length} students are`
-        const message = `${who} in ${a.title} and ${b.title} at ${ta.start}`
+        const named = personName(shared[0])
+        const known = named && named !== shared[0] ? named : ''
+        const who =
+          shared.length > 1
+            ? `${known || 'A student'} and ${shared.length - 1} more`
+            : known || 'One student'
+        const message = `${who} is in both at ${ta.start} · ${a.title} + ${b.title}`
         add(a.id, 'clash', message)
         add(b.id, 'clash', message)
       }

@@ -27,7 +27,9 @@ import {
   dateLabelOf,
   minutesOf,
   detectProgramConflicts,
+  contestantsFor,
   gatewayDay,
+  minutesPerContestantOf,
   normaliseSettings,
   programMinutes,
   stageLoad,
@@ -53,6 +55,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const programs = useFestStore((s) => s.programs)
   const registrations = useFestStore((s) => s.registrations)
   const colleges = useFestStore((s) => s.colleges)
+  const participants = useFestStore((s) => s.participants)
   const settings = useFestStore((s) => s.scheduleSettings)
   const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
   const autoSchedulePrograms = useFestStore((s) => s.autoSchedulePrograms)
@@ -179,8 +182,10 @@ export const AdminScheduleManagerPage: React.FC = () => {
 
   const venueName = (venueId: string) =>
     settings.venues.find((venue) => venue.id === venueId)?.name ?? venueId
+  const personName = (id: string) =>
+    participants.find((person) => person.id === id)?.fullName ?? id
   const conflicts = useMemo(
-    () => detectProgramConflicts(gatewayPrograms, settings, venueName),
+    () => detectProgramConflicts(gatewayPrograms, settings, venueName, personName),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [gatewayPrograms, settings],
   )
@@ -392,9 +397,22 @@ export const AdminScheduleManagerPage: React.FC = () => {
         </div>
         <p className={cn('text-[11px]', muted)}>
           {program.collegeName} · {program.categoryGroup} · {program.type}
-          {' · '}
-          {programMinutes(program, settings)} min
         </p>
+        <div
+          className={cn(
+            'inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2 py-1 text-[10px] font-semibold',
+            light ? 'border-[#0D0D0D]/12 bg-[#F2F1EA]' : 'border-white/10 bg-white/[0.03]',
+          )}
+        >
+          <span>{programMinutes(program, settings)} min</span>
+          <span className="opacity-40">·</span>
+          <span>
+            {contestantsFor(program, settings)} contestant
+            {contestantsFor(program, settings) === 1 ? '' : 's'}
+          </span>
+          <span className="opacity-40">·</span>
+          <span className={muted}>{minutesPerContestantOf(program)} min each</span>
+        </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
           {program.isLocked && <StatusBadge label="Locked" variant="gold" />}
@@ -420,7 +438,11 @@ export const AdminScheduleManagerPage: React.FC = () => {
             </span>
           )}
         </div>
-        {clash && <p className="text-[11px] text-[#FF4D2E]">{clash.message}</p>}
+        {clash && (
+          <p className="rounded-lg border border-[#FF4D2E]/50 bg-[#FF4D2E]/10 px-2 py-1 text-[11px] font-semibold text-[#FF4D2E]">
+            {clash.message}
+          </p>
+        )}
         {!clash && warning && <p className="text-[11px] text-[#F4A629]">{warning.message}</p>}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <button
