@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
+import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, writeStoredTime } from '@/lib/stateMerge'
@@ -1346,10 +1346,12 @@ export const useFestStore = create<FestState>()(
         })),
 
       resetDemoData: () => {
-        // A clear is a tombstone: every browser drops its local copy instead of pushing it back.
+        // A clear is a tombstone in its own column: every browser drops its local copy
+        // instead of pushing it back, and a stale tab cannot overwrite the stamp.
         writeStoredTime(CLEARED_AT_KEY, Date.now())
         localStorage.removeItem('thanafus-store-v2-official')
         set({ ...getInitialState(), toastMessage: 'All data reset to official defaults' })
+        void clearRemoteFestState(extractSyncPayload(get()))
       },
     }),
     {
@@ -1449,7 +1451,6 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     incidents: state.incidents,
     participationLimits: state.participationLimits,
     registrationOpen: state.registrationOpen,
-    clearedAt: Number(localStorage.getItem(CLEARED_AT_KEY) || 0) || undefined,
   }
 }
 

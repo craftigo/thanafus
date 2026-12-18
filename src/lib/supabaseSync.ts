@@ -1,5 +1,5 @@
 import { supabase } from '@/utils/supabase'
-import { LAST_PUSH_KEY, writeStoredTime } from '@/lib/stateMerge'
+import { LAST_PUSH_KEY, readStoredTime, writeStoredTime } from '@/lib/stateMerge'
 
 const STATE_ROW_ID = 'main'
 
@@ -72,7 +72,7 @@ export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
   try {
     const { data, error } = await supabase
       .from('fest_state')
-      .select('data, updated_at')
+      .select('data, updated_at, cleared_at')
       .eq('id', STATE_ROW_ID)
       .maybeSingle()
 
@@ -85,7 +85,8 @@ export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
     if (!data || !data.data || typeof data.data !== 'object') return null
     const payload = data.data as SyncableFestData
     if (Object.keys(payload).length === 0) return null
-    return payload
+    const clearedAt = (data as { cleared_at?: string | null }).cleared_at
+    return { ...payload, clearedAt: clearedAt ? Date.parse(clearedAt) : undefined }
   } catch {
     return null
   }
@@ -98,23 +99,35 @@ export async function pushRemoteFestState(
   if (!supabase || tableMissing) return false
   if (!(await hasSession())) return false
   try {
-    const { error } = await supabase
-      .from('fest_state')
-      .upsert(
-        {
-          id: STATE_ROW_ID,
-          data: { ...payload, updatedAt },
-          updated_at: new Date(updatedAt).toISOString(),
-        },
-        { onConflict: 'id' }
-      )
+    const { data, error } = await supabase.rpc('save_state', {
+      p_payload: { ...payload, updatedAt },
+      p_client_last_push: new Date(readStoredTime(LAST_PUSH_KEY)).toISOString(),
+    })
     if (error) {
       if (error.code === '42P01' || error.message?.includes('fest_state')) {
         tableMissing = true
       }
       return false
     }
+    const result = data as { ok?: boolean; reason?: string } | null
+    if (!result?.ok) return false
     writeStoredTime(LAST_PUSH_KEY, updatedAt)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** A clear writes the payload and stamps cleared_at, which no client push can overwrite. */
+export async function clearRemoteFestState(payload: SyncableFestData): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { data, error } = await supabase.rpc('clear_state', { p_payload: payload })
+    if (error) return false
+    const result = data as { ok?: boolean; clearedAt?: string } | null
+    if (!result?.ok) return false
+    const clearedMs = result.clearedAt ? Date.parse(result.clearedAt) : Date.now()
+    writeStoredTime(LAST_PUSH_KEY, clearedMs)
     return true
   } catch {
     return false
