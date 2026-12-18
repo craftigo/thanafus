@@ -1,0 +1,120 @@
+import { supabase, isSupabaseConfigured } from '@/utils/supabase'
+
+/** The three account families all sign in through Supabase Auth; the local part of the
+ *  address only namespaces them inside the project. */
+export const ADMIN_AUTH_EMAIL = 'admin@thanafus.local'
+export const collegeAuthEmail = (collegeId: string) => `leader-${collegeId}@thanafus.local`
+export const judgeAuthEmail = (judgeId: string) => `judge-${judgeId}@thanafus.local`
+
+export interface LeaderIdentity {
+  id: string
+  code: string | null
+  name: string | null
+  username: string
+}
+
+export interface JudgeIdentity {
+  id: string
+  name: string | null
+  email: string | null
+}
+
+export async function hasSupabaseSession(): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { data } = await supabase.auth.getSession()
+    return Boolean(data.session)
+  } catch {
+    return false
+  }
+}
+
+async function signInAs(email: string, password: string): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    return !error
+  } catch {
+    return false
+  }
+}
+
+export async function signInAdmin(password: string): Promise<boolean> {
+  return signInAs(ADMIN_AUTH_EMAIL, password)
+}
+
+export async function signInCollege(username: string, password: string): Promise<LeaderIdentity | null> {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.rpc('leader_login', {
+      p_username: username,
+      p_password: password,
+    })
+    if (error || !Array.isArray(data) || data.length === 0) return null
+    const row = data[0] as { college_id: string; college_code: string | null; college_name: string | null; college_username: string }
+    if (!(await signInAs(collegeAuthEmail(row.college_id), password))) return null
+    return { id: row.college_id, code: row.college_code, name: row.college_name, username: row.college_username }
+  } catch {
+    return null
+  }
+}
+
+export async function signInJudge(email: string, password: string): Promise<JudgeIdentity | null> {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.rpc('judge_login', {
+      p_email: email,
+      p_password: password,
+    })
+    if (error || !Array.isArray(data) || data.length === 0) return null
+    const row = data[0] as { judge_id: string; judge_name: string | null; judge_email: string | null }
+    if (!(await signInAs(judgeAuthEmail(row.judge_id), password))) return null
+    return { id: row.judge_id, name: row.judge_name, email: row.judge_email }
+  } catch {
+    return null
+  }
+}
+
+export async function signOutSupabase(): Promise<void> {
+  if (!supabase) return
+  try {
+    await supabase.auth.signOut()
+  } catch {
+    // nothing to do; the local session is cleared by the store either way
+  }
+}
+
+/** Leader submission: adds one registration for the signed-in college. */
+export async function submitRegistrationRemote(registration: unknown): Promise<boolean> {
+  if (!supabase || !isSupabaseConfigured) return false
+  try {
+    const { error } = await supabase.rpc('submit_registration', { p_registration: registration })
+    return !error
+  } catch {
+    return false
+  }
+}
+
+/** Judge submission: adds one score for one of the judge's own events. */
+export async function submitScoreRemote(score: unknown): Promise<boolean> {
+  if (!supabase || !isSupabaseConfigured) return false
+  try {
+    const { error } = await supabase.rpc('submit_score', { p_score: score })
+    return !error
+  } catch {
+    return false
+  }
+}
+
+export async function changeCollegePassword(currentPassword: string, newPassword: string): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { data, error } = await supabase.rpc('leader_change_password', {
+      p_current: currentPassword,
+      p_new: newPassword,
+    })
+    return !error && data === true
+  } catch {
+    return false
+  }
+}

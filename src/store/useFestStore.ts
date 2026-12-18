@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
+import { fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
+import { hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
 import { loadSeenIds, mergeMissingById, saveSeenIds } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
@@ -581,6 +582,7 @@ export const useFestStore = create<FestState>()(
           registrations: [newReg, ...state.registrations],
           toastMessage: `Registration approved & live for ${event.title} (Code ${codeLetter})`,
         })
+        void submitRegistrationRemote(newReg)
         return { ok: true }
       },
 
@@ -858,7 +860,7 @@ export const useFestStore = create<FestState>()(
         return conflicts
       },
 
-      saveScore: (entry) =>
+      saveScore: (entry) => {
         set((state) => {
           const existing = state.scores.find(
             (s) => s.eventId === entry.eventId && s.registrationId === entry.registrationId
@@ -877,7 +879,16 @@ export const useFestStore = create<FestState>()(
             scores: nextScores,
             toastMessage: `Score saved for Code ${entry.codeLetter} (${entry.status})`,
           }
-        }),
+        })
+
+        // A signed-in judge writes through the security-definer submit_score().
+        const saved = get().scores.find(
+          (s) => s.eventId === entry.eventId && s.registrationId === entry.registrationId
+        )
+        if (saved) void submitScoreRemote(saved)
+      },
+
+
 
       updateScoreEntry: (scoreId, patch) =>
         set((state) => {
@@ -1437,6 +1448,31 @@ export async function syncFestStateFromSupabase(): Promise<void> {
   if (isSyncingFromRemote || isPushingToRemote || syncTimer !== null) return
   isSyncingFromRemote = true
   try {
+    // Signed out: read the public view only, and never write.
+    if (!(await hasSupabaseSession())) {
+      const snapshot = await fetchPublicSnapshot()
+      if (snapshot) {
+        isHydratingFromRemote = true
+        try {
+          useFestStore.setState((prev) => ({
+            ...prev,
+            ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
+            ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
+            ...(Array.isArray(snapshot.resultVersions) ? { resultVersions: snapshot.resultVersions as ResultVersion[] } : {}),
+            ...(Array.isArray(snapshot.news) ? { news: snapshot.news as NewsUpdate[] } : {}),
+            ...(Array.isArray(snapshot.announcements) ? { announcements: snapshot.announcements as Announcement[] } : {}),
+            ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
+            ...(Array.isArray(snapshot.participants) && snapshot.participants.length > 0 ? { participants: snapshot.participants as Participant[] } : {}),
+            ...(Array.isArray(snapshot.scores) && snapshot.scores.length > 0 ? { scores: snapshot.scores as ScoreEntry[] } : {}),
+            ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),
+          }))
+        } finally {
+          isHydratingFromRemote = false
+        }
+      }
+      return
+    }
+
     const remote = await fetchRemoteFestState()
     if (syncTimer !== null || isPushingToRemote) return
 
@@ -1487,7 +1523,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
           ? (remote.colleges as College[]).map((col) => {
               const canonical = INITIAL_COLLEGES.find((ic) => ic.id === col.id)
               return canonical
-                ? { ...col, code: canonical.code, username: canonical.username, password: canonical.password }
+                ? { ...col, code: canonical.code, username: canonical.username }
                 : col
             })
           : prev.colleges

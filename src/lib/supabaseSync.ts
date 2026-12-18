@@ -28,8 +28,32 @@ export interface SyncableFestData {
 
 let tableMissing = false
 
+async function hasSession(): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { data } = await supabase.auth.getSession()
+    return Boolean(data.session)
+  } catch {
+    return false
+  }
+}
+
+/** What a visitor who is not signed in may read: the public view of the fest. */
+export async function fetchPublicSnapshot(): Promise<SyncableFestData | null> {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.rpc('public_snapshot')
+    if (error || !data || typeof data !== 'object') return null
+    const payload = data as SyncableFestData
+    return Object.keys(payload).length > 0 ? payload : null
+  } catch {
+    return null
+  }
+}
+
 export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
   if (!supabase || tableMissing) return null
+  if (!(await hasSession())) return null
   try {
     const { data, error } = await supabase
       .from('fest_state')
@@ -57,6 +81,7 @@ export async function pushRemoteFestState(
   updatedAt = Date.now()
 ): Promise<boolean> {
   if (!supabase || tableMissing) return false
+  if (!(await hasSession())) return false
   try {
     const { error } = await supabase
       .from('fest_state')

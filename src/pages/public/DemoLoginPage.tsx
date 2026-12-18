@@ -15,10 +15,11 @@ import {
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
+import { isSupabaseConfigured } from '@/utils/supabase'
+import { signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 
 const ADMIN_USERNAME = 'admin'
-const ADMIN_PASSWORD = 'Thanafus@#111%'
 const DEVICE_ID_KEY = 'thanafus_device_id'
 
 const getDeviceId = (): string => {
@@ -39,7 +40,6 @@ export const DemoLoginPage: React.FC = () => {
   const authenticatedUsername = useFestStore((s) => s.authenticatedUsername)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const colleges = useFestStore((s) => s.colleges)
-  const judges = useFestStore((s) => s.judges)
   const passwordResetRequests = useFestStore((s) => s.passwordResetRequests)
   const loginAdminSession = useFestStore((s) => s.loginAdminSession)
   const loginCollegeSession = useFestStore((s) => s.loginCollegeSession)
@@ -73,7 +73,7 @@ export const DemoLoginPage: React.FC = () => {
       INITIAL_COLLEGES.find((c) => c.id === lockedCollegeSession))
     : undefined
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     const cleanInput = identifier.trim()
     const cleanPass = password.trim()
@@ -83,51 +83,62 @@ export const DemoLoginPage: React.FC = () => {
       return
     }
 
-    // 1. Official Super Admin Login
-    if (cleanInput.toLowerCase() === ADMIN_USERNAME && cleanPass === ADMIN_PASSWORD) {
-      setLoginError(null)
-      loginAdminSession(ADMIN_USERNAME)
-      showToast('Signed in as Super Admin')
-      navigate('/admin')
+    // Without Supabase there is nothing to sign in against, so this build runs the
+    // local demo: the admin password comes from VITE_DEV_ADMIN_PASSWORD, never the bundle.
+    if (!isSupabaseConfigured) {
+      const devAdminPassword = (import.meta.env.VITE_DEV_ADMIN_PASSWORD as string | undefined) ?? ''
+      if (cleanInput.toLowerCase() === ADMIN_USERNAME && devAdminPassword && cleanPass === devAdminPassword) {
+        setLoginError(null)
+        loginAdminSession(ADMIN_USERNAME)
+        showToast('Signed in as Super Admin (local demo mode)')
+        navigate('/admin')
+        return
+      }
+      const demoCollege = colleges.find(
+        (c) => c.username?.toUpperCase() === cleanInput.toUpperCase() || c.leaderEmail?.toLowerCase() === cleanInput.toLowerCase()
+      )
+      if (demoCollege) {
+        setLoginError(null)
+        loginCollegeSession(demoCollege.id)
+        showToast(`Signed in as ${demoCollege.shortName} (local demo mode, no password check)`)
+        navigate('/leader')
+        return
+      }
+      setLoginError('Local demo mode: set VITE_DEV_ADMIN_PASSWORD in .env to sign in as admin.')
       return
     }
 
-    // 2. Official College Leader Login (DSAHFZ001..DSAHFZ040)
-    // Always prefer live `colleges` state so changed/reset passwords take effect immediately.
-    const upperUser = cleanInput.toUpperCase()
-    const collegeByIdentity =
-      colleges.find(
-        (c) =>
-          c.username?.toUpperCase() === upperUser ||
-          (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())
-      ) ??
-      INITIAL_COLLEGES.find(
-        (c) =>
-          c.username?.toUpperCase() === upperUser ||
-          (c.leaderEmail && c.leaderEmail.toLowerCase() === cleanInput.toLowerCase())
-      )
-    const matched = collegeByIdentity && collegeByIdentity.password === cleanPass ? collegeByIdentity : undefined
+    // 1. Official Super Admin Login
+    if (cleanInput.toLowerCase() === ADMIN_USERNAME) {
+      if (await signInAdmin(cleanPass)) {
+        setLoginError(null)
+        loginAdminSession(ADMIN_USERNAME)
+        showToast('Signed in as Super Admin')
+        navigate('/admin')
+        return
+      }
+      setLoginError('Invalid username/email or password.')
+      return
+    }
 
-    if (matched) {
+    // 2. Official College Leader Login (DSAHFZ001..DSAHFZ040).
+    // The password is checked by the leader_login() function in the database, never here.
+    const leader = await signInCollege(cleanInput, cleanPass)
+    if (leader) {
       setLoginError(null)
-      loginCollegeSession(matched.id)
-      showToast(`Signed in as ${matched.shortName} (${matched.username})`)
+      loginCollegeSession(leader.id)
+      const college = colleges.find((c) => c.id === leader.id)
+      showToast(`Signed in as ${college?.shortName ?? leader.name ?? leader.username} (${leader.username})`)
       navigate('/leader')
       return
     }
 
     // 3. Official Judge Login (created in Admin -> Manage Judges)
-    const matchedJudge = judges.find(
-      (j) =>
-        j.email &&
-        j.password &&
-        j.email.trim().toLowerCase() === cleanInput.toLowerCase() &&
-        j.password === cleanPass
-    )
-    if (matchedJudge) {
+    const judge = await signInJudge(cleanInput, cleanPass)
+    if (judge) {
       setLoginError(null)
-      loginJudgeSession(matchedJudge.id, matchedJudge.name)
-      showToast(`Signed in as Judge ${matchedJudge.name}`)
+      loginJudgeSession(judge.id, judge.name ?? 'Judge')
+      showToast(`Signed in as Judge ${judge.name ?? ''}`.trim())
       navigate('/judge')
       return
     }
@@ -223,7 +234,10 @@ export const DemoLoginPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => logoutSession()}
+              onClick={() => {
+                void signOutSupabase()
+                logoutSession()
+              }}
               className="w-full rounded-xl border border-[#E45231]/40 text-[#FF6B4A] hover:bg-[#E45231]/10 font-bold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
             >
               <LogOut className="w-4 h-4" />

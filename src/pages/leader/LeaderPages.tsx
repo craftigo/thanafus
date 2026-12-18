@@ -21,6 +21,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { changeCollegePassword } from '@/lib/supabaseAuth'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { StatusBadge } from '@/components/ui/StatusBadge'
@@ -37,7 +38,6 @@ export const LeaderDashboardPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
   const setCurrentCollege = useFestStore((s) => s.setCurrentCollege)
-  const updateCollege = useFestStore((s) => s.updateCollege)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const participants = useFestStore((s) => s.participants)
   const registrations = useFestStore((s) => s.registrations)
@@ -195,13 +195,9 @@ export const LeaderDashboardPage: React.FC = () => {
         light={light}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             setPassError(null)
-            if (currentPass !== (college.password ?? '')) {
-              setPassError('Current password is incorrect.')
-              return
-            }
             if (newPass.trim().length < 4) {
               setPassError('New password must be at least 4 characters.')
               return
@@ -210,7 +206,12 @@ export const LeaderDashboardPage: React.FC = () => {
               setPassError('New passwords do not match.')
               return
             }
-            updateCollege(college.id, { password: newPass.trim() })
+            // The password is checked and changed in the database; it is never held in the app.
+            const changed = await changeCollegePassword(currentPass, newPass.trim())
+            if (!changed) {
+              setPassError('Current password is incorrect.')
+              return
+            }
             setPassSuccess(true)
             setTimeout(() => setShowPasswordModal(false), 900)
           }}
