@@ -622,7 +622,14 @@ export const LeaderParticipantsPage: React.FC = () => {
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold">{p.fullName}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-sm font-bold">{p.fullName}</p>
+                  <StatusBadge
+                    className="shrink-0"
+                    label={p.verified ? 'Verified' : 'Pending'}
+                    variant={p.verified ? 'green' : 'gold'}
+                  />
+                </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
                     {p.chestNumber}
@@ -630,7 +637,6 @@ export const LeaderParticipantsPage: React.FC = () => {
                   <span className="text-[11px] opacity-60">
                     {categoryLabelFor(p.ageCategory)} • {p.gender}
                   </span>
-                  <StatusBadge label={p.verified ? 'Verified' : 'Pending'} variant={p.verified ? 'green' : 'gold'} />
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
