@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
+import { fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, writeStoredTime } from '@/lib/stateMerge'
@@ -1475,6 +1475,31 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...(Array.isArray(snapshot.participants) && snapshot.participants.length > 0 ? { participants: snapshot.participants as Participant[] } : {}),
             ...(Array.isArray(snapshot.scores) && snapshot.scores.length > 0 ? { scores: snapshot.scores as ScoreEntry[] } : {}),
             ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),
+          }))
+        } finally {
+          isHydratingFromRemote = false
+        }
+      }
+      return
+    }
+
+    // A leader reads their own college's slice of the row, and never writes it.
+    if (useFestStore.getState().authenticatedRole === 'college_leader') {
+      const snapshot = await fetchLeaderSnapshot()
+      if (snapshot) {
+        isHydratingFromRemote = true
+        try {
+          useFestStore.setState((prev) => ({
+            ...prev,
+            ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
+            ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
+            ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
+            ...(Array.isArray(snapshot.participants) ? { participants: snapshot.participants as Participant[] } : {}),
+            ...(Array.isArray(snapshot.registrations) ? { registrations: snapshot.registrations as Registration[] } : {}),
+            ...(Array.isArray(snapshot.scores) ? { scores: snapshot.scores as ScoreEntry[] } : {}),
+            ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),
+            ...(snapshot.participationLimits ? { participationLimits: snapshot.participationLimits as ParticipationLimits } : {}),
+            ...(typeof snapshot.registrationOpen === 'boolean' ? { registrationOpen: snapshot.registrationOpen } : {}),
           }))
         } finally {
           isHydratingFromRemote = false

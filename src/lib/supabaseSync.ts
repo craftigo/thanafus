@@ -40,6 +40,19 @@ async function hasSession(): Promise<boolean> {
   }
 }
 
+/** What a signed-in leader may read: the fest plus only their own college's data. */
+export async function fetchLeaderSnapshot(): Promise<SyncableFestData | null> {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.rpc('leader_snapshot')
+    if (error || !data || typeof data !== 'object') return null
+    const payload = data as SyncableFestData
+    return Object.keys(payload).length > 0 ? payload : null
+  } catch {
+    return null
+  }
+}
+
 /** What a visitor who is not signed in may read: the public view of the fest. */
 export async function fetchPublicSnapshot(): Promise<SyncableFestData | null> {
   if (!supabase) return null
