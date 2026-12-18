@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
+import { loadSeenIds, mergeMissingById, saveSeenIds } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
@@ -1459,6 +1460,26 @@ export async function syncFestStateFromSupabase(): Promise<void> {
     }
     if (remote.updatedAt && remote.updatedAt <= lastRemoteUpdatedAt) return
     lastRemoteUpdatedAt = remote.updatedAt || Date.now()
+
+    // Keep entries this browser has that the shared row is missing, then publish them.
+    const localSnapshot = useFestStore.getState()
+    const participantMerge = mergeMissingById(
+      remote.participants as Participant[] | undefined,
+      localSnapshot.participants,
+      loadSeenIds('participants')
+    )
+    const registrationMerge = mergeMissingById(
+      remote.registrations as Registration[] | undefined,
+      localSnapshot.registrations,
+      loadSeenIds('registrations')
+    )
+    const scoreMerge = mergeMissingById(
+      remote.scores as ScoreEntry[] | undefined,
+      localSnapshot.scores,
+      loadSeenIds('scores')
+    )
+    const rescuedCount = participantMerge.added + registrationMerge.added + scoreMerge.added
+
     isHydratingFromRemote = true
     try {
       useFestStore.setState((prev) => {
@@ -1474,21 +1495,21 @@ export async function syncFestStateFromSupabase(): Promise<void> {
         return {
           ...prev,
           colleges: remoteColleges,
-          ...(Array.isArray(remote.participants) && (remote.participants.length > 0 || prev.participants.length === 0)
-            ? { participants: remote.participants as Participant[] }
+          ...(participantMerge.merged !== prev.participants
+            ? { participants: participantMerge.merged }
             : {}),
           ...(Array.isArray(remote.events) && remote.events.length > 0
             ? { events: remote.events as EventItem[] }
             : {}),
-          ...(Array.isArray(remote.registrations) && (remote.registrations.length > 0 || prev.registrations.length === 0)
-            ? { registrations: remote.registrations as Registration[] }
+          ...(registrationMerge.merged !== prev.registrations
+            ? { registrations: registrationMerge.merged }
             : {}),
           ...(Array.isArray(remote.schedule) ? { schedule: remote.schedule as ScheduleSlot[] } : {}),
           ...(Array.isArray(remote.judges) && remote.judges.length > 0
             ? { judges: remote.judges as Judge[] }
             : {}),
-          ...(Array.isArray(remote.scores) && (remote.scores.length > 0 || prev.scores.length === 0)
-            ? { scores: remote.scores as ScoreEntry[] }
+          ...(scoreMerge.merged !== prev.scores
+            ? { scores: scoreMerge.merged }
             : {}),
           ...(Array.isArray(remote.resultVersions) ? { resultVersions: remote.resultVersions as ResultVersion[] } : {}),
           ...(Array.isArray(remote.penalties) ? { penalties: remote.penalties as Penalty[] } : {}),
@@ -1507,6 +1528,21 @@ export async function syncFestStateFromSupabase(): Promise<void> {
       })
     } finally {
       isHydratingFromRemote = false
+    }
+
+    let published = rescuedCount === 0
+    if (rescuedCount > 0) {
+      const ts = Date.now()
+      isPushingToRemote = true
+      published = await pushRemoteFestState(extractSyncPayload(useFestStore.getState()), ts)
+      isPushingToRemote = false
+      if (published) lastRemoteUpdatedAt = ts
+    }
+    if (published) {
+      // Remember what the row now holds so a later deletion elsewhere is not undone here.
+      saveSeenIds('participants', participantMerge.merged.map((item) => item.id))
+      saveSeenIds('registrations', registrationMerge.merged.map((item) => item.id))
+      saveSeenIds('scores', scoreMerge.merged.map((item) => item.id))
     }
   } finally {
     isSyncingFromRemote = false
