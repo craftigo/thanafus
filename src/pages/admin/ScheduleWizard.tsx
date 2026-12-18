@@ -246,6 +246,36 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     setOrder((current) => current.filter((each) => each !== id))
   }
 
+  /**
+   * The minutes box keeps what he is typing locally and commits the number as he
+   * goes. A store echo (another tab, a remote snapshot) can therefore never wipe
+   * the field while he is in it: the box shows his text, the total follows it.
+   */
+  const [minuteDrafts, setMinuteDrafts] = useState<Record<string, string>>({})
+  const minutesShown = (program: FestProgram): number => {
+    const draft = minuteDrafts[program.id]
+    if (draft !== undefined) return Math.max(1, Number(draft) || 1)
+    const picked = picks[program.id]
+    return picked ? picked.perContestant : minutesPerContestantOf(program)
+  }
+  const commitMinutes = (program: FestProgram, raw: string) => {
+    setMinuteDrafts((current) => ({ ...current, [program.id]: raw }))
+    const value = Math.max(1, Number(raw) || 1)
+    if (picks[program.id]) setPerContestant(program.id, value)
+    else updateProgram(program.id, { minutesPerContestant: value })
+  }
+  const settleMinutes = (program: FestProgram) => {
+    const draft = minuteDrafts[program.id]
+    if (draft !== undefined) {
+      commitMinutes(program, draft)
+      setMinuteDrafts((current) => {
+        const next = { ...current }
+        delete next[program.id]
+        return next
+      })
+    }
+  }
+
   const setPerContestant = (programId: string, value: number) =>
     setPicks((current) =>
       current[programId]
@@ -713,14 +743,16 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       <input
                         id={`mins-${program.id}`}
                         type="number"
+                        inputMode="numeric"
                         min={1}
                         step={1}
                         aria-label={`Minutes each for ${program.title}`}
-                        value={pick ? pick.perContestant : minutesPerContestantOf(program)}
-                        onChange={(event) => {
-                          const value = Math.max(1, Number(event.target.value) || 1)
-                          if (pick) setPerContestant(program.id, value)
-                          else updateProgram(program.id, { minutesPerContestant: value })
+                        value={minuteDrafts[program.id] ?? String(minutesShown(program))}
+                        onFocus={(event) => event.currentTarget.select()}
+                        onChange={(event) => commitMinutes(program, event.target.value)}
+                        onBlur={() => settleMinutes(program)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') event.currentTarget.blur()
                         }}
                         className={cn(field, 'w-16 text-center')}
                       />
@@ -740,12 +772,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       <span className="text-[11px] opacity-40">=</span>
                       <span className="text-sm font-extrabold">
                         {programMinutes(
-                          {
-                            ...program,
-                            minutesPerContestant: pick
-                              ? pick.perContestant
-                              : minutesPerContestantOf(program),
-                          },
+                          { ...program, minutesPerContestant: minutesShown(program) },
                           settings,
                         )}{' '}
                         min

@@ -1108,8 +1108,8 @@ export const AdminEventsPage: React.FC = () => {
                 className="w-24 rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
               />
               <span className="text-[11px] opacity-60">
-                The program's length is this times the contestant count set for its gateway in the
-                Schedule Manager settings.
+                The program's length is this times its contestants, which come from the entries
+                colleges send in for that gateway's day.
               </span>
             </div>
           </div>
