@@ -1300,14 +1300,9 @@ export const AdminRegistrationsPage: React.FC = () => {
       {/* Gateway Pills + View Mode */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          {['all', 'Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'].map((gw) => {
-            const count =
-              gw === 'all'
-                ? registrations.length
-                : registrations.filter((reg) => {
-                    const col = colleges.find((c) => c.id === reg.collegeId)
-                    return (reg.gateway || col?.district || '') === gw
-                  }).length
+          {(['all', ...GATEWAYS] as string[]).map((gw) => {
+            const scoped = colleges.filter((c) => gw === 'all' || collegeGateway(c) === gw)
+            const registered = scoped.filter((c) => registeredCollegeIds.has(c.id)).length
             return (
               <button
                 key={gw}
@@ -1323,7 +1318,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                     : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
                 )}
               >
-                {gw === 'all' ? `All Gateways (${count})` : `${gw} (${count})`}
+                {gw === 'all' ? `All gateways (${registered}/${scoped.length})` : `${gatewayShort(gw)} (${registered}/${scoped.length})`}
               </button>
             )
           })}
