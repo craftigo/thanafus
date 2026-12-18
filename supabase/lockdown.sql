@@ -363,3 +363,221 @@ $$;
 
 revoke all on function public.public_snapshot() from public;
 grant execute on function public.public_snapshot() to anon, authenticated;
+
+-- ---------------------------------------------------------------- judge accounts
+create table if not exists public.judge_credentials (
+  judge_id text primary key,
+  email text not null,
+  password text not null,
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists judge_credentials_email_key
+  on public.judge_credentials (lower(email));
+
+alter table public.judge_credentials enable row level security;
+revoke all on public.judge_credentials from anon, authenticated;
+
+insert into public.judge_credentials (judge_id, email, password)
+select j->>'id', j->>'email', j->>'password'
+from public.fest_state f,
+     jsonb_array_elements(f.data -> 'judges') j
+where f.id = 'main'
+  and coalesce(j->>'id', '') <> ''
+  and coalesce(j->>'email', '') <> ''
+  and coalesce(j->>'password', '') <> ''
+on conflict (judge_id) do update
+  set email = excluded.email,
+      password = excluded.password,
+      updated_at = now();
+
+create table if not exists public.judge_auth_users (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  judge_id text not null unique references public.judge_credentials (judge_id) on delete cascade
+);
+
+alter table public.judge_auth_users enable row level security;
+revoke all on public.judge_auth_users from anon, authenticated;
+
+create or replace function public.current_judge_id()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select judge_id from public.judge_auth_users where user_id = auth.uid();
+$$;
+
+revoke all on function public.current_judge_id() from public, anon;
+grant execute on function public.current_judge_id() to authenticated;
+
+create or replace function public.judge_login(p_email text, p_password text)
+returns table (judge_id text, judge_name text, judge_email text)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_judge_id text;
+  v_email text;
+  v_name text;
+begin
+  select c.judge_id, c.email
+    into v_judge_id, v_email
+  from public.judge_credentials c
+  where lower(trim(c.email)) = lower(trim(coalesce(p_email, '')))
+    and c.password = coalesce(p_password, '')
+  limit 1;
+
+  if v_judge_id is null then
+    perform pg_sleep(0.35);
+    return;
+  end if;
+
+  select j->>'name'
+    into v_name
+  from public.fest_state f,
+       jsonb_array_elements(f.data -> 'judges') j
+  where f.id = 'main'
+    and j->>'id' = v_judge_id
+  limit 1;
+
+  return query select v_judge_id, v_name, v_email;
+end;
+$$;
+
+revoke all on function public.judge_login(text, text) from public;
+grant execute on function public.judge_login(text, text) to anon, authenticated;
+
+-- A judge submits one score, only for an event assigned to them.
+create or replace function public.submit_score(p_score jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_judge text;
+  v_event text;
+  v_assigned jsonb;
+  v_score jsonb;
+begin
+  v_judge := public.current_judge_id();
+  if v_judge is null then
+    raise exception 'not a judge account';
+  end if;
+
+  v_event := coalesce(p_score ->> 'eventId', '');
+  if v_event = '' then
+    raise exception 'score has no event';
+  end if;
+
+  select j -> 'eventIds'
+    into v_assigned
+  from public.fest_state f,
+       jsonb_array_elements(f.data -> 'judges') j
+  where f.id = 'main'
+    and j->>'id' = v_judge
+  limit 1;
+
+  if v_assigned is null or not (v_assigned ? v_event) then
+    raise exception 'event is not assigned to you';
+  end if;
+
+  v_score := p_score || jsonb_build_object(
+    'id', coalesce(nullif(p_score ->> 'id', ''), 'scr-' || gen_random_uuid()::text),
+    'judgeId', v_judge
+  );
+
+  update public.fest_state
+     set data = jsonb_set(
+           data,
+           '{scores}',
+           coalesce(data -> 'scores', '[]'::jsonb) || jsonb_build_array(v_score)
+         ),
+         updated_at = now()
+   where id = 'main';
+
+  return v_score;
+end;
+$$;
+
+revoke all on function public.submit_score(jsonb) from public, anon;
+grant execute on function public.submit_score(jsonb) to authenticated;
+
+create or replace function public.judge_change_password(p_current text, p_new text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_judge text;
+begin
+  v_judge := public.current_judge_id();
+  if v_judge is null then
+    raise exception 'not a judge account';
+  end if;
+  if coalesce(p_new, '') = '' then
+    return false;
+  end if;
+
+  update public.judge_credentials
+     set password = p_new, updated_at = now()
+   where judge_id = v_judge
+     and password = coalesce(p_current, '');
+
+  return found;
+end;
+$$;
+
+revoke all on function public.judge_change_password(text, text) from public, anon;
+grant execute on function public.judge_change_password(text, text) to authenticated;
+
+-- Judges' passwords leave the shared row as well.
+create or replace function public.scrub_college_passwords()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_colleges jsonb;
+  v_judges jsonb;
+  v_colleges_now jsonb;
+  v_judges_now jsonb;
+begin
+  select jsonb_agg(c - 'password') into v_colleges
+  from public.fest_state f, jsonb_array_elements(f.data -> 'colleges') c
+  where f.id = 'main';
+
+  select jsonb_agg(j - 'password') into v_judges
+  from public.fest_state f, jsonb_array_elements(f.data -> 'judges') j
+  where f.id = 'main';
+
+  select data -> 'colleges', data -> 'judges' into v_colleges_now, v_judges_now
+  from public.fest_state where id = 'main';
+
+  if v_colleges is null and v_judges is null then
+    return 0;
+  end if;
+  if v_colleges = v_colleges_now and v_judges = v_judges_now then
+    return 0;
+  end if;
+
+  update public.fest_state
+     set data = jsonb_set(
+                  jsonb_set(data, '{colleges}', coalesce(v_colleges, '[]'::jsonb)),
+                  '{judges}', coalesce(v_judges, '[]'::jsonb)
+                ),
+         updated_at = now()
+   where id = 'main';
+
+  return 1;
+end;
+$$;
+
+revoke all on function public.scrub_college_passwords() from public, anon, authenticated;
+
+select public.scrub_college_passwords();
