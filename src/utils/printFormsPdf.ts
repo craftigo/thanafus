@@ -39,6 +39,7 @@ const MARGIN = 30
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2
 
 const GOLD: [number, number, number] = [0.957, 0.651, 0.161]
+const INK: [number, number, number] = [0.055, 0.055, 0.07]
 const HEADER_NAME = 'Thanafus 7.0 \u2014 Jamia Darussalam Inter College Arts'
 
 interface DocState {
@@ -84,7 +85,30 @@ const trimToWidth = (text: string, width: number, size: number, bold = false): s
   return `${cut.trimEnd()}...`
 }
 
+const wrapLines = (text: string, width: number, size: number, maxLines = 2): string[] => {
+  const clean = String(text ?? '').trim()
+  if (!clean) return ['']
+  const words = clean.split(/\s+/)
+  const lines: string[] = []
+  let current = ''
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word
+    if (!current || textWidth(candidate, size) <= width) {
+      current = candidate
+      continue
+    }
+    lines.push(current)
+    current = word
+  }
+  if (current) lines.push(current)
+  if (lines.length <= maxLines) return lines
+  const kept = lines.slice(0, maxLines)
+  kept[maxLines - 1] = trimToWidth(`${kept[maxLines - 1]} ${lines.slice(maxLines - 1).join(' ')}`, width, size)
+  return kept
+}
+
 const textOp = (text: string, x: number, y: number, size: number, bold = false): string =>
+  `${INK[0].toFixed(3)} ${INK[1].toFixed(3)} ${INK[2].toFixed(3)} rg ` +
   `BT ${bold ? '/F2' : '/F1'} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${escapeText(text)}) Tj ET`
 
 const fillOp = (x: number, y: number, w: number, h: number, colour: [number, number, number]): string =>
@@ -191,6 +215,31 @@ const drawRow = (
         options.bold,
       )
     }
+    doc.ops.push(lineOp(x, top, x, top - height, 0.5, 0.45))
+    x += column.width
+  })
+  doc.ops.push(lineOp(x, top, x, top - height, 0.5, 0.45))
+  doc.ops.push(lineOp(MARGIN, top, MARGIN + CONTENT_WIDTH, top, 0.5, 0.45))
+  doc.ops.push(lineOp(MARGIN, top - height, MARGIN + CONTENT_WIDTH, top - height, 0.5, 0.45))
+  doc.y -= height
+}
+
+/** A row whose cells can hold more than one line, so long college names wrap. */
+const drawWrappedRow = (doc: DocState, columns: Column[], cells: string[][], height: number, size = 9): void => {
+  const top = doc.y
+  let x = MARGIN
+  columns.forEach((column, index) => {
+    const lines = cells[index] ?? ['']
+    const lineHeight = 10.5
+    const blockHeight = lines.length * lineHeight
+    lines.forEach((line, lineIndex) => {
+      const y = top - (height - blockHeight) / 2 - lineHeight * (lineIndex + 1) + 3
+      if (column.align === 'center') {
+        drawCentered(doc, line, x, column.width, y, size)
+      } else {
+        drawText(doc, trimToWidth(line, column.width - 6, size), x + 3, y, size)
+      }
+    })
     doc.ops.push(lineOp(x, top, x, top - height, 0.5, 0.45))
     x += column.width
   })
@@ -368,11 +417,20 @@ const drawStageSlip = (doc: DocState, sheet: PrintFormSheet): void => {
   drawColumnHeader(doc, SLIP_COLUMNS, false, title)
 
   sheet.slipRows.forEach((row) => {
-    if (doc.y - ROW_HEIGHT_SLIP < MARGIN + 70) {
+    if (doc.y - (ROW_HEIGHT_SLIP + 12) < MARGIN + 70) {
       breakPage(doc)
       drawColumnHeader(doc, SLIP_COLUMNS, true, title)
     }
-    drawRow(doc, SLIP_COLUMNS, [row.codeLetter, row.chest, row.name, row.college, '', ''], ROW_HEIGHT_SLIP)
+    const nameLines = wrapLines(row.name, SLIP_COLUMNS[2].width - 6, 9, 2)
+    const collegeLines = wrapLines(row.college, SLIP_COLUMNS[3].width - 6, 9, 2)
+    const lines = Math.max(1, nameLines.length, collegeLines.length)
+    const height = Math.max(ROW_HEIGHT_SLIP, lines * 10.5 + 12)
+    drawWrappedRow(
+      doc,
+      SLIP_COLUMNS,
+      [[row.codeLetter], [row.chest], nameLines, collegeLines, [''], ['']],
+      height,
+    )
   })
 
   if (sheet.slipRows.length === 0) {
@@ -592,11 +650,8 @@ export async function buildPrintFormsPdf(sheets: PrintFormSheet[], meta: string)
   const logo = await loadLogo()
   const doc = newDoc(logo)
 
-  sheets.forEach((sheet, index) => {
-    if (index === 0) {
-      drawText(doc, meta, MARGIN, doc.y - 10, 8)
-      doc.y -= 16
-    }
+  void meta
+  sheets.forEach((sheet) => {
     drawTabulationSheet(doc, sheet)
     drawStageSlip(doc, sheet)
   })
