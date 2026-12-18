@@ -9,8 +9,15 @@ interface ModalProps {
   title: string
   subtitle?: string
   children: React.ReactNode
+  /** Optional action row pinned below the body. */
+  footer?: React.ReactNode
   maxWidth?: string
   light?: boolean
+  /**
+   * On a phone the panel becomes a full-height sheet with a pinned header and
+   * footer, instead of a small box with the whole panel scrolling.
+   */
+  sheetOnMobile?: boolean
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -19,13 +26,20 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   subtitle,
   children,
+  footer,
   maxWidth = 'max-w-2xl',
   light = false,
+  sheetOnMobile = false,
 }) => {
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+        <div
+          className={cn(
+            'fixed inset-0 z-[80] flex justify-center',
+            sheetOnMobile ? 'items-end p-0 sm:items-center sm:p-4' : 'items-center p-4',
+          )}
+        >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -41,14 +55,22 @@ export const Modal: React.FC<ModalProps> = ({
             role="dialog"
             aria-modal="true"
             className={cn(
-              'relative z-10 w-full rounded-xl border-2 p-6 max-h-[90vh] overflow-y-auto',
+              'relative z-10 flex w-full flex-col border-2',
+              sheetOnMobile
+                ? 'h-[100dvh] max-h-[100dvh] rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:rounded-xl sm:p-6'
+                : 'max-h-[90vh] rounded-xl p-6',
               maxWidth,
               light
                 ? 'bg-[#F5F2EA] text-[#0D0D0D] border-[#0D0D0D] shadow-[6px_6px_0px_#0D0D0D]'
-                : 'bg-[#161616] text-[#F5F2EA] border-[#F4A629] shadow-[6px_6px_0px_#F4A629]'
+                : 'bg-[#161616] text-[#F5F2EA] border-[#F4A629] shadow-[6px_6px_0px_#F4A629]',
             )}
           >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-current/10">
+            <div
+              className={cn(
+                'flex shrink-0 items-start justify-between gap-4 border-b border-current/10 pb-4',
+                sheetOnMobile && 'px-4 pt-4 sm:px-0 sm:pt-0',
+              )}
+            >
               <div>
                 <h3 className="font-heading text-lg font-semibold">{title}</h3>
                 {subtitle && <p className="text-xs opacity-70 mt-0.5">{subtitle}</p>}
@@ -62,7 +84,19 @@ export const Modal: React.FC<ModalProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="pt-4">{children}</div>
+            <div className={cn('min-h-0 flex-1 overflow-y-auto pt-4', sheetOnMobile && 'px-4 pb-4 sm:px-0')}>
+              {children}
+            </div>
+            {footer && (
+              <div
+                className={cn(
+                  'shrink-0 border-current/10 pt-4',
+                  sheetOnMobile && 'border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:border-0 sm:px-0 sm:pb-0 sm:pt-4',
+                )}
+              >
+                {footer}
+              </div>
+            )}
           </motion.div>
         </div>
       )}

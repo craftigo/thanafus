@@ -315,11 +315,15 @@ export const LeaderParticipantsPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
   const participants = useFestStore((s) => s.participants)
+  const colleges = useFestStore((s) => s.colleges)
   const addParticipant = useFestStore((s) => s.addParticipant)
   const deleteParticipant = useFestStore((s) => s.deleteParticipant)
   const showToast = useFestStore((s) => s.showToast)
 
   const [openAdd, setOpenAdd] = useState(false)
+  const [memberStep, setMemberStep] = useState<1 | 2 | 3>(1)
+  const [savedMember, setSavedMember] = useState<{ name: string; chest: string } | null>(null)
+  const [savedWasEdit, setSavedWasEdit] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [csvPreview, setCsvPreview] = useState<string[]>([])
   const [fullName, setFullName] = useState('')
@@ -333,11 +337,77 @@ export const LeaderParticipantsPage: React.FC = () => {
   const updateParticipant = useFestStore((s) => s.updateParticipant)
 
   const myRoster = participants.filter((p) => p.collegeId === currentCollegeId)
+  const collegeName = colleges.find((c) => c.id === currentCollegeId)?.name
+  const juniorCount = myRoster.filter((p) => p.ageCategory === 'junior').length
+  const seniorCount = myRoster.filter((p) => p.ageCategory === 'senior').length
 
   const derivedCategory = categoryFromDob(dob)
   const derivedLabel = derivedCategory ? AGE_CATEGORY_LABELS[derivedCategory] : null
 
-  const handleAdd = (e: React.FormEvent) => {
+  const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#070D1F] border-white/[0.08]')
+  const secondaryButton = cn(
+    'inline-flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition cursor-pointer',
+    light ? 'border-[#0D0D0D]/15 text-[#0D0D0D] hover:bg-[#0D0D0D]/5' : 'border-white/15 text-[#F5F2EA] hover:bg-white/5',
+  )
+  const fieldLabel = 'block text-[10px] font-black uppercase tracking-[0.18em] opacity-60'
+  const fieldInput = cn(
+    'w-full rounded-2xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm transition',
+    'focus:outline-none focus:border-[#F4A629] focus:ring-2 focus:ring-[#F4A629]/25',
+  )
+  const helperText = 'text-[11px] leading-relaxed opacity-60'
+
+  const memberSteps = [
+    { n: 1 as const, label: 'Details', short: 'Details', hint: 'Name, photo' },
+    { n: 2 as const, label: 'Confirm', short: 'Confirm', hint: 'Final check' },
+    { n: 3 as const, label: 'Done', short: 'Done', hint: 'Saved' },
+  ]
+
+  const resetForm = () => {
+    setFullName('')
+    setDob('')
+    setStoredCategory(null)
+    setMemberId('')
+    setPhotoName('')
+    setPhotoUrl('')
+    setCropFile(null)
+    setPhotoError('')
+  }
+
+  const closeMemberModal = () => {
+    setOpenAdd(false)
+    setMemberStep(1)
+    setSavedMember(null)
+  }
+
+  const openNewMember = () => {
+    setEditingId(null)
+    resetForm()
+    setSavedMember(null)
+    setMemberStep(1)
+    setOpenAdd(true)
+  }
+
+  const openEditMember = (id: string) => {
+    const member = myRoster.find((p) => p.id === id)
+    if (!member) return
+    setEditingId(member.id)
+    setFullName(member.fullName)
+    setDob(member.dob || '')
+    setStoredCategory(member.ageCategory)
+    setMemberId(member.chestNumber)
+    setPhotoName('')
+    setPhotoUrl(member.photoUrl || '')
+    setCropFile(null)
+    setPhotoError('')
+    setSavedMember(null)
+    setMemberStep(1)
+    setOpenAdd(true)
+  }
+
+  // Step 1 keeps the same checks the submit used to run: the fields are
+  // required, a new member needs a photo, and the date of birth has to fall in
+  // a configured range before anything can be confirmed.
+  const handleDetailsSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!fullName.trim() || !memberId.trim() || !dob) return
     // A photo is required for a new member. Existing members without one can
@@ -346,11 +416,24 @@ export const LeaderParticipantsPage: React.FC = () => {
       setPhotoError('A profile photo is required.')
       return
     }
-    const cleanChest = memberId.trim().toUpperCase()
     // The date of birth decides the category. A DOB that falls in no configured
     // range cannot be added at all; an edited member keeps the category already
     // stored on them.
     if (!derivedCategory && !editingId) return
+    setMemberStep(2)
+  }
+
+  // Step 2 saves the member, then step 3 confirms it.
+  const commitMember = () => {
+    if (!fullName.trim() || !memberId.trim() || !dob) return
+    if (!photoUrl && !editingId) {
+      setPhotoError('A profile photo is required.')
+      setMemberStep(1)
+      return
+    }
+    const cleanChest = memberId.trim().toUpperCase()
+    if (!derivedCategory && !editingId) return
+    setSavedWasEdit(Boolean(editingId))
     const ageCategory: AgeCategory = derivedCategory ?? storedCategory ?? 'general'
     const categoryLabel = categoryLabelFor(ageCategory)
     if (editingId) {
@@ -382,27 +465,70 @@ export const LeaderParticipantsPage: React.FC = () => {
         ...(photoUrl ? { photoUrl } : {}),
       })
     }
-    setFullName('')
-    setDob('')
-    setStoredCategory(null)
-    setMemberId('')
-    setPhotoName('')
-    setPhotoUrl('')
-    setCropFile(null)
-    setPhotoError('')
-    setOpenAdd(false)
+    setSavedMember({ name: fullName.trim(), chest: cleanChest })
+    resetForm()
+    setMemberStep(3)
   }
 
+  const memberFooter =
+    memberStep === 1 ? (
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          onClick={closeMemberModal}
+          className="w-full rounded-2xl border border-current/20 px-5 py-3 text-sm font-bold transition hover:bg-current/5 cursor-pointer sm:w-auto"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          form="member-form"
+          disabled={!derivedCategory && !editingId}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 sm:w-auto"
+        >
+          Next: Confirm <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+    ) : memberStep === 2 ? (
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+        <button
+          type="button"
+          onClick={() => setMemberStep(1)}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-current/20 px-5 py-3 text-sm font-bold transition hover:bg-current/5 cursor-pointer sm:w-auto"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back
+        </button>
+        <button
+          type="button"
+          onClick={commitMember}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer sm:w-auto"
+        >
+          <Check className="h-4 w-4" /> {editingId ? 'Save Member' : 'Add Member'}
+        </button>
+      </div>
+    ) : null
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-bold">College Participants Roster</h1>
-          <p className="text-xs opacity-70 mt-1">Adding a participant immediately updates global festival statistics.</p>
+    <div className="max-w-3xl space-y-5">
+      <div className="space-y-1">
+        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Leader Command</p>
+        <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">College Participants Roster</h1>
+        <p className="text-xs leading-relaxed opacity-70">
+          Adding a participant immediately updates global festival statistics.
+        </p>
+      </div>
+
+      <div className={cn(softCard, 'flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between')}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-lg bg-[#F4A629]/15 px-2 py-1 text-[10px] font-bold text-[#F4A629]">
+            {myRoster.length} {myRoster.length === 1 ? 'member' : 'members'}
+          </span>
+          <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">{juniorCount} Junior</span>
+          <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">{seniorCount} Senior</span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <label className="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-3.5 py-2 text-xs cursor-pointer">
-            <Upload className="w-3.5 h-3.5" /> Bulk CSV Upload
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label className={cn(secondaryButton, 'cursor-pointer')}>
+            <Upload className="h-3.5 w-3.5" /> Bulk CSV Upload
             <input
               type="file"
               accept=".csv,.txt"
@@ -421,200 +547,403 @@ export const LeaderParticipantsPage: React.FC = () => {
               downloadCsvFile('thanafus-bulk-template.csv', ['Full Name', 'Gender', 'Course', 'Email'], [['Demo Student', 'Female', 'B.A. Arts', 'demo@thanafus.edu']])
               showToast('Downloaded sample CSV template')
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-3.5 py-2 text-xs cursor-pointer"
+            className={secondaryButton}
           >
-            <Download className="w-3.5 h-3.5" /> CSV Template
+            <Download className="h-3.5 w-3.5" /> CSV Template
           </button>
           <button
             type="button"
-            onClick={() => {
-              setEditingId(null)
-              setFullName('')
-              setDob('')
-              setStoredCategory(null)
-              setMemberId('')
-              setPhotoName('')
-              setPhotoUrl('')
-              setCropFile(null)
-              setPhotoError('')
-              setOpenAdd(true)
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+            onClick={openNewMember}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer sm:w-auto"
           >
-            <Plus className="w-4 h-4" /> Add Member
+            <Plus className="h-4 w-4" /> Add Member
           </button>
         </div>
       </div>
 
       {csvPreview.length > 0 && (
-        <div className="rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 p-3 text-xs space-y-1">
-          {csvPreview.map((line, i) => <p key={i}>{line}</p>)}
+        <div className={cn(softCard, 'space-y-1 border-[#F4A629]/35 p-4 text-xs')}>
+          <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-[#F4A629]">
+            <Upload className="h-3.5 w-3.5" /> CSV preview
+          </p>
+          {csvPreview.map((line, i) => (
+            <p key={i} className="opacity-80">{line}</p>
+          ))}
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {myRoster.map((p) => (
-          <div key={p.id} className={cn('rounded-2xl border p-4 flex items-center justify-between gap-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
-            <div className="flex items-center gap-3">
+      {myRoster.length === 0 ? (
+        <div className={cn(softCard, 'flex flex-col items-center gap-2 px-4 py-10 text-center')}>
+          <Users className="h-6 w-6 text-[#F4A629]" />
+          <p className="text-sm font-bold">No members on the roster yet</p>
+          <p className="max-w-xs text-xs leading-relaxed opacity-65">
+            Add each member once with their date of birth, CDIC number and a photo. They become selectable in event
+            registration straight away.
+          </p>
+          <button
+            type="button"
+            onClick={openNewMember}
+            className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" /> Add the first member
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          {myRoster.map((p) => (
+            <div key={p.id} className={cn(softCard, 'flex items-center gap-3 p-3.5')}>
               {p.photoUrl ? (
-                <img src={p.photoUrl} alt={p.fullName} className="w-10 h-10 rounded-xl object-cover" />
+                <img src={p.photoUrl} alt={p.fullName} className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-current/10" />
               ) : (
-                <div className="w-10 h-10 rounded-xl bg-[#1F1F1D] text-[#38BDF8] flex items-center justify-center font-display font-bold text-sm">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F4A629]/12 font-display text-sm font-bold text-[#F4A629]">
                   {p.avatarSeed}
                 </div>
               )}
-              <div>
-                <p className="font-semibold text-sm">{p.fullName} <span className="font-mono text-xs text-[#38BDF8]">({p.chestNumber})</span></p>
-                <p className="text-xs opacity-70">{categoryLabelFor(p.ageCategory)} • {p.gender}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 text-sm font-bold leading-snug break-words">{p.fullName}</p>
+                  <StatusBadge
+                    className="shrink-0"
+                    label={p.verified ? 'Verified' : 'Pending'}
+                    variant={p.verified ? 'green' : 'gold'}
+                  />
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                    {p.chestNumber}
+                  </span>
+                  <span className="text-[11px] opacity-60">
+                    {categoryLabelFor(p.ageCategory)} • {p.gender}
+                  </span>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openEditMember(p.id)}
+                  className={cn(
+                    'rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer',
+                    light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                  )}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteParticipant(p.id)}
+                  className="rounded-xl p-1.5 text-[#FF6B4A] transition hover:bg-[#FF6B4A]/10 cursor-pointer"
+                  aria-label={`Delete ${p.fullName}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <StatusBadge label={p.verified ? 'Verified' : 'Pending'} variant={p.verified ? 'green' : 'gold'} />
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingId(p.id)
-                  setFullName(p.fullName)
-                  setDob(p.dob || '')
-                  setStoredCategory(p.ageCategory)
-                  setMemberId(p.chestNumber)
-                  setPhotoName('')
-                  setPhotoUrl(p.photoUrl || '')
-                  setCropFile(null)
-                  setPhotoError('')
-                  setOpenAdd(true)
-                }}
-                className="rounded-lg border border-current/20 px-2 py-1 text-[11px] cursor-pointer"
-              >
-                Edit
-              </button>
-              <button type="button" onClick={() => deleteParticipant(p.id)} className="p-1.5 text-rose-400 hover:bg-rose-500/10 rounded-lg cursor-pointer" aria-label="Delete participant">
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
-      <Modal open={openAdd} onClose={() => setOpenAdd(false)} title={editingId ? 'Edit Team Member' : 'Add New Team Member'} light={light}>
-        <form onSubmit={handleAdd} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Modal
+        open={openAdd}
+        onClose={closeMemberModal}
+        title={
+          memberStep === 3
+            ? savedWasEdit
+              ? 'Member updated'
+              : 'Member added'
+            : editingId
+              ? 'Edit Team Member'
+              : 'Add New Team Member'
+        }
+        subtitle={
+          memberStep === 3
+            ? 'The roster and the festival counts are already updated.'
+            : memberStep === 2
+              ? 'Check the details below, then save.'
+              : editingId
+                ? 'Saving updates the roster straight away.'
+                : `Added to ${collegeName ?? 'your college'} and counted immediately.`
+        }
+        light={light}
+        maxWidth="max-w-lg"
+        sheetOnMobile
+        footer={memberStep === 3 ? undefined : memberFooter}
+      >
+        <ol className="mb-4 grid grid-cols-3 gap-2" aria-label="Member steps">
+          {memberSteps.map((s) => {
+            const done = memberStep > s.n
+            const current = memberStep === s.n
+            return (
+              <li
+                key={s.n}
+                aria-current={current ? 'step' : undefined}
+                className={cn(
+                  'flex items-center gap-2 rounded-2xl border p-2.5 transition',
+                  current
+                    ? light
+                      ? 'border-[#F4A629] bg-[#F4A629]/10'
+                      : 'border-[#F4A629]/60 bg-[#F4A629]/10'
+                    : done
+                      ? light
+                        ? 'border-emerald-600/30 bg-emerald-600/5'
+                        : 'border-emerald-500/30 bg-emerald-500/10'
+                      : light
+                        ? 'border-[#0D0D0D]/10 bg-white'
+                        : 'border-white/10 bg-white/[0.02]',
+                )}
+              >
+                <span
+                  className={cn(
+                    'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black',
+                    done
+                      ? 'bg-emerald-500/20 text-emerald-400'
+                      : current
+                        ? 'bg-[#F4A629] text-[#0D0D0D]'
+                        : light
+                          ? 'bg-[#0D0D0D]/10 text-[#0D0D0D]/60'
+                          : 'bg-white/10 text-[#F5F2EA]/70',
+                  )}
+                >
+                  {done ? <Check className="h-4 w-4" /> : s.n}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[11px] font-bold">{s.label}</span>
+                  <span className="hidden truncate text-[10px] opacity-60 sm:block">{s.hint}</span>
+                </span>
+              </li>
+            )
+          })}
+        </ol>
+
+        {memberStep === 1 && (
+          <form id="member-form" onSubmit={handleDetailsSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label htmlFor="member-name" className={fieldLabel}>
+                  Full Name <span className="text-[#F4A629]">*</span>
+                </label>
+                <input
+                  id="member-name"
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g. Basil Rahman"
+                  className={fieldInput}
+                />
+                <p className={helperText}>As it should appear on the ID card.</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="member-dob" className={fieldLabel}>
+                  Date of Birth <span className="text-[#F4A629]">*</span>
+                </label>
+                <input
+                  id="member-dob"
+                  type="date"
+                  required
+                  value={dob}
+                  max={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => setDob(e.target.value)}
+                  aria-label="Date of Birth"
+                  className={cn(fieldInput, !light && '[color-scheme:dark]')}
+                />
+                {derivedLabel ? (
+                  <p className="flex items-center gap-1.5 text-[11px]">
+                    <span className="rounded-lg bg-[#F4A629]/15 px-2 py-1 font-bold text-[#F4A629]">
+                      Category: {derivedLabel}
+                    </span>
+                  </p>
+                ) : dob ? (
+                  <p className="text-[11px] font-semibold leading-relaxed text-[#FF6B4A]" role="alert">
+                    This age is not suitable for either category.
+                    {editingId && storedCategory ? ` This member keeps ${categoryLabelFor(storedCategory)}.` : ''}
+                  </p>
+                ) : (
+                  <p className={helperText}>The category is set from the date of birth.</p>
+                )}
+                <p className="text-[10px] leading-relaxed opacity-45">{ageRangeSummary()}</p>
+              </div>
+            </div>
+
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold opacity-85">Full Name *</label>
+              <label htmlFor="member-cdic" className={fieldLabel}>
+                CDIC Number <span className="text-[#F4A629]">*</span>
+              </label>
               <input
+                id="member-cdic"
                 type="text"
                 required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your Name"
-                className="w-full rounded-xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#38BDF8]"
+                value={memberId}
+                onChange={(e) => setMemberId(e.target.value.toUpperCase())}
+                placeholder="e.g. TH 001"
+                className={cn(fieldInput, 'font-mono uppercase')}
               />
+              <p className={helperText}>The CDIC number printed on the member's ID card.</p>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold opacity-85">Date of Birth *</label>
-              <input
-                type="date"
-                required
-                value={dob}
-                max={new Date().toISOString().slice(0, 10)}
-                onChange={(e) => setDob(e.target.value)}
-                aria-label="Date of Birth"
-                className={cn(
-                  'w-full rounded-xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#38BDF8]',
-                  !light && '[color-scheme:dark]',
-                )}
-              />
-              {derivedLabel ? (
-                <p className="text-[11px] opacity-75">
-                  Category: <span className="font-semibold text-[#38BDF8]">{derivedLabel}</span>
-                </p>
-              ) : dob ? (
-                <p className="text-[11px] font-semibold text-rose-400" role="alert">
-                  This age is not suitable for either category.
-                  {editingId && storedCategory ? ` This member keeps ${categoryLabelFor(storedCategory)}.` : ''}
-                </p>
-              ) : (
-                <p className="text-[11px] opacity-75">Category: set from the date of birth</p>
-              )}
-              <p className="text-[10px] opacity-50">{ageRangeSummary()}</p>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold opacity-85">CDIC Number *</label>
-            <input
-              type="text"
-              required
-              value={memberId}
-              onChange={(e) => setMemberId(e.target.value.toUpperCase())}
-              placeholder="E.G. TH 001"
-              className="w-full rounded-xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm font-mono uppercase focus:outline-none focus:border-[#38BDF8]"
-            />
-            <p className="text-[11px] opacity-60">Enter your CDIC number</p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold opacity-85">
-              Profile Photo {editingId ? '(optional when editing)' : '*'}
-            </label>
-            <div
-              className={cn(
-                'rounded-xl border px-3 py-2 flex items-center gap-3',
-                photoError ? 'border-rose-400/70 bg-rose-500/5' : 'border-current/20 bg-white/[0.04]',
-              )}
-            >
-              {photoUrl ? (
-                <img src={photoUrl} alt="Cropped profile photo" className="w-10 h-10 rounded-lg object-cover shrink-0" />
-              ) : null}
-              <label className="rounded-lg bg-white text-[#33359B] px-3 py-1.5 text-xs font-bold cursor-pointer hover:bg-slate-100 transition shrink-0">
-                {photoUrl ? 'Change photo' : 'Choose File'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ''
-                    if (!file) return
-                    if (!file.type.startsWith('image/')) {
-                      setPhotoError('Photo must be an image file.')
-                      return
-                    }
-                    if (file.size > MAX_PHOTO_BYTES) {
-                      setPhotoError('Photo must be under 2 MB')
-                      return
-                    }
-                    setPhotoError('')
-                    setCropFile(file)
-                  }}
-                />
+              <label className={fieldLabel}>
+                Profile Photo {editingId ? <span className="opacity-60">(optional when editing)</span> : <span className="text-[#F4A629]">*</span>}
               </label>
-              <span className="text-xs opacity-70 truncate">
-                {photoUrl ? photoName || 'Photo ready' : 'No file chosen'}
-              </span>
+              <div
+                className={cn(
+                  'flex items-center gap-3 rounded-2xl border p-3',
+                  photoError
+                    ? 'border-[#E45231]/60 bg-[#E45231]/8'
+                    : 'border-current/20 bg-white/[0.04]',
+                )}
+              >
+                {photoUrl ? (
+                  <img
+                    src={photoUrl}
+                    alt="Cropped profile photo"
+                    className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-current/10"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-current/25">
+                    <Upload className="h-5 w-5 opacity-35" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#F4A629] px-3 py-2 text-[11px] font-extrabold text-[#0D0D0D] transition hover:brightness-105">
+                    {photoUrl ? 'Change photo' : 'Choose photo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        e.target.value = ''
+                        if (!file) return
+                        if (!file.type.startsWith('image/')) {
+                          setPhotoError('Photo must be an image file.')
+                          return
+                        }
+                        if (file.size > MAX_PHOTO_BYTES) {
+                          setPhotoError('Photo must be under 2 MB')
+                          return
+                        }
+                        setPhotoError('')
+                        setCropFile(file)
+                      }}
+                    />
+                  </label>
+                  <p className="truncate text-[11px] opacity-55">
+                    {photoUrl ? photoName || 'Photo ready' : 'No file chosen'}
+                  </p>
+                </div>
+              </div>
+              {photoError ? (
+                <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-[#FF6B4A]" role="alert">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  {photoError}
+                </p>
+              ) : photoUrl ? (
+                <p className={helperText}>Cropped square and saved with the member.</p>
+              ) : editingId ? (
+                <p className={helperText}>This member has no photo yet. Add one, or save without.</p>
+              ) : (
+                <p className={helperText}>Up to 2 MB. You crop it to a square right after choosing.</p>
+              )}
             </div>
-            {photoError ? (
-              <p className="text-[11px] font-semibold text-rose-400" role="alert">{photoError}</p>
-            ) : photoUrl ? (
-              <p className="text-[11px] opacity-60">Cropped square, saved with the member.</p>
-            ) : editingId ? (
-              <p className="text-[11px] opacity-60">This member has no photo yet. Add one, or save without.</p>
-            ) : (
-              <p className="text-[11px] opacity-60">A photo is required, up to 2 MB. You can crop it to a square after choosing.</p>
-            )}
-          </div>
+          </form>
+        )}
 
-          <div className="flex justify-end pt-1">
-            <button
-              type="submit"
-              disabled={!derivedCategory && !editingId}
-              className="rounded-xl bg-[#38BDF8] hover:brightness-110 text-[#090D1F] px-5 py-2.5 text-xs font-extrabold cursor-pointer transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:brightness-100"
-            >
-              {editingId ? 'Save Member' : 'Add Member'}
-            </button>
+        {memberStep === 2 && (
+          <div className="space-y-4">
+            <div className={cn(softCard, 'overflow-hidden')}>
+              <div className="flex items-center gap-2 border-b border-current/10 px-4 py-3">
+                <ClipboardList className="h-4 w-4 text-[#F4A629]" />
+                <p className="text-xs font-bold">Member summary</p>
+              </div>
+              <div className="flex items-center gap-3 px-4 py-3">
+                {photoUrl ? (
+                  <img src={photoUrl} alt="Profile photo" className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-current/10" />
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-current/25">
+                    <Upload className="h-5 w-5 opacity-35" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold">{fullName.trim() || 'Unnamed member'}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                      {memberId.trim().toUpperCase() || '—'}
+                    </span>
+                    <span className="text-[11px] opacity-60">{derivedLabel ?? (storedCategory ? categoryLabelFor(storedCategory) : '—')}</span>
+                  </div>
+                </div>
+              </div>
+              <dl className="divide-y divide-current/10 border-t border-current/10 text-xs">
+                <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                  <dt className="shrink-0 font-semibold opacity-65 sm:w-36">Full name</dt>
+                  <dd>{fullName.trim() || '—'}</dd>
+                </div>
+                <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                  <dt className="shrink-0 font-semibold opacity-65 sm:w-36">Date of birth</dt>
+                  <dd>{dob || '—'}</dd>
+                </div>
+                <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                  <dt className="shrink-0 font-semibold opacity-65 sm:w-36">Category</dt>
+                  <dd>{derivedLabel ?? (storedCategory ? categoryLabelFor(storedCategory) : '—')}</dd>
+                </div>
+                <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                  <dt className="shrink-0 font-semibold opacity-65 sm:w-36">CDIC number</dt>
+                  <dd className="font-mono">{memberId.trim().toUpperCase() || '—'}</dd>
+                </div>
+                <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                  <dt className="shrink-0 font-semibold opacity-65 sm:w-36">Photo</dt>
+                  <dd>{photoUrl ? 'Cropped and ready' : 'None'}</dd>
+                </div>
+              </dl>
+            </div>
+            <p className={helperText}>
+              Nothing is saved until you press {editingId ? 'Save Member' : 'Add Member'}. Use Back to change anything.
+            </p>
           </div>
-        </form>
+        )}
+
+        {memberStep === 3 && (
+          <div className="space-y-4 py-2 text-center">
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15">
+              <CheckCircle2 className="h-9 w-9 text-emerald-400" />
+            </div>
+            <div className="space-y-1.5">
+              <p className="mx-auto max-w-sm text-xs leading-relaxed opacity-75">
+                {savedMember ? (
+                  <>
+                    <strong>{savedMember.name}</strong> ({savedMember.chest}) is on{' '}
+                    {collegeName ?? 'your college'}'s roster and can be picked in event registration now.
+                  </>
+                ) : (
+                  'The roster and the festival counts are already updated.'
+                )}
+              </p>
+            </div>
+            <div className="mx-auto flex w-full max-w-sm flex-col gap-2">
+              <button
+                type="button"
+                onClick={closeMemberModal}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+              >
+                Done
+              </button>
+              {!savedWasEdit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavedMember(null)
+                    setMemberStep(1)
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-current/20 px-5 py-3 text-sm font-bold transition hover:bg-current/5 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" /> Add another
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {cropFile && (
           <PhotoCropper
             file={cropFile}

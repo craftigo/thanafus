@@ -106,20 +106,24 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onCancel} />
       <div
         className={cn(
-          'relative w-full max-w-sm rounded-2xl border p-5 space-y-4',
-          light ? 'bg-white border-[#0D0D0D]/12 text-[#0D0D0D]' : 'bg-[#0B1430] border-[#38BDF8]/25 text-[#F5F2EA]',
+          'relative max-h-[100dvh] w-full space-y-4 overflow-y-auto rounded-t-2xl border-2 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-sm sm:rounded-2xl',
+          light ? 'bg-white border-[#0D0D0D]/15 text-[#0D0D0D]' : 'bg-[#161616] border-[#F4A629]/60 text-[#F5F2EA]',
         )}
         role="dialog"
         aria-label="Crop profile photo"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="font-heading text-sm font-bold">Crop the photo</h3>
-            <p className="text-[11px] opacity-70 mt-1">Drag to move it, slide to zoom, or Centre to start again.</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Profile photo</p>
+            <h3 className="mt-1 font-heading text-base font-extrabold">Crop the photo</h3>
+            <p className="mt-1 text-[11px] leading-relaxed opacity-65">
+              Drag the photo to move it, slide to zoom, or Centre to start again. What the square shows is what gets
+              saved.
+            </p>
           </div>
           <button type="button" onClick={onCancel} className="p-1 rounded-lg hover:bg-white/10 cursor-pointer" aria-label="Close cropper">
             <X className="w-4 h-4" />
@@ -159,7 +163,7 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
                 }}
               />
             ) : null}
-            <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-white/45" />
+            <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-[#F4A629]/60" />
             <div className="pointer-events-none absolute inset-0 border border-white/10" />
           </div>
         </div>
@@ -173,7 +177,7 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
             value={zoom}
             onChange={(e) => onZoom(Number(e.target.value))}
             aria-label="Zoom"
-            className="flex-1 min-w-0 h-11 accent-[#38BDF8] cursor-pointer"
+            className="flex-1 min-w-0 h-11 accent-[#F4A629] cursor-pointer"
           />
           <span className="w-10 shrink-0 text-center text-[11px] font-semibold tabular-nums opacity-80" aria-live="polite">
             {zoom.toFixed(2).replace(/0$/, '')}x
@@ -190,11 +194,11 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
           </button>
         </div>
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse gap-2 border-t border-current/10 pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-current/20 px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="w-full rounded-2xl border border-current/20 px-4 py-3 text-sm font-bold transition hover:bg-current/5 cursor-pointer sm:w-auto sm:py-2.5 sm:text-xs"
           >
             Cancel
           </button>
@@ -202,9 +206,9 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
             type="button"
             onClick={save}
             disabled={!natural.w || saving}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed sm:w-auto sm:py-2.5 sm:text-xs"
           >
-            <Check className="w-3.5 h-3.5" /> Use this photo
+            <Check className="w-4 h-4" /> Use this photo
           </button>
         </div>
       </div>
