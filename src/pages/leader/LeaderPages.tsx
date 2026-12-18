@@ -622,8 +622,8 @@ export const LeaderParticipantsPage: React.FC = () => {
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-sm font-bold">{p.fullName}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 text-sm font-bold leading-snug break-words">{p.fullName}</p>
                   <StatusBadge
                     className="shrink-0"
                     label={p.verified ? 'Verified' : 'Pending'}
