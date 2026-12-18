@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { Modal } from '@/components/ui/Modal'
+import { ScheduleWizard } from './ScheduleWizard'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
   UNIT_MINUTES,
@@ -76,6 +77,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const [publishOpen, setPublishOpen] = useState(false)
   const [lastRun, setLastRun] = useState<UnscheduledProgram[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [wizardOpen, setWizardOpen] = useState(false)
   const [draft, setDraft] = useState<ScheduleSettings>(settings)
 
   const openSettings = () => {
@@ -351,6 +353,13 @@ export const AdminScheduleManagerPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setWizardOpen(true)}
+            className="inline-flex items-center gap-2 rounded-full bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+          >
+            <Plus className="h-4 w-4" /> Manual scheduling
+          </button>
           <button
             type="button"
             onClick={openSettings}
@@ -780,6 +789,15 @@ export const AdminScheduleManagerPage: React.FC = () => {
           </div>
         </div>
       </Modal>
+
+      {wizardOpen && (
+        <ScheduleWizard
+          open={wizardOpen}
+          onClose={() => setWizardOpen(false)}
+          light={light}
+          initialGateway={gateway}
+        />
+      )}
 
       <Modal
         open={settingsOpen}
