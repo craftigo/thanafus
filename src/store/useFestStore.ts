@@ -5,9 +5,11 @@ import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
-import { collegeGateway, rankCollegesInGateways } from '@/utils/gateways'
+import { autoScheduleGateway, venuesForGateway, type UnscheduledProgram } from '@/lib/scheduleEngine'
+import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { INITIAL_EVENTS } from '@/data/mock/events'
+import { INITIAL_PROGRAMS } from '@/data/mock/schedulePrograms'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
   INITIAL_ALBUMS,
@@ -37,12 +39,15 @@ import type {
   DemoRole,
   DemoUserAccount,
   EventItem,
+  FestProgram,
   IncidentReport,
   Judge,
   MediaAlbum,
   NewsUpdate,
   Participant,
   Penalty,
+  ProgramPlacement,
+  ProgramStatus,
   Registration,
   ReplacementRequest,
   ResultVersion,
@@ -118,6 +123,8 @@ interface FestState {
   registrations: Registration[]
   venues: Venue[]
   schedule: ScheduleSlot[]
+  /** The gateway schedule manager: one entry per program, with its slot and venue. */
+  programs: FestProgram[]
   judges: Judge[]
   scores: ScoreEntry[]
   resultVersions: ResultVersion[]
@@ -212,6 +219,19 @@ interface FestState {
   deleteScheduleSlot: (slotId: string) => void
   updateScheduleSlot: (slotId: string, patch: Partial<ScheduleSlot>) => void
   getScheduleConflicts: () => ScheduleConflict[]
+  addProgram: (program: FestProgram) => void
+  updateProgram: (programId: string, patch: Partial<FestProgram>) => void
+  deleteProgram: (programId: string) => void
+  /** Place a program by hand; a locked placement survives "Auto-Schedule Day". */
+  moveProgram: (programId: string, placement: ProgramPlacement, lock?: boolean) => void
+  pinProgram: (programId: string, placement: ProgramPlacement) => void
+  unpinProgram: (programId: string) => void
+  autoSchedulePrograms: (gateway: string) => {
+    placed: number
+    keptLocked: number
+    unscheduled: UnscheduledProgram[]
+  }
+  setGatewayProgramStatus: (gateway: string, status: ProgramStatus) => number
 
   // Judging & Scoring
   saveScore: (entry: Omit<ScoreEntry, 'id' | 'updatedAt'>) => void
@@ -298,6 +318,7 @@ const getInitialState = () => ({
   registrations: INITIAL_REGISTRATIONS,
   venues: INITIAL_VENUES,
   schedule: INITIAL_SCHEDULE,
+  programs: INITIAL_PROGRAMS,
   judges: INITIAL_JUDGES,
   scores: INITIAL_SCORES,
   resultVersions: INITIAL_RESULT_VERSIONS,
@@ -803,6 +824,96 @@ export const useFestStore = create<FestState>()(
                 }${unscheduled.length ? `, ${unscheduled.length} could not fit` : ''}`,
         })
         return { created: created.length, kept: fixedSlots.length, unscheduled, avoided }
+      },
+
+      addProgram: (program) =>
+        set((state) => ({
+          programs: [...state.programs, program],
+          toastMessage: 'Program added to the day',
+        })),
+
+      updateProgram: (programId, patch) =>
+        set((state) => ({
+          programs: state.programs.map((program) =>
+            program.id === programId ? { ...program, ...patch } : program
+          ),
+        })),
+
+      deleteProgram: (programId) =>
+        set((state) => ({
+          programs: state.programs.filter((program) => program.id !== programId),
+          toastMessage: 'Program removed from the day',
+        })),
+
+      // A hand-placed program is locked, so re-running the day leaves it exactly there.
+      moveProgram: (programId, placement, lock = true) =>
+        set((state) => ({
+          programs: state.programs.map((program) =>
+            program.id === programId
+              ? { ...program, placement, pinnedSlot: placement.slot, isLocked: lock }
+              : program
+          ),
+          toastMessage: lock ? 'Program moved and locked in place' : 'Program moved',
+        })),
+
+      pinProgram: (programId, placement) =>
+        set((state) => ({
+          programs: state.programs.map((program) =>
+            program.id === programId
+              ? { ...program, placement, pinnedSlot: placement.slot, isLocked: true }
+              : program
+          ),
+          toastMessage: 'Program pinned: the next auto-schedule keeps it here',
+        })),
+
+      unpinProgram: (programId) =>
+        set((state) => ({
+          programs: state.programs.map((program) =>
+            program.id === programId ? { ...program, pinnedSlot: null, isLocked: false } : program
+          ),
+          toastMessage: 'Program unpinned',
+        })),
+
+      autoSchedulePrograms: (gateway) => {
+        const state = get()
+        const result = autoScheduleGateway(
+          state.programs,
+          gateway,
+          venuesForGateway(state.venues, gateway).map((venue) => venue.id),
+        )
+        set({
+          programs: result.programs,
+          toastMessage:
+            result.unscheduled.length === 0
+              ? `${result.placed} programs scheduled for ${gatewayShort(gateway)}${
+                  result.keptLocked > 0 ? `, ${result.keptLocked} locked kept in place` : ''
+                }`
+              : `${result.placed} scheduled, ${result.unscheduled.length} could not fit`,
+        })
+        return { placed: result.placed, keptLocked: result.keptLocked, unscheduled: result.unscheduled }
+      },
+
+      setGatewayProgramStatus: (gateway, status) => {
+        const state = get()
+        const placed = state.programs.filter(
+          (program) => program.gateway === gateway && program.placement !== null,
+        )
+        if (placed.length === 0) {
+          set({ toastMessage: 'Nothing is placed yet: auto-schedule the day first' })
+          return 0
+        }
+        set({
+          programs: state.programs.map((program) =>
+            program.gateway === gateway && program.placement !== null
+              ? { ...program, status }
+              : program
+          ),
+          toastMessage:
+            status === 'Published'
+              ? `${placed.length} programs published for ${gatewayShort(gateway)}`
+              : `${placed.length} programs saved as draft: the public page keeps the last published view`,
+        })
+        return placed.length
       },
 
       deleteScheduleSlot: (slotId) =>
@@ -1360,6 +1471,7 @@ export const useFestStore = create<FestState>()(
           appeals: [] as Appeal[],
           replacements: [] as ReplacementRequest[],
           schedule: [] as ScheduleSlot[],
+          programs: [] as FestProgram[],
         }
         writeStoredTime(CLEARED_AT_KEY, Date.now())
         set({ ...next, toastMessage: 'All entries, participants and results cleared' })
@@ -1397,6 +1509,7 @@ export const useFestStore = create<FestState>()(
         events: state.events,
         registrations: state.registrations,
         schedule: state.schedule,
+        programs: state.programs,
         scores: state.scores,
         resultVersions: state.resultVersions,
         penalties: state.penalties,
@@ -1461,6 +1574,7 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     events: state.events,
     registrations: state.registrations,
     schedule: state.schedule,
+    programs: state.programs,
     judges: state.judges,
     scores: state.scores,
     resultVersions: state.resultVersions,
@@ -1494,6 +1608,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...prev,
             ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
+            ...(Array.isArray(snapshot.programs) ? { programs: snapshot.programs as FestProgram[] } : {}),
             ...(Array.isArray(snapshot.resultVersions) ? { resultVersions: snapshot.resultVersions as ResultVersion[] } : {}),
             ...(Array.isArray(snapshot.news) ? { news: snapshot.news as NewsUpdate[] } : {}),
             ...(Array.isArray(snapshot.announcements) ? { announcements: snapshot.announcements as Announcement[] } : {}),
@@ -1519,6 +1634,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...prev,
             ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
+            ...(Array.isArray(snapshot.programs) ? { programs: snapshot.programs as FestProgram[] } : {}),
             ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
             ...(Array.isArray(snapshot.participants) ? { participants: snapshot.participants as Participant[] } : {}),
             ...(Array.isArray(snapshot.registrations) ? { registrations: snapshot.registrations as Registration[] } : {}),
@@ -1606,6 +1722,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ? { registrations: registrationMerge.merged }
             : {}),
           ...(Array.isArray(remote.schedule) ? { schedule: remote.schedule as ScheduleSlot[] } : {}),
+          ...(Array.isArray(remote.programs) ? { programs: remote.programs as FestProgram[] } : {}),
           ...(Array.isArray(remote.judges) && remote.judges.length > 0
             ? { judges: remote.judges as Judge[] }
             : {}),
@@ -1657,6 +1774,8 @@ useFestStore.subscribe((state, prevState) => {
     state.registrations !== prevState.registrations ||
     state.scores !== prevState.scores ||
     state.judges !== prevState.judges ||
+    state.schedule !== prevState.schedule ||
+    state.programs !== prevState.programs ||
     state.events !== prevState.events ||
     state.colleges !== prevState.colleges ||
     state.penalties !== prevState.penalties ||

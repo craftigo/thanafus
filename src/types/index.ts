@@ -346,3 +346,38 @@ export interface IncidentReport {
   reportedBy: string
   timestamp: string
 }
+
+// ---------------------------------------------------------------- schedule manager
+// A program is one item as it runs on the day: one entry (event + college) that
+// needs a time slot and a venue. Each gateway day is scheduled on its own.
+export type ProgramCategoryGroup = 'Juniors' | 'Seniors' | 'General'
+export type ProgramType = 'Gateway' | 'Individual' | 'Group' | 'Custom'
+export type ProgramStatus = 'Draft' | 'Published'
+export type SlotNumber = 1 | 2 | 3
+
+export interface ProgramPlacement {
+  slot: SlotNumber
+  venueId: string
+}
+
+export interface FestProgram {
+  id: string
+  title: string
+  /** The gateway (and so the day) this program runs on. */
+  gateway: string
+  categoryGroup: ProgramCategoryGroup
+  type: ProgramType
+  collegeName: string
+  collegeId?: string
+  /** Student or team ids entered in this program. */
+  registeredParticipants: string[]
+  /** How many time slots the program runs for, 1-3. */
+  durationSlots: number
+  placement: ProgramPlacement | null
+  /** A slot the admin pinned this program to before auto-scheduling. */
+  pinnedSlot: SlotNumber | null
+  /** Locked programs keep their exact slot and venue when the day is re-run. */
+  isLocked: boolean
+  status: ProgramStatus
+  notes?: string
+}
