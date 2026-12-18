@@ -20,6 +20,7 @@ import { signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/
 import { CustomSelect } from '@/components/ui/CustomSelect'
 
 const ADMIN_USERNAME = 'admin'
+const LOCKED_MESSAGE = 'Too many wrong attempts. This account is locked for 15 minutes.'
 const DEVICE_ID_KEY = 'thanafus_device_id'
 
 const getDeviceId = (): string => {
@@ -124,21 +125,30 @@ export const DemoLoginPage: React.FC = () => {
     // 2. Official College Leader Login (DSAHFZ001..DSAHFZ040).
     // The password is checked by the leader_login() function in the database, never here.
     const leader = await signInCollege(cleanInput, cleanPass)
-    if (leader) {
+    if (leader.status === 'locked') {
+      setLoginError(LOCKED_MESSAGE)
+      return
+    }
+    if (leader.status === 'ok') {
+      const identity = leader.identity
       setLoginError(null)
-      loginCollegeSession(leader.id)
-      const college = colleges.find((c) => c.id === leader.id)
-      showToast(`Signed in as ${college?.shortName ?? leader.name ?? leader.username} (${leader.username})`)
+      loginCollegeSession(identity.id)
+      const college = colleges.find((c) => c.id === identity.id)
+      showToast(`Signed in as ${college?.shortName ?? identity.name ?? identity.username} (${identity.username})`)
       navigate('/leader')
       return
     }
 
     // 3. Official Judge Login (created in Admin -> Manage Judges)
     const judge = await signInJudge(cleanInput, cleanPass)
-    if (judge) {
+    if (judge.status === 'locked') {
+      setLoginError(LOCKED_MESSAGE)
+      return
+    }
+    if (judge.status === 'ok') {
       setLoginError(null)
-      loginJudgeSession(judge.id, judge.name ?? 'Judge')
-      showToast(`Signed in as Judge ${judge.name ?? ''}`.trim())
+      loginJudgeSession(judge.identity.id, judge.identity.name ?? 'Judge')
+      showToast(`Signed in as Judge ${judge.identity.name ?? ''}`.trim())
       navigate('/judge')
       return
     }

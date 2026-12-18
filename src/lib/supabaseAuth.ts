@@ -43,35 +43,63 @@ export async function signInAdmin(password: string): Promise<boolean> {
   return signInAs(ADMIN_AUTH_EMAIL, password)
 }
 
-export async function signInCollege(username: string, password: string): Promise<LeaderIdentity | null> {
-  if (!supabase) return null
+export type SignInResult<T> =
+  | { status: 'ok'; identity: T }
+  | { status: 'locked' }
+  | { status: 'invalid' }
+
+export async function signInCollege(username: string, password: string): Promise<SignInResult<LeaderIdentity>> {
+  if (!supabase) return { status: 'invalid' }
   try {
     const { data, error } = await supabase.rpc('leader_login', {
       p_username: username,
       p_password: password,
     })
-    if (error || !Array.isArray(data) || data.length === 0) return null
-    const row = data[0] as { college_id: string; college_code: string | null; college_name: string | null; college_username: string }
-    if (!(await signInAs(collegeAuthEmail(row.college_id), password))) return null
-    return { id: row.college_id, code: row.college_code, name: row.college_name, username: row.college_username }
+    if (error || !Array.isArray(data) || data.length === 0) return { status: 'invalid' }
+    const row = data[0] as {
+      college_id: string | null
+      college_code: string | null
+      college_name: string | null
+      college_username: string | null
+      locked?: boolean
+    }
+    if (row.locked) return { status: 'locked' }
+    if (!row.college_id) return { status: 'invalid' }
+    if (!(await signInAs(collegeAuthEmail(row.college_id), password))) return { status: 'invalid' }
+    return {
+      status: 'ok',
+      identity: {
+        id: row.college_id,
+        code: row.college_code,
+        name: row.college_name,
+        username: row.college_username ?? username,
+      },
+    }
   } catch {
-    return null
+    return { status: 'invalid' }
   }
 }
 
-export async function signInJudge(email: string, password: string): Promise<JudgeIdentity | null> {
-  if (!supabase) return null
+export async function signInJudge(email: string, password: string): Promise<SignInResult<JudgeIdentity>> {
+  if (!supabase) return { status: 'invalid' }
   try {
     const { data, error } = await supabase.rpc('judge_login', {
       p_email: email,
       p_password: password,
     })
-    if (error || !Array.isArray(data) || data.length === 0) return null
-    const row = data[0] as { judge_id: string; judge_name: string | null; judge_email: string | null }
-    if (!(await signInAs(judgeAuthEmail(row.judge_id), password))) return null
-    return { id: row.judge_id, name: row.judge_name, email: row.judge_email }
+    if (error || !Array.isArray(data) || data.length === 0) return { status: 'invalid' }
+    const row = data[0] as {
+      judge_id: string | null
+      judge_name: string | null
+      judge_email: string | null
+      locked?: boolean
+    }
+    if (row.locked) return { status: 'locked' }
+    if (!row.judge_id) return { status: 'invalid' }
+    if (!(await signInAs(judgeAuthEmail(row.judge_id), password))) return { status: 'invalid' }
+    return { status: 'ok', identity: { id: row.judge_id, name: row.judge_name, email: row.judge_email } }
   } catch {
-    return null
+    return { status: 'invalid' }
   }
 }
 
