@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { AlertTriangle, Check, CheckCircle2, Clock, MapPin, Users } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Clock, MapPin, Plus, Trash2, Users } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useFestStore } from '@/store/useFestStore'
@@ -18,13 +18,22 @@ import { cn } from '@/utils/cn'
 import type { FestProgram, ProgramPlacement, SlotNumber } from '@/types'
 
 const STEPS = [
-  { n: 1 as const, label: 'Date and slot', short: 'Date', hint: 'Day and window' },
-  { n: 2 as const, label: 'Program times', short: 'Times', hint: 'Pick and time each' },
-  { n: 3 as const, label: 'Stage assignment', short: 'Stage', hint: 'Venue per program' },
-  { n: 4 as const, label: 'Confirm', short: 'Confirm', hint: 'Check and save' },
+  { n: 1 as const, label: 'Date', short: 'Date', hint: 'Day and slot' },
+  { n: 2 as const, label: 'Times', short: 'Times', hint: 'Per program' },
+  { n: 3 as const, label: 'Stages', short: 'Stages', hint: 'Count and assign' },
+  { n: 4 as const, label: 'Custom', short: 'Custom', hint: 'Extra items' },
+  { n: 5 as const, label: 'Confirm', short: 'Confirm', hint: 'Check and save' },
 ]
 
 interface Pick {
+  start: string
+  minutes: number
+  venueId: string
+}
+
+interface CustomRow {
+  id: string
+  title: string
   start: string
   minutes: number
   venueId: string
@@ -46,16 +55,32 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const programs = useFestStore((s) => s.programs)
   const settings = useFestStore((s) => s.scheduleSettings)
   const updateProgram = useFestStore((s) => s.updateProgram)
+  const addProgram = useFestStore((s) => s.addProgram)
+  const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [gateway, setGateway] = useState(initialGateway)
   const [date, setDate] = useState(gatewayDay(settings, initialGateway).isoDate)
   const [slot, setSlot] = useState<SlotNumber>(settings.slots[0]?.slot ?? 1)
   const [picks, setPicks] = useState<Record<string, Pick>>({})
+  const [stageCount, setStageCount] = useState<number>(
+    Math.max(1, venueOptions(settings, initialGateway).length),
+  )
+  const [customs, setCustoms] = useState<CustomRow[]>([])
   const [college, setCollege] = useState('all')
   const [query, setQuery] = useState('')
 
   const gatewayVenues = venueOptions(settings, gateway)
+  // The stages this block runs on: the venues he already has, plus any extra
+  // stages he asks for here. New ones are created when the wizard is saved.
+  const offered = [
+    ...gatewayVenues,
+    ...Array.from({ length: Math.max(0, stageCount - gatewayVenues.length) }, (_, index) => ({
+      id: `new-stage-${gatewayVenues.length + index + 1}`,
+      name: `Stage ${gatewayVenues.length + index + 1} — ${gatewayShort(gateway)}`,
+      gateways: [gateway],
+    })),
+  ].slice(0, Math.max(1, stageCount))
   const gatewayPrograms = programs.filter((program) => program.gateway === gateway)
   const colleges = Array.from(new Set(gatewayPrograms.map((program) => program.collegeName))).sort()
   const visible = gatewayPrograms.filter((program) => {
@@ -70,7 +95,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const windowStart = meta ? minutesOf(meta.start) : 9 * 60
   const windowEnd = meta ? minutesOf(meta.end) : 12 * 60
 
-  const defaultVenueId = gatewayVenues[0]?.id ?? ''
+  const defaultVenueId = offered[0]?.id ?? ''
 
   const nextFreeStart = (): string => {
     let cursor = windowStart
@@ -100,6 +125,23 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     })
   }
 
+  const addCustom = () =>
+    setCustoms((current) => [
+      ...current,
+      {
+        id: `custom-${Date.now()}-${current.length}`,
+        title: '',
+        start: nextFreeStart(),
+        minutes: 30,
+        venueId: offered[0]?.id ?? '',
+      },
+    ])
+
+  const setCustom = (id: string, patch: Partial<CustomRow>) =>
+    setCustoms((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)))
+
+  const removeCustom = (id: string) => setCustoms((current) => current.filter((row) => row.id !== id))
+
   const setPick = (programId: string, patch: Partial<Pick>) =>
     setPicks((current) => ({ ...current, [programId]: { ...current[programId], ...patch } }))
 
@@ -123,28 +165,98 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
       isLocked: true,
     }
   })
-  const venueName = (id: string) => settings.venues.find((venue) => venue.id === id)?.name ?? id
-  const previewConflicts = detectProgramConflicts(preview, settings, venueName)
-  const chosenClashes = chosen.flatMap((program) =>
-    (previewConflicts.get(program.id) ?? []).filter((conflict) => conflict.severity === 'clash'),
-  )
+  const venueName = (id: string) =>
+    settings.venues.find((venue) => venue.id === id)?.name ??
+    offered.find((venue) => venue.id === id)?.name ??
+    id
+  const filledCustoms = customs.filter((row) => row.title.trim().length > 0)
+  const customPreview: FestProgram[] = filledCustoms.map((row) => ({
+    id: row.id,
+    title: row.title,
+    gateway,
+    categoryGroup: 'General',
+    type: 'Custom',
+    collegeName: 'Fest desk',
+    registeredParticipants: [],
+    durationSlots: Math.max(1, Math.ceil(row.minutes / UNIT_MINUTES)),
+    durationMinutes: row.minutes,
+    placement: { slot, venueId: row.venueId, startTime: row.start },
+    pinnedSlot: slot,
+    isLocked: true,
+    status: 'Draft',
+  }))
+  const previewConflicts = detectProgramConflicts([...preview, ...customPreview], settings, venueName)
+  const chosenClashes = [
+    ...chosen.flatMap((program) =>
+      (previewConflicts.get(program.id) ?? []).filter((conflict) => conflict.severity === 'clash'),
+    ),
+    ...customPreview.flatMap((row) =>
+      (previewConflicts.get(row.id) ?? []).filter((conflict) => conflict.severity === 'clash'),
+    ),
+  ]
 
   const reset = () => {
     setStep(1)
     setPicks({})
+    setCustoms([])
     setCollege('all')
     setQuery('')
   }
 
   const save = () => {
+    // Extra stages he asked for become real venues for this gateway.
+    const created = offered.filter((venue) => venue.id.startsWith('new-stage-'))
+    const idMap = new Map<string, string>()
+    for (const venue of offered) {
+      if (!venue.id.startsWith('new-stage-')) {
+        idMap.set(venue.id, venue.id)
+        continue
+      }
+      idMap.set(
+        venue.id,
+        `venue-${gatewayShort(gateway).replace(/\s+/g, '').toLowerCase()}-${venue.id.split('-').pop()}-${Date.now()}`,
+      )
+    }
+    if (created.length > 0) {
+      setScheduleSettings({
+        ...settings,
+        venues: [
+          ...settings.venues,
+          ...created.map((venue) => ({
+            id: idMap.get(venue.id) ?? venue.id,
+            name: venue.name,
+            gateways: [gateway],
+          })),
+        ],
+      })
+    }
+    const resolve = (id: string) => idMap.get(id) ?? id
+
     for (const program of chosen) {
       const pick = picks[program.id]
       updateProgram(program.id, {
         durationMinutes: pick.minutes,
         durationSlots: Math.max(1, Math.ceil(pick.minutes / UNIT_MINUTES)),
-        placement: { slot, venueId: pick.venueId, startTime: pick.start },
+        placement: { slot, venueId: resolve(pick.venueId), startTime: pick.start },
         pinnedSlot: slot,
         isLocked: true,
+      })
+    }
+    for (const row of filledCustoms) {
+      addProgram({
+        id: `prog-custom-${Date.now()}-${row.id}`,
+        title: row.title.trim(),
+        gateway,
+        categoryGroup: 'General',
+        type: 'Custom',
+        collegeName: 'Fest desk',
+        registeredParticipants: [],
+        durationMinutes: row.minutes,
+        durationSlots: Math.max(1, Math.ceil(row.minutes / UNIT_MINUTES)),
+        placement: { slot, venueId: resolve(row.venueId), startTime: row.start },
+        pinnedSlot: slot,
+        isLocked: true,
+        status: 'Draft',
       })
     }
     reset()
@@ -165,7 +277,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   )
   const stepTitle = (n: number, title: string, help: string) => (
     <div className="space-y-1">
-      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Step {n} of 4</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Step {n} of 5</p>
       <h2 className="font-heading text-lg font-extrabold sm:text-xl">{title}</h2>
       <p className="text-xs leading-relaxed opacity-70">{help}</p>
     </div>
@@ -194,7 +306,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 onClose()
                 return
               }
-              setStep((current) => (current === 4 ? 3 : current === 3 ? 2 : 1))
+              setStep((current) => Math.max(1, current - 1) as 1 | 2 | 3 | 4 | 5)
             }}
             className={cn(
               'rounded-xl border px-4 py-2.5 text-sm font-bold cursor-pointer',
@@ -203,11 +315,11 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
           >
             {step === 1 ? 'Cancel' : 'Back'}
           </button>
-          {step < 4 ? (
+          {step < 5 ? (
             <button
               type="button"
               disabled={step === 2 && chosen.length === 0}
-              onClick={() => setStep((current) => (current + 1) as 2 | 3 | 4)}
+              onClick={() => setStep((current) => Math.min(5, current + 1) as 1 | 2 | 3 | 4 | 5)}
               className="rounded-xl bg-[#F4A629] px-5 py-2.5 text-sm font-extrabold text-[#0D0D0D] cursor-pointer disabled:opacity-40"
             >
               Next
@@ -225,7 +337,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
       }
     >
       <div className="space-y-4">
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Manual scheduling steps">
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-2" aria-label="Manual scheduling steps">
           {STEPS.map((each) => {
             const done = step > each.n
             const current = step === each.n
@@ -450,8 +562,31 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         )}
 
         {step === 3 && (
-          <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(3, 'Stage assignment', 'Choose the stage or venue each program runs on.')}
+          <div className={cn(panel, 'space-y-4')}>
+            {stepTitle(3, 'Stages', 'Set how many stages run in this block, then put each program on one.')}
+            <div className={cn(softCard, 'flex flex-wrap items-center gap-3 p-3')}>
+              <label
+                htmlFor="stage-count"
+                className="text-[11px] font-bold uppercase tracking-wide opacity-70"
+              >
+                Stages in this slot
+              </label>
+              <input
+                id="stage-count"
+                type="number"
+                min={1}
+                max={12}
+                value={stageCount}
+                onChange={(event) =>
+                  setStageCount(Math.max(1, Math.min(12, Number(event.target.value) || 1)))
+                }
+                className={cn(field, 'w-20')}
+              />
+              <span className="text-[11px] opacity-60">
+                {offered.length} stage{offered.length === 1 ? '' : 's'}:{' '}
+                {offered.map((venue) => venue.name).join(' · ')}
+              </span>
+            </div>
             <div className="space-y-2">
               {chosen.map((program) => {
                 const pick = picks[program.id]
@@ -461,8 +596,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       <div className="min-w-0">
                         <p className="text-sm font-semibold">{program.title}</p>
                         <p className="text-[11px] opacity-65">
-                          {program.collegeName} · {pick.start} – {clockOf(minutesOf(pick.start) + pick.minutes)} ·{' '}
-                          {pick.minutes} min
+                          {program.collegeName} · {pick.start} –{' '}
+                          {clockOf(minutesOf(pick.start) + pick.minutes)} · {pick.minutes} min
                         </p>
                       </div>
                       <span className="inline-flex items-center gap-1 text-[10px] opacity-60">
@@ -470,7 +605,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {gatewayVenues.map((venue) => (
+                      {offered.map((venue) => (
                         <button
                           key={venue.id}
                           type="button"
@@ -491,11 +626,106 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                   </div>
                 )
               })}
+              {chosen.length === 0 && (
+                <p className="text-xs opacity-60">No programs picked yet. Go back to step 2 to choose them.</p>
+              )}
             </div>
           </div>
         )}
 
         {step === 4 && (
+          <div className={cn(panel, 'space-y-3')}>
+            {stepTitle(4, 'Custom programs', 'Add anything that is not in the college list: an inauguration, a guest item, a break. Each one gets its own time, length and stage.')}
+            <div className="space-y-2">
+              {customs.map((row, index) => (
+                <div key={row.id} className={cn(softCard, 'space-y-2 p-3')}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      value={row.title}
+                      onChange={(event) => setCustom(row.id, { title: event.target.value })}
+                      placeholder={index === 0 ? 'Inauguration' : 'Custom program name'}
+                      aria-label={`Custom program ${index + 1}`}
+                      className={cn(field, 'min-w-[160px] flex-1')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeCustom(row.id)}
+                      aria-label={`Remove custom program ${index + 1}`}
+                      className="rounded-lg border border-[#FF4D2E]/40 p-2 text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`custom-start-${row.id}`}>
+                      Start
+                    </label>
+                    <input
+                      id={`custom-start-${row.id}`}
+                      type="time"
+                      value={row.start}
+                      onChange={(event) => setCustom(row.id, { start: event.target.value })}
+                      className={field}
+                    />
+                    <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`custom-mins-${row.id}`}>
+                      Minutes
+                    </label>
+                    <input
+                      id={`custom-mins-${row.id}`}
+                      type="number"
+                      min={5}
+                      step={5}
+                      value={row.minutes}
+                      onChange={(event) =>
+                        setCustom(row.id, { minutes: Math.max(5, Number(event.target.value) || 5) })
+                      }
+                      className={cn(field, 'w-20')}
+                    />
+                    <span className="text-[11px] opacity-60">
+                      ends {clockOf(minutesOf(row.start) + row.minutes)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {offered.map((venue) => (
+                      <button
+                        key={venue.id}
+                        type="button"
+                        onClick={() => setCustom(row.id, { venueId: venue.id })}
+                        className={cn(
+                          'rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer',
+                          row.venueId === venue.id
+                            ? 'bg-[#38BDF8] text-[#090D1F]'
+                            : light
+                              ? 'border border-[#0D0D0D]/15'
+                              : 'border border-white/15',
+                        )}
+                      >
+                        {venue.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={addCustom}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer',
+                  light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                )}
+              >
+                <Plus className="h-3.5 w-3.5" /> Add custom program
+              </button>
+              {customs.length === 0 && (
+                <p className="text-xs opacity-60">
+                  Nothing extra yet. Leave this empty if the block only runs college programs.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {step === 5 && (
           <div className={cn(panel, 'space-y-3')}>
             {stepTitle(4, 'Confirm', 'This is what gets saved and locked. Auto-Generate then fills the rest of the day around it.')}
             <div className="grid gap-3 sm:grid-cols-2">
@@ -553,6 +783,34 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 )
               })}
             </div>
+
+            {customPreview.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide opacity-60">Custom programs</p>
+                {customPreview.map((row) => (
+                  <div
+                    key={row.id}
+                    className={cn(softCard, 'flex flex-wrap items-center justify-between gap-2 p-3')}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">{row.title}</p>
+                      <p className="text-[11px] opacity-65">Added for this block, not a college entry</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1 opacity-80">
+                        <Clock className="h-3 w-3" /> {row.placement?.startTime} –{' '}
+                        {clockOf(minutesOf(row.placement?.startTime ?? '00:00') + (row.durationMinutes ?? 30))} (
+                        {row.durationMinutes} min)
+                      </span>
+                      <span className="inline-flex items-center gap-1 opacity-80">
+                        <MapPin className="h-3 w-3" /> {venueName(row.placement?.venueId ?? '')}
+                      </span>
+                      <StatusBadge label="Custom" variant="gold" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <p className="flex items-center gap-1.5 text-[11px] opacity-60">
               <CheckCircle2 className="h-3.5 w-3.5" /> Saved as pinned and locked: Auto-Schedule Day keeps them
