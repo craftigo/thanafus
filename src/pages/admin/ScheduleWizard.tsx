@@ -1,26 +1,34 @@
-import React, { useMemo, useState } from 'react'
-import { Check, CheckCircle2, Clock, MapPin, Users } from 'lucide-react'
+import React, { useState } from 'react'
+import { AlertTriangle, Check, CheckCircle2, Clock, MapPin, Users } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useFestStore } from '@/store/useFestStore'
 import {
   UNIT_MINUTES,
   clockOf,
+  detectProgramConflicts,
   gatewayDay,
   minutesOf,
-  slotCapacity,
   slotLabel,
+  slotMeta,
   venueOptions,
 } from '@/lib/scheduleEngine'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
-import type { FestProgram, SlotNumber } from '@/types'
+import type { FestProgram, ProgramPlacement, SlotNumber } from '@/types'
 
 const STEPS = [
-  { n: 1 as const, label: 'Date and time', short: 'Time', hint: 'Date, window, length' },
-  { n: 2 as const, label: 'Programs', short: 'Programs', hint: 'Pick what runs here' },
-  { n: 3 as const, label: 'Confirm', short: 'Confirm', hint: 'Check and save' },
+  { n: 1 as const, label: 'Date and slot', short: 'Date', hint: 'Day and window' },
+  { n: 2 as const, label: 'Program times', short: 'Times', hint: 'Pick and time each' },
+  { n: 3 as const, label: 'Stage assignment', short: 'Stage', hint: 'Venue per program' },
+  { n: 4 as const, label: 'Confirm', short: 'Confirm', hint: 'Check and save' },
 ]
+
+interface Pick {
+  start: string
+  minutes: number
+  venueId: string
+}
 
 interface ScheduleWizardProps {
   open: boolean
@@ -37,41 +45,17 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 }) => {
   const programs = useFestStore((s) => s.programs)
   const settings = useFestStore((s) => s.scheduleSettings)
-  const moveProgram = useFestStore((s) => s.moveProgram)
   const updateProgram = useFestStore((s) => s.updateProgram)
 
-  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
   const [gateway, setGateway] = useState(initialGateway)
   const [date, setDate] = useState(gatewayDay(settings, initialGateway).isoDate)
-  const [start, setStart] = useState(settings.slots[0]?.start ?? '09:00')
-  const [end, setEnd] = useState(settings.slots[0]?.end ?? '12:00')
-  const [minutes, setMinutes] = useState(30)
-  const [venueId, setVenueId] = useState('')
-  const [selected, setSelected] = useState<string[]>([])
+  const [slot, setSlot] = useState<SlotNumber>(settings.slots[0]?.slot ?? 1)
+  const [picks, setPicks] = useState<Record<string, Pick>>({})
   const [college, setCollege] = useState('all')
   const [query, setQuery] = useState('')
 
   const gatewayVenues = venueOptions(settings, gateway)
-  const chosenVenueId = venueId || gatewayVenues[0]?.id || ''
-  const venueName = gatewayVenues.find((venue) => venue.id === chosenVenueId)?.name ?? 'No venue'
-
-  // The slot is whichever one of the settings' windows holds the start time.
-  const slot: SlotNumber = useMemo(() => {
-    const at = minutesOf(start)
-    const holding = settings.slots.find(
-      (each) => at >= minutesOf(each.start) && at < minutesOf(each.end),
-    )
-    if (holding) return holding.slot
-    const nearest = [...settings.slots].sort(
-      (a, b) => Math.abs(minutesOf(a.start) - at) - Math.abs(minutesOf(b.start) - at),
-    )[0]
-    return nearest?.slot ?? 1
-  }, [settings, start])
-
-  const units = Math.max(1, Math.ceil(minutes / UNIT_MINUTES))
-  const windowMinutes = Math.max(0, minutesOf(end) - minutesOf(start))
-  const capacity = slotCapacity(settings, slot)
-
   const gatewayPrograms = programs.filter((program) => program.gateway === gateway)
   const colleges = Array.from(new Set(gatewayPrograms.map((program) => program.collegeName))).sort()
   const visible = gatewayPrograms.filter((program) => {
@@ -81,38 +65,87 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     return true
   })
 
-  const chosen = gatewayPrograms.filter((program) => selected.includes(program.id))
-  const minutesNeeded = chosen.length * units * UNIT_MINUTES
-  const overBy = minutesNeeded - windowMinutes
-  const overCapacity = chosen.length * units > capacity
-  const clashes = chosen.filter((program) => {
-    const other = gatewayPrograms.find(
-      (each) =>
-        each.id !== program.id &&
-        each.placement?.slot === slot &&
-        each.collegeName === program.collegeName,
-    )
-    return Boolean(other)
-  })
+  const chosen = gatewayPrograms.filter((program) => picks[program.id])
+  const meta = slotMeta(settings, slot)
+  const windowStart = meta ? minutesOf(meta.start) : 9 * 60
+  const windowEnd = meta ? minutesOf(meta.end) : 12 * 60
 
-  const toggle = (programId: string) =>
-    setSelected((current) =>
-      current.includes(programId)
-        ? current.filter((id) => id !== programId)
-        : [...current, programId],
-    )
+  const defaultVenueId = gatewayVenues[0]?.id ?? ''
+
+  const nextFreeStart = (): string => {
+    let cursor = windowStart
+    for (const program of chosen) {
+      const pick = picks[program.id]
+      cursor = Math.max(cursor, minutesOf(pick.start) + pick.minutes)
+    }
+    return clockOf(Math.min(cursor, windowEnd))
+  }
+
+  const toggle = (program: FestProgram) => {
+    setPicks((current) => {
+      if (current[program.id]) {
+        const next = { ...current }
+        delete next[program.id]
+        return next
+      }
+      const start = nextFreeStart()
+      return {
+        ...current,
+        [program.id]: {
+          start,
+          minutes: program.durationMinutes ?? Math.max(15, (program.durationSlots || 1) * UNIT_MINUTES),
+          venueId: program.placement?.venueId ?? defaultVenueId,
+        },
+      }
+    })
+  }
+
+  const setPick = (programId: string, patch: Partial<Pick>) =>
+    setPicks((current) => ({ ...current, [programId]: { ...current[programId], ...patch } }))
+
+  const overrun = chosen.filter((program) => {
+    const pick = picks[program.id]
+    return minutesOf(pick.start) + pick.minutes > windowEnd
+  })
+  const beforeWindow = chosen.filter((program) => minutesOf(picks[program.id].start) < windowStart)
+
+  // What the board would look like if this were saved, so the confirm step shows real clashes.
+  const preview = gatewayPrograms.map((program) => {
+    const pick = picks[program.id]
+    if (!pick) return program
+    const placement: ProgramPlacement = { slot, venueId: pick.venueId, startTime: pick.start }
+    return {
+      ...program,
+      placement,
+      durationMinutes: pick.minutes,
+      durationSlots: Math.max(1, Math.ceil(pick.minutes / UNIT_MINUTES)),
+      pinnedSlot: slot,
+      isLocked: true,
+    }
+  })
+  const venueName = (id: string) => settings.venues.find((venue) => venue.id === id)?.name ?? id
+  const previewConflicts = detectProgramConflicts(preview, settings, venueName)
+  const chosenClashes = chosen.flatMap((program) =>
+    (previewConflicts.get(program.id) ?? []).filter((conflict) => conflict.severity === 'clash'),
+  )
 
   const reset = () => {
     setStep(1)
-    setSelected([])
+    setPicks({})
     setCollege('all')
     setQuery('')
   }
 
   const save = () => {
     for (const program of chosen) {
-      if (program.durationSlots !== units) updateProgram(program.id, { durationSlots: units })
-      moveProgram(program.id, { slot, venueId: chosenVenueId }, true)
+      const pick = picks[program.id]
+      updateProgram(program.id, {
+        durationMinutes: pick.minutes,
+        durationSlots: Math.max(1, Math.ceil(pick.minutes / UNIT_MINUTES)),
+        placement: { slot, venueId: pick.venueId, startTime: pick.start },
+        pinnedSlot: slot,
+        isLocked: true,
+      })
     }
     reset()
     onClose()
@@ -132,17 +165,12 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   )
   const stepTitle = (n: number, title: string, help: string) => (
     <div className="space-y-1">
-      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Step {n} of 3</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Step {n} of 4</p>
       <h2 className="font-heading text-lg font-extrabold sm:text-xl">{title}</h2>
       <p className="text-xs leading-relaxed opacity-70">{help}</p>
     </div>
   )
-
   const dateOptions = GATEWAYS.map((each) => ({ gateway: each, ...gatewayDay(settings, each) }))
-  const timeFor = (index: number) => {
-    const cursor = minutesOf(start) + index * units * UNIT_MINUTES
-    return `${clockOf(cursor)} – ${clockOf(cursor + units * UNIT_MINUTES)}`
-  }
 
   return (
     <Modal
@@ -152,7 +180,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         onClose()
       }}
       title="Manual scheduling"
-      subtitle="Place programs into a date, a window and a venue in three steps"
+      subtitle="Each program gets its own time and its own stage"
       light={light}
       maxWidth="max-w-3xl"
       sheetOnMobile
@@ -166,7 +194,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 onClose()
                 return
               }
-              setStep((current) => (current === 3 ? 2 : 1))
+              setStep((current) => (current === 4 ? 3 : current === 3 ? 2 : 1))
             }}
             className={cn(
               'rounded-xl border px-4 py-2.5 text-sm font-bold cursor-pointer',
@@ -175,11 +203,11 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
           >
             {step === 1 ? 'Cancel' : 'Back'}
           </button>
-          {step < 3 ? (
+          {step < 4 ? (
             <button
               type="button"
               disabled={step === 2 && chosen.length === 0}
-              onClick={() => setStep((current) => (current === 1 ? 2 : 3))}
+              onClick={() => setStep((current) => (current + 1) as 2 | 3 | 4)}
               className="rounded-xl bg-[#F4A629] px-5 py-2.5 text-sm font-extrabold text-[#0D0D0D] cursor-pointer disabled:opacity-40"
             >
               Next
@@ -197,7 +225,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
       }
     >
       <div className="space-y-4">
-        <ol className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Manual scheduling steps">
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Manual scheduling steps">
           {STEPS.map((each) => {
             const done = step > each.n
             const current = step === each.n
@@ -244,7 +272,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
         {step === 1 && (
           <div className={cn(panel, 'space-y-4')}>
-            {stepTitle(1, 'Date and time', 'Pick the day, then the window the programs run in, and how long each program takes.')}
+            {stepTitle(1, 'Date and slot', 'Pick the day, then the slot the block runs in. Times and venues are set per program in the next two steps.')}
             <div className="space-y-2">
               <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Date</p>
               <div className="flex flex-wrap gap-2">
@@ -277,90 +305,43 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 />
               </div>
             </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wide opacity-70" htmlFor="wizard-start">
-                  From
-                </label>
-                <input
-                  id="wizard-start"
-                  type="time"
-                  value={start}
-                  onChange={(event) => setStart(event.target.value)}
-                  className={cn(field, 'w-full')}
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wide opacity-70" htmlFor="wizard-end">
-                  To
-                </label>
-                <input
-                  id="wizard-end"
-                  type="time"
-                  value={end}
-                  onChange={(event) => setEnd(event.target.value)}
-                  className={cn(field, 'w-full')}
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wide opacity-70" htmlFor="wizard-minutes">
-                  Each program takes
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    id="wizard-minutes"
-                    type="number"
-                    min={5}
-                    step={5}
-                    value={minutes}
-                    onChange={(event) => setMinutes(Math.max(5, Number(event.target.value) || 5))}
-                    className={cn(field, 'w-full')}
-                  />
-                  <span className="text-xs opacity-70">min</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Venue</p>
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Slot</p>
               <div className="flex flex-wrap gap-2">
-                {gatewayVenues.map((venue) => (
+                {settings.slots.map((each) => (
                   <button
-                    key={venue.id}
+                    key={each.slot}
                     type="button"
-                    onClick={() => setVenueId(venue.id)}
+                    onClick={() => setSlot(each.slot)}
                     className={cn(
                       'rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer',
-                      chosenVenueId === venue.id
+                      slot === each.slot
                         ? 'bg-[#38BDF8] text-[#090D1F]'
                         : light
                           ? 'border border-[#0D0D0D]/15'
                           : 'border border-white/15',
                     )}
                   >
-                    {venue.name}
+                    {each.label} · {each.start} – {each.end}
                   </button>
                 ))}
               </div>
             </div>
-
             <div className={cn(softCard, 'flex flex-wrap items-center gap-3 p-3 text-xs')}>
               <span className="inline-flex items-center gap-1.5 font-semibold">
                 <Clock className="h-3.5 w-3.5" /> {slotLabel(settings, slot)}
               </span>
               <span className="opacity-70">
-                {start} – {end} · {windowMinutes} min window · fits {Math.floor(windowMinutes / (units * UNIT_MINUTES))}{' '}
-                program{Math.floor(windowMinutes / (units * UNIT_MINUTES)) === 1 ? '' : 's'} at {minutes} min
+                {meta ? `${meta.start} – ${meta.end}` : ''} · {chosen.length} program
+                {chosen.length === 1 ? '' : 's'} picked so far
               </span>
-              <span className="opacity-70">Slot capacity {capacity} units</span>
             </div>
           </div>
         )}
 
         {step === 2 && (
           <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(2, 'Program selection', 'Tick the programs that run in this window. Filter by college to place one college\'s program on its own.')}
+            {stepTitle(2, 'Per-program time', 'Tick the programs that run in this block, then set each one\'s own start time and length.')}
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={college}
@@ -380,120 +361,197 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search program"
                 aria-label="Search program"
-                className={cn(field, 'min-w-[160px] flex-1')}
+                className={cn(field, 'min-w-[140px] flex-1')}
               />
               <span className="text-xs opacity-70">{chosen.length} picked</span>
             </div>
-            <div className="max-h-[320px] space-y-2 overflow-y-auto pr-1">
-              {visible.length === 0 && <p className="text-xs opacity-60">No programs match that filter.</p>}
-              {visible.map((program: FestProgram) => {
-                const picked = selected.includes(program.id)
+            <div className="max-h-[330px] space-y-2 overflow-y-auto pr-1">
+              {visible.map((program) => {
+                const pick = picks[program.id]
                 return (
-                  <button
+                  <div
                     key={program.id}
-                    type="button"
-                    onClick={() => toggle(program.id)}
                     className={cn(
-                      'flex w-full items-start justify-between gap-3 rounded-xl border p-3 text-left cursor-pointer transition',
-                      picked
+                      'rounded-xl border p-3 transition',
+                      pick
                         ? 'border-[#F4A629] bg-[#F4A629]/10'
                         : light
                           ? 'border-[#0D0D0D]/10 bg-white'
                           : 'border-white/10 bg-[#070D1F]',
                     )}
                   >
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold">{program.title}</span>
-                      <span className="block text-[11px] opacity-65">
-                        {program.collegeName} · {program.categoryGroup} · {program.type}
-                      </span>
-                      {program.placement && (
-                        <span className="mt-1 inline-block text-[10px] opacity-60">
-                          now in {slotLabel(settings, program.placement.slot)}
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      className={cn(
-                        'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border',
-                        picked ? 'border-[#F4A629] bg-[#F4A629] text-[#0D0D0D]' : 'border-current/30',
-                      )}
+                    <button
+                      type="button"
+                      onClick={() => toggle(program)}
+                      className="flex w-full items-start justify-between gap-3 text-left cursor-pointer"
                     >
-                      {picked && <Check className="h-3.5 w-3.5" />}
-                    </span>
-                  </button>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold">{program.title}</span>
+                        <span className="block text-[11px] opacity-65">
+                          {program.collegeName} · {program.categoryGroup} · {program.type}
+                        </span>
+                      </span>
+                      <span
+                        className={cn(
+                          'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border',
+                          pick ? 'border-[#F4A629] bg-[#F4A629] text-[#0D0D0D]' : 'border-current/30',
+                        )}
+                      >
+                        {pick && <Check className="h-3.5 w-3.5" />}
+                      </span>
+                    </button>
+                    {pick && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`start-${program.id}`}>
+                          Start
+                        </label>
+                        <input
+                          id={`start-${program.id}`}
+                          type="time"
+                          value={pick.start}
+                          onChange={(event) => setPick(program.id, { start: event.target.value })}
+                          className={field}
+                        />
+                        <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`mins-${program.id}`}>
+                          Minutes
+                        </label>
+                        <input
+                          id={`mins-${program.id}`}
+                          type="number"
+                          min={5}
+                          step={5}
+                          value={pick.minutes}
+                          onChange={(event) =>
+                            setPick(program.id, { minutes: Math.max(5, Number(event.target.value) || 5) })
+                          }
+                          className={cn(field, 'w-20')}
+                        />
+                        <span className="text-[11px] opacity-60">
+                          ends {clockOf(minutesOf(pick.start) + pick.minutes)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            {(overrun.length > 0 || beforeWindow.length > 0) && (
+              <p className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3 text-xs text-[#F4A629]">
+                {overrun.length > 0
+                  ? `${overrun.length} program${overrun.length === 1 ? '' : 's'} run past the end of this slot.`
+                  : ''}{' '}
+                {beforeWindow.length > 0
+                  ? `${beforeWindow.length} start before the slot opens.`
+                  : ''}{' '}
+                They are still saved where you put them.
+              </p>
+            )}
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className={cn(panel, 'space-y-3')}>
+            {stepTitle(3, 'Stage assignment', 'Choose the stage or venue each program runs on.')}
+            <div className="space-y-2">
+              {chosen.map((program) => {
+                const pick = picks[program.id]
+                return (
+                  <div key={program.id} className={cn(softCard, 'space-y-2 p-3')}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{program.title}</p>
+                        <p className="text-[11px] opacity-65">
+                          {program.collegeName} · {pick.start} – {clockOf(minutesOf(pick.start) + pick.minutes)} ·{' '}
+                          {pick.minutes} min
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[10px] opacity-60">
+                        <Users className="h-3 w-3" /> {program.registeredParticipants.length}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {gatewayVenues.map((venue) => (
+                        <button
+                          key={venue.id}
+                          type="button"
+                          onClick={() => setPick(program.id, { venueId: venue.id })}
+                          className={cn(
+                            'rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer',
+                            pick.venueId === venue.id
+                              ? 'bg-[#38BDF8] text-[#090D1F]'
+                              : light
+                                ? 'border border-[#0D0D0D]/15'
+                                : 'border border-white/15',
+                          )}
+                        >
+                          {venue.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )
               })}
             </div>
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(3, 'Confirm', 'This is what gets saved and locked in place. Auto-Generate then fills the rest of the day around it.')}
+            {stepTitle(4, 'Confirm', 'This is what gets saved and locked. Auto-Generate then fills the rest of the day around it.')}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className={cn(softCard, 'p-3')}>
                 <p className="text-[10px] font-bold uppercase tracking-wide opacity-60">Date</p>
-                <p className="text-sm font-semibold">{date || 'No date'} · {gatewayShort(gateway)}</p>
+                <p className="text-sm font-semibold">
+                  {date || 'No date'} · {gatewayShort(gateway)}
+                </p>
               </div>
               <div className={cn(softCard, 'p-3')}>
                 <p className="text-[10px] font-bold uppercase tracking-wide opacity-60">Slot window</p>
                 <p className="text-sm font-semibold">
-                  {slotLabel(settings, slot)} · {start} – {end}
-                </p>
-              </div>
-              <div className={cn(softCard, 'p-3')}>
-                <p className="text-[10px] font-bold uppercase tracking-wide opacity-60">Venue</p>
-                <p className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                  <MapPin className="h-3.5 w-3.5" /> {venueName}
-                </p>
-              </div>
-              <div className={cn(softCard, 'p-3')}>
-                <p className="text-[10px] font-bold uppercase tracking-wide opacity-60">Each program</p>
-                <p className="text-sm font-semibold">
-                  {minutes} min · {chosen.length} program{chosen.length === 1 ? '' : 's'}
+                  {slotLabel(settings, slot)} · {meta ? `${meta.start} – ${meta.end}` : ''}
                 </p>
               </div>
             </div>
 
-            {(overBy > 0 || overCapacity) && (
-              <p className="rounded-xl border border-[#FF4D2E]/50 bg-[#FF4D2E]/10 p-3 text-xs text-[#FF4D2E]">
-                {overBy > 0
-                  ? `${minutesNeeded} min of programs in a ${windowMinutes} min window, over by ${overBy} min.`
-                  : `${chosen.length * units} units of programs in a ${capacity} unit slot.`}{' '}
-                They will still be saved where you put them.
-              </p>
-            )}
-            {clashes.length > 0 && (
-              <p className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3 text-xs text-[#F4A629]">
-                {clashes.length} of these already have another program of the same college in{' '}
-                {slotLabel(settings, slot)}: {clashes.map((program) => program.collegeName).join(', ')}.
-              </p>
+            {chosenClashes.length > 0 && (
+              <div className="space-y-1 rounded-xl border border-[#FF4D2E]/50 bg-[#FF4D2E]/10 p-3 text-xs text-[#FF4D2E]">
+                {Array.from(new Set(chosenClashes.map((conflict) => conflict.message))).map((message) => (
+                  <p key={message} className="flex items-start gap-1.5">
+                    <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {message}
+                  </p>
+                ))}
+              </div>
             )}
 
             <div className="space-y-2">
-              {chosen.map((program, index) => (
-                <div
-                  key={program.id}
-                  className={cn(softCard, 'flex flex-wrap items-center justify-between gap-2 p-3')}
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold">
-                      #{index + 1} · {program.title}
-                    </p>
-                    <p className="text-[11px] opacity-65">
-                      {program.collegeName} · {program.categoryGroup} · {program.type}
-                    </p>
+              {chosen.map((program, index) => {
+                const pick = picks[program.id]
+                return (
+                  <div
+                    key={program.id}
+                    className={cn(softCard, 'flex flex-wrap items-center justify-between gap-2 p-3')}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">
+                        #{index + 1} · {program.title}
+                      </p>
+                      <p className="text-[11px] opacity-65">
+                        {program.collegeName} · {program.categoryGroup} · {program.type}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1 opacity-80">
+                        <Clock className="h-3 w-3" /> {pick.start} –{' '}
+                        {clockOf(minutesOf(pick.start) + pick.minutes)} ({pick.minutes} min)
+                      </span>
+                      <span className="inline-flex items-center gap-1 opacity-80">
+                        <MapPin className="h-3 w-3" /> {venueName(pick.venueId)}
+                      </span>
+                      {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] opacity-70">{timeFor(index)}</span>
-                    {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
-                    <span className="inline-flex items-center gap-1 text-[10px] opacity-60">
-                      <Users className="h-3 w-3" /> {program.registeredParticipants.length}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
 
             <p className="flex items-center gap-1.5 text-[11px] opacity-60">

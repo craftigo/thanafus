@@ -358,6 +358,8 @@ export type SlotNumber = 1 | 2 | 3
 export interface ProgramPlacement {
   slot: SlotNumber
   venueId: string
+  /** The exact start the admin set for this program, e.g. '14:15'. */
+  startTime?: string
 }
 
 export interface FestProgram {
@@ -373,6 +375,8 @@ export interface FestProgram {
   registeredParticipants: string[]
   /** How many time slots the program runs for, 1-3. */
   durationSlots: number
+  /** The program's own length in minutes, when the admin set one. */
+  durationMinutes?: number
   placement: ProgramPlacement | null
   /** A slot the admin pinned this program to before auto-scheduling. */
   pinnedSlot: SlotNumber | null

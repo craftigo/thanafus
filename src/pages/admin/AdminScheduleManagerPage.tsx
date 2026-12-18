@@ -26,7 +26,7 @@ import {
   minutesOf,
   detectProgramConflicts,
   gatewayDay,
-  runningOrder,
+  cellTimes,
   slotCapacity,
   slotLabel,
   slotWindow,
@@ -191,7 +191,11 @@ export const AdminScheduleManagerPage: React.FC = () => {
 
   const savePlacement = () => {
     if (!placing || !placeVenue) return
-    moveProgram(placing.id, { slot: placeSlot, venueId: placeVenue }, placeLock)
+    moveProgram(
+      placing.id,
+      { slot: placeSlot, venueId: placeVenue, startTime: placing.placement?.startTime },
+      placeLock,
+    )
     setPlacing(null)
   }
 
@@ -262,7 +266,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
         </div>
         <p className={cn('text-[11px]', muted)}>
           {program.collegeName} · {program.categoryGroup} · {program.type}
-          {program.durationSlots > 1 ? ` · ${program.durationSlots} slots` : ''}
+          {' · '}
+          {program.durationMinutes ?? program.durationSlots * 30} min
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
@@ -518,7 +523,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                 </span>
               </div>
               {gatewayVenues.map((venue) => {
-                const times = runningOrder(
+                const times = cellTimes(
                   inSlot.filter((program) => program.placement?.venueId === venue.id),
                   meta.slot,
                   settings,

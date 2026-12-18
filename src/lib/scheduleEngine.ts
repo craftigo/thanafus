@@ -124,30 +124,70 @@ export const orderForDisplay = (programs: FestProgram[]): FestProgram[] =>
     return a.title.localeCompare(b.title)
   })
 
-/** Start and end time of every program in one venue-slot running order. */
-export const runningOrder = (
+/** How long a program runs, in minutes. */
+export const programMinutes = (program: FestProgram): number =>
+  program.durationMinutes && program.durationMinutes > 0
+    ? program.durationMinutes
+    : Math.max(1, program.durationSlots || 1) * UNIT_MINUTES
+
+/** How many half-hour units a program takes up in a running order. */
+export const programUnits = (program: FestProgram): number =>
+  Math.max(1, Math.ceil(programMinutes(program) / UNIT_MINUTES))
+
+/**
+ * Start and end time of every program in one venue-slot. A program the admin gave
+ * a start time keeps it; the rest run on in order from where the last one ended,
+ * never before the slot opens.
+ */
+export const cellTimes = (
   programs: FestProgram[],
   slot: SlotNumber,
   settings: ScheduleSettings,
 ): Map<string, { start: string; end: string; position: number }> => {
   const meta = slotMeta(settings, slot)
-  let cursor = meta ? minutesOf(meta.start) : 9 * 60
+  const opens = meta ? minutesOf(meta.start) : 9 * 60
+  const ordered = [...programs].sort((a, b) => {
+    const aStart = a.placement?.startTime ? minutesOf(a.placement.startTime) : Number.MAX_SAFE_INTEGER
+    const bStart = b.placement?.startTime ? minutesOf(b.placement.startTime) : Number.MAX_SAFE_INTEGER
+    if (aStart !== bStart) return aStart - bStart
+    const byPriority = priorityOf(a) - priorityOf(b)
+    if (byPriority !== 0) return byPriority
+    return a.title.localeCompare(b.title)
+  })
+  let cursor = opens
   const times = new Map<string, { start: string; end: string; position: number }>()
-  orderForDisplay(programs).forEach((program, index) => {
-    const span = Math.max(1, program.durationSlots || 1) * UNIT_MINUTES
-    times.set(program.id, {
-      start: clockOf(cursor),
-      end: clockOf(cursor + span),
-      position: index + 1,
-    })
-    cursor += span
+  ordered.forEach((program, index) => {
+    const fixed = program.placement?.startTime ? minutesOf(program.placement.startTime) : null
+    const start = fixed !== null ? Math.max(fixed, opens) : Math.max(cursor, opens)
+    const end = start + programMinutes(program)
+    times.set(program.id, { start: clockOf(start), end: clockOf(end), position: index + 1 })
+    cursor = Math.max(cursor, end)
   })
   return times
 }
 
+/** Resolved times for every placed program, whatever slot or venue it sits in. */
+export const timesForPrograms = (
+  programs: FestProgram[],
+  settings: ScheduleSettings,
+): Map<string, { start: string; end: string; position: number }> => {
+  const cells = new Map<string, FestProgram[]>()
+  for (const program of programs) {
+    if (!program.placement) continue
+    const key = `${program.placement.slot}|${program.placement.venueId}`
+    cells.set(key, [...(cells.get(key) ?? []), program])
+  }
+  const all = new Map<string, { start: string; end: string; position: number }>()
+  for (const [key, list] of cells) {
+    const slot = Number(key.split('|')[0]) as SlotNumber
+    for (const [id, value] of cellTimes(list, slot, settings)) all.set(id, value)
+  }
+  return all
+}
+
 /** Units already used in one venue-slot. */
 export const cellLoad = (programs: FestProgram[]): number =>
-  programs.reduce((total, program) => total + Math.max(1, program.durationSlots || 1), 0)
+  programs.reduce((total, program) => total + programUnits(program), 0)
 
 export interface ProgramConflict {
   programId: string
@@ -155,7 +195,11 @@ export interface ProgramConflict {
   message: string
 }
 
-/** Every clash and warning on the board, keyed by program id. */
+/**
+ * Real clashes only: two programs on the same venue whose times overlap, or one
+ * college with two programs at the same time. A pin that ended up in another slot
+ * is a warning, not a clash.
+ */
 export function detectProgramConflicts(
   programs: FestProgram[],
   settings: ScheduleSettings,
@@ -171,6 +215,7 @@ export function detectProgramConflicts(
   }
 
   const placed = programs.filter((program) => program.placement !== null)
+  const times = timesForPrograms(placed, settings)
 
   for (const program of placed) {
     if (program.pinnedSlot && program.placement && program.placement.slot !== program.pinnedSlot) {
@@ -182,40 +227,27 @@ export function detectProgramConflicts(
     }
   }
 
-  // One venue cannot stage more than its slot holds.
-  const cells = new Map<string, FestProgram[]>()
-  for (const program of placed) {
-    if (!program.placement) continue
-    const key = `${program.placement.slot}|${program.placement.venueId}`
-    cells.set(key, [...(cells.get(key) ?? []), program])
-  }
-  for (const [key, list] of cells) {
-    const [slotText, venueId] = key.split('|')
-    const slot = Number(slotText) as SlotNumber
-    const capacity = slotCapacity(settings, slot)
-    const load = cellLoad(list)
-    if (load <= capacity) continue
-    const message = `${venueName(venueId)} is over capacity in ${slotLabel(settings, slot)}: ${load} of ${capacity} units`
-    for (const program of list) add(program.id, 'clash', message)
+  const overlaps = (a?: { start: string; end: string }, b?: { start: string; end: string }) => {
+    if (!a || !b) return false
+    return minutesOf(a.start) < minutesOf(b.end) && minutesOf(b.start) < minutesOf(a.end)
   }
 
-  // A college and a participant can only be in one place in a slot.
   for (let i = 0; i < placed.length; i += 1) {
     for (let j = i + 1; j < placed.length; j += 1) {
       const a = placed[i]
       const b = placed[j]
       if (a.gateway !== b.gateway || !a.placement || !b.placement) continue
-      if (a.placement.slot !== b.placement.slot) continue
-      const where = slotLabel(settings, a.placement.slot)
+      const ta = times.get(a.id)
+      const tb = times.get(b.id)
+      if (!overlaps(ta, tb) || !ta || !tb) continue
 
-      if (a.collegeName === b.collegeName) {
-        const message = `${a.collegeName} has two programs in ${where}`
+      if (a.placement.venueId === b.placement.venueId) {
+        const message = `${venueName(a.placement.venueId)} is double-booked ${ta.start}–${ta.end}`
         add(a.id, 'clash', message)
         add(b.id, 'clash', message)
       }
-      const sharedPeople = a.registeredParticipants.filter((id) => b.registeredParticipants.includes(id))
-      if (sharedPeople.length > 0) {
-        const message = `${sharedPeople.length} shared participant${sharedPeople.length === 1 ? '' : 's'} in ${where}`
+      if (a.collegeName === b.collegeName) {
+        const message = `${a.collegeName} has two programs at ${ta.start}`
         add(a.id, 'clash', message)
         add(b.id, 'clash', message)
       }
@@ -262,7 +294,7 @@ export function autoScheduleGateway(
   const mark = (program: FestProgram) => {
     if (!program.placement) return
     const key = `${program.placement.slot}|${program.placement.venueId}`
-    venueLoad.set(key, (venueLoad.get(key) ?? 0) + Math.max(1, program.durationSlots || 1))
+    venueLoad.set(key, (venueLoad.get(key) ?? 0) + programUnits(program))
     const collegeSlots = collegeBusy.get(program.collegeName) ?? new Set<SlotNumber>()
     collegeSlots.add(program.placement.slot)
     collegeBusy.set(program.collegeName, collegeSlots)
@@ -276,7 +308,7 @@ export function autoScheduleGateway(
   fixed.forEach(mark)
 
   const fits = (program: FestProgram, slot: SlotNumber, venueId: string): boolean => {
-    const span = Math.max(1, program.durationSlots || 1)
+    const span = programUnits(program)
     if ((venueLoad.get(`${slot}|${venueId}`) ?? 0) + span > slotCapacity(settings, slot)) return false
     if (collegeBusy.get(program.collegeName)?.has(slot)) return false
     if (program.registeredParticipants.some((person) => peopleBusy.get(person)?.has(slot))) return false
@@ -286,7 +318,7 @@ export function autoScheduleGateway(
   const ordered = [...movable].sort((a, b) => {
     const byPriority = priorityOf(a) - priorityOf(b)
     if (byPriority !== 0) return byPriority
-    const byLength = (b.durationSlots || 1) - (a.durationSlots || 1)
+    const byLength = programUnits(b) - programUnits(a)
     if (byLength !== 0) return byLength
     return a.title.localeCompare(b.title)
   })

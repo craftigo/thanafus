@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { Clock, MapPin, Radio, Search } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { gatewayDay, runningOrder, slotPhase, venueOptions } from '@/lib/scheduleEngine'
+import { cellTimes, gatewayDay, slotPhase, venueOptions } from '@/lib/scheduleEngine'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import type { ProgramCategoryGroup } from '@/types'
@@ -170,7 +170,7 @@ export const SchedulePage: React.FC = () => {
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {(usedVenues.length > 0 ? usedVenues : gatewayVenues).map((venue) => {
-                      const times = runningOrder(
+                      const times = cellTimes(
                         inSlot.filter((program) => program.placement?.venueId === venue.id),
                         meta.slot,
                         settings,
@@ -216,7 +216,8 @@ export const SchedulePage: React.FC = () => {
                                 </div>
                                 <p className="text-[11px] text-[#8E8E86]">
                                   {program.collegeName} · {program.categoryGroup} · {program.type}
-                                  {program.durationSlots > 1 ? ` · ${program.durationSlots} slots` : ''}
+                                  {' · '}
+                                  {program.durationMinutes ?? program.durationSlots * 30} min
                                 </p>
                                 {program.pinnedSlot !== null && (
                                   <StatusBadge label="Pinned slot" variant="terracotta" />
