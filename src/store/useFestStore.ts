@@ -238,6 +238,7 @@ interface FestState {
 
   // Reset
   resetDemoData: () => void
+  clearAllEventData: () => Promise<boolean>
 }
 
 function recalculateColleges(colleges: College[], scores: ScoreEntry[], penalties: Penalty[], events: EventItem[]): College[] {
@@ -1344,6 +1345,30 @@ export const useFestStore = create<FestState>()(
           news: state.news.map((n) => (n.id === newsId ? { ...n, status: 'published' } : n)),
           toastMessage: 'Dispatch published',
         })),
+
+      clearAllEventData: async () => {
+        // One action for "wipe the fest": entries, people, scores and the paperwork around
+        // them. Colleges, events, judges and the admin accounts are kept.
+        const state = get()
+        const next = {
+          ...state,
+          registrations: [] as Registration[],
+          participants: [] as Participant[],
+          scores: [] as ScoreEntry[],
+          resultVersions: [] as ResultVersion[],
+          penalties: [] as Penalty[],
+          appeals: [] as Appeal[],
+          replacements: [] as ReplacementRequest[],
+          schedule: [] as ScheduleSlot[],
+        }
+        writeStoredTime(CLEARED_AT_KEY, Date.now())
+        set({ ...next, toastMessage: 'All entries, participants and results cleared' })
+        const ok = await clearRemoteFestState(extractSyncPayload(next))
+        if (!ok) {
+          set({ toastMessage: 'Cleared on this device, but the shared row did not accept it. Reload and try again.' })
+        }
+        return ok
+      },
 
       resetDemoData: () => {
         // A clear is a tombstone in its own column: every browser drops its local copy

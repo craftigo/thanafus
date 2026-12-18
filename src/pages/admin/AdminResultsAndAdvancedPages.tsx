@@ -759,8 +759,11 @@ export const AdminSettingsPage: React.FC = () => {
   const judges = useFestStore((s) => s.judges)
   const events = useFestStore((s) => s.events)
   const colleges = useFestStore((s) => s.colleges)
+  const clearAllEventData = useFestStore((s) => s.clearAllEventData)
   const [title, setTitle] = useState('')
   const [message, setMessage] = useState('')
+  const [clearConfirm, setClearConfirm] = useState('')
+  const [clearing, setClearing] = useState(false)
 
   const handleBroadcast = (e: React.FormEvent) => {
     e.preventDefault()
@@ -857,6 +860,38 @@ export const AdminSettingsPage: React.FC = () => {
         <input type="text" required value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message for stages, TV display & dashboards..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
         <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer">Send Broadcast</button>
       </form>
+      <div className="rounded-2xl border border-red-500/40 bg-red-500/5 p-5 space-y-3">
+        <h2 className="font-heading font-semibold text-red-400">Danger zone: clear all fest data</h2>
+        <p className="text-xs opacity-80">
+          Deletes every registration, participant, score, result version, penalty, appeal, replacement request and
+          schedule slot, here and in the shared database, so every device sees it gone. Colleges, events, judges and
+          accounts are kept. Download a backup first if there is any doubt. This cannot be undone.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={clearConfirm}
+            onChange={(e) => setClearConfirm(e.target.value)}
+            placeholder="Type CLEAR ALL to confirm"
+            className="rounded-xl border border-red-400/40 bg-transparent px-3 py-2 text-sm"
+          />
+          <button
+            type="button"
+            disabled={clearConfirm.trim().toUpperCase() !== 'CLEAR ALL' || clearing}
+            onClick={async () => {
+              setClearing(true)
+              const ok = await clearAllEventData()
+              setClearing(false)
+              setClearConfirm('')
+              showToast(ok ? 'All fest data cleared everywhere' : 'Cleared here, but the shared row refused it. Reload and try again.')
+            }}
+            className="rounded-xl bg-red-500 text-white px-4 py-2 text-xs font-extrabold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {clearing ? 'Clearing...' : 'Clear all data'}
+          </button>
+        </div>
+      </div>
+
       <div className={cn('rounded-2xl border p-5 space-y-2', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
         <h2 className="font-heading font-semibold mb-2">Immutable Audit Log (Demo)</h2>
         {auditLogs.map((l) => (
