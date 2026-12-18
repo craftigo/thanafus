@@ -1,7 +1,25 @@
 import React, { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowUpRight, CheckCircle2, Download, FileDown, KeyRound, Lock, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Download,
+  FileDown,
+  KeyRound,
+  Lock,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Upload,
+  Users,
+} from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
@@ -699,28 +717,116 @@ export const LeaderRegisterEventPage: React.FC = () => {
     }
   }
 
+  const steps = [
+    { n: 1 as const, label: 'Choose event', hint: 'Category & rules' },
+    { n: 2 as const, label: 'Participants', hint: 'Pick the team' },
+    { n: 3 as const, label: 'Review', hint: 'Confirm & submit' },
+  ]
+
+  const panel = cn(
+    'rounded-3xl border p-5 sm:p-6',
+    light ? 'bg-white border-[#0D0D0D]/10 shadow-sm' : 'bg-[#0B1430] border-white/[0.08] shadow-xl',
+  )
+  const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#070D1F] border-white/[0.08]')
+  const primaryButton = cn(
+    'w-full rounded-2xl px-5 py-3 text-sm font-extrabold inline-flex items-center justify-center gap-2 transition',
+    'bg-[#F4A629] text-[#0D0D0D] hover:brightness-105 cursor-pointer',
+  )
+  const secondaryButton = cn(
+    'rounded-2xl border px-5 py-3 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer',
+    light ? 'border-[#0D0D0D]/15 text-[#0D0D0D] hover:bg-[#0D0D0D]/5' : 'border-white/15 text-[#F5F2EA] hover:bg-white/5',
+  )
+  const stepTitle = (n: number, title: string, help: string) => (
+    <div className="space-y-1">
+      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Step {n} of 3</p>
+      <h2 className="font-heading text-lg sm:text-xl font-extrabold">{title}</h2>
+      <p className="text-xs opacity-70 leading-relaxed">{help}</p>
+    </div>
+  )
+
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="font-heading text-2xl font-bold">Multi-Step Event Registration</h1>
-        <p className="text-xs opacity-70 mt-1">Step {step} of 3 — Local eligibility &amp; college limit validation enabled.</p>
+    <div className="space-y-5 max-w-3xl">
+      <div className="space-y-1">
+        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Leader Command</p>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">Event Registration</h1>
+        <p className="text-xs opacity-70">Three quick steps. Eligibility and college limits are checked as you go.</p>
       </div>
 
-      <div className={cn('rounded-2xl border p-6 space-y-5', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+      <ol className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Registration steps">
+        {steps.map((s) => {
+          const done = step > s.n
+          const current = step === s.n
+          return (
+            <li
+              key={s.n}
+              aria-current={current ? 'step' : undefined}
+              className={cn(
+                'rounded-2xl border p-2.5 sm:p-3 flex items-center gap-2.5 transition',
+                current
+                  ? light
+                    ? 'border-[#F4A629] bg-[#F4A629]/10'
+                    : 'border-[#F4A629]/60 bg-[#F4A629]/10'
+                  : done
+                    ? light
+                      ? 'border-emerald-600/30 bg-emerald-600/5'
+                      : 'border-emerald-500/30 bg-emerald-500/10'
+                    : light
+                      ? 'border-[#0D0D0D]/10 bg-white'
+                      : 'border-white/10 bg-white/[0.02]',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black',
+                  done
+                    ? 'bg-emerald-500/20 text-emerald-400'
+                    : current
+                      ? 'bg-[#F4A629] text-[#0D0D0D]'
+                      : light
+                        ? 'bg-[#0D0D0D]/10 text-[#0D0D0D]/60'
+                        : 'bg-white/10 text-[#F5F2EA]/70',
+                )}
+              >
+                {done ? <Check className="h-4 w-4" /> : s.n}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[11px] font-bold">{s.label}</span>
+                <span className="hidden truncate text-[10px] opacity-60 sm:block">{s.hint}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+
+      <div className={panel}>
         {success ? (
-          <div className="py-8 text-center space-y-3">
-            <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-            <h2 className="font-heading text-xl font-bold">Registration Approved &amp; Live</h2>
-            <p className="text-xs opacity-75">Your entry is immediately approved and visible across Code Letters, Judge Sheet, and Candidate Portal.</p>
-            <button type="button" onClick={() => { setSuccess(false); setStep(1) }} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer">
-              Register Another
+          <div className="space-y-4 py-6 text-center">
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15">
+              <CheckCircle2 className="h-9 w-9 text-emerald-400" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="font-heading text-xl font-extrabold">Registration approved &amp; live</h2>
+              <p className="mx-auto max-w-md text-xs opacity-75 leading-relaxed">
+                Your entry is immediately approved and visible across Code Letters, Judge Sheet, and Candidate Portal.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSuccess(false)
+                setStep(1)
+              }}
+              className={primaryButton}
+            >
+              <Plus className="h-4 w-4" /> Register another entry
             </button>
           </div>
         ) : (
           <>
             {step === 1 && (
-              <div className="space-y-4">
-                <label className="text-sm font-semibold block">1. Select Competition by Category &amp; Review Rules</label>
+              <div className="space-y-5">
+                {stepTitle(1, 'Choose the competition', 'Pick a category, then the event. The rules below are exactly what your entry is checked against.')}
+
                 <div className="flex flex-wrap gap-2">
                   {([
                     { id: 'all', label: `All (${events.length})` },
@@ -740,10 +846,12 @@ export const LeaderRegisterEventPage: React.FC = () => {
                         }
                       }}
                       className={cn(
-                        'px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer',
+                        'rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer',
                         catTab === tab.id
-                          ? 'bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white shadow'
-                          : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'
+                          ? 'bg-[#F4A629] text-[#0D0D0D] shadow'
+                          : light
+                            ? 'border border-[#0D0D0D]/12 text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                            : 'border border-white/15 text-[#F5F2EA]/70 hover:bg-white/5',
                       )}
                     >
                       {tab.label}
@@ -751,53 +859,125 @@ export const LeaderRegisterEventPage: React.FC = () => {
                   ))}
                 </div>
 
-                <CustomSelect
-                  value={event.id}
-                  onChange={(val) => {
-                    setEventId(val)
-                    setSelectedIds([])
-                  }}
-                  ariaLabel="Select competition"
-                  options={filteredEvents.map((ev) => ({
-                    value: ev.id,
-                    label: `${ev.code} — ${ev.title}`,
-                    badge: ev.participationType,
-                    group: ev.ageCategories.includes('junior')
-                      ? 'Junior (1–11)'
-                      : ev.ageCategories.includes('senior')
-                        ? 'Senior (12–21)'
-                        : 'General (22–28)',
-                  }))}
-                />
-                <div className="rounded-xl bg-current/5 p-4 text-xs space-y-1.5">
-                  <p><strong>Required Members:</strong> {event.minMembers} to {event.maxMembers}</p>
-                  <p><strong>College Entry Limit:</strong> 1 entry per college per item</p>
-                  <p><strong>General Rules:</strong> Max 4 Individual &amp; 3 Group items per student • Max 1 Hifz item per student</p>
-                  <p><strong>Item Rules:</strong> {event.rules.join(' ')}</p>
+                <div className={cn(softCard, 'space-y-3 p-3.5')}>
+                  <label className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] opacity-60">
+                    <ClipboardList className="h-3.5 w-3.5 text-[#F4A629]" /> Event
+                  </label>
+                  <CustomSelect
+                    value={event.id}
+                    onChange={(val) => {
+                      setEventId(val)
+                      setSelectedIds([])
+                    }}
+                    ariaLabel="Select competition"
+                    options={filteredEvents.map((ev) => ({
+                      value: ev.id,
+                      label: `${ev.code} — ${ev.title}`,
+                      badge: ev.participationType,
+                      group: ev.ageCategories.includes('junior')
+                        ? 'Junior (1–11)'
+                        : ev.ageCategories.includes('senior')
+                          ? 'Senior (12–21)'
+                          : 'General (22–28)',
+                    }))}
+                  />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-lg bg-[#F4A629]/15 px-2 py-1 font-mono text-[10px] font-bold text-[#F4A629]">
+                      {event.code}
+                    </span>
+                    <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold capitalize">
+                      {event.participationType}
+                    </span>
+                    <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">
+                      {event.minMembers === event.maxMembers
+                        ? `${event.minMembers} member${event.minMembers === 1 ? '' : 's'}`
+                        : `${event.minMembers}–${event.maxMembers} members`}
+                    </span>
+                    <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">
+                      {event.durationMinutes} min
+                    </span>
+                  </div>
                 </div>
+
+                <div className={cn(softCard, 'overflow-hidden')}>
+                  <div className="flex items-center gap-2 border-b border-current/10 px-4 py-3">
+                    <ShieldCheck className="h-4 w-4 text-[#F4A629]" />
+                    <p className="text-xs font-bold">Rules &amp; eligibility</p>
+                  </div>
+                  <dl className="divide-y divide-current/10 text-xs">
+                    <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                      <dt className="shrink-0 font-semibold opacity-65 sm:w-36">Required members</dt>
+                      <dd>
+                        {event.minMembers} to {event.maxMembers}
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                      <dt className="shrink-0 font-semibold opacity-65 sm:w-36">College entry limit</dt>
+                      <dd>1 entry per college per item</dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                      <dt className="shrink-0 font-semibold opacity-65 sm:w-36">General rules</dt>
+                      <dd>Max 4 Individual &amp; 3 Group items per student • Max 1 Hifz item per student</dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:gap-3">
+                      <dt className="shrink-0 font-semibold opacity-65 sm:w-36">Item rules</dt>
+                      <dd>{event.rules.join(' ')}</dd>
+                    </div>
+                  </dl>
+                </div>
+
                 {collegeAlreadyEntered && (
-                  <div className="rounded-xl border border-[#E45231]/40 bg-[#E45231]/10 p-3 text-xs text-[#FF6B4A] font-medium">
-                    Your college has already submitted an entry for <strong>{event.title}</strong>. Only 1 entry per college is allowed.
+                  <div className="flex gap-3 rounded-2xl border border-[#E45231]/45 bg-[#E45231]/12 p-4">
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#FF6B4A]" />
+                    <div className="space-y-1">
+                      <p className="text-xs font-black uppercase tracking-wider text-[#FF6B4A]">Already entered</p>
+                      <p className="text-xs leading-relaxed text-[#FF6B4A]/90">
+                        Your college has already submitted an entry for <strong>{event.title}</strong>. Only 1 entry
+                        per college is allowed.
+                      </p>
+                    </div>
                   </div>
                 )}
+
                 <button
                   type="button"
                   disabled={collegeAlreadyEntered}
                   onClick={() => setStep(2)}
-                  className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className={cn(primaryButton, collegeAlreadyEntered && 'cursor-not-allowed opacity-40')}
                 >
-                  Next: Select Participants →
+                  Next: Select Participants <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             )}
 
             {step === 2 && (
-              <div className="space-y-4">
-                <label className="text-sm font-semibold block">2. Select {event.minMembers}–{event.maxMembers} Participant(s)</label>
-                {event.participationType === 'group' && (
-                  <input type="text" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Group / Ensemble Name" className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
+              <div className="space-y-5">
+                {stepTitle(
+                  2,
+                  'Select the participants',
+                  `Choose ${
+                    event.minMembers === event.maxMembers
+                      ? event.minMembers
+                      : `${event.minMembers}–${event.maxMembers}`
+                  } from your roster. Each artist's quota is shown on their card.`,
                 )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
+
+                {event.participationType === 'group' && (
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">
+                      Group / ensemble name
+                    </label>
+                    <input
+                      type="text"
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                      placeholder="Group / Ensemble Name"
+                      className="w-full rounded-2xl border border-current/20 bg-transparent px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-2 sm:max-h-72 sm:grid-cols-2 sm:overflow-y-auto">
                   {myRoster.map((p) => {
                     const checked = selectedIds.includes(p.id)
                     const quota = getStudentQuota(p.id)
@@ -807,66 +987,145 @@ export const LeaderRegisterEventPage: React.FC = () => {
                         key={p.id}
                         type="button"
                         disabled={disabled}
+                        aria-pressed={checked}
                         onClick={() => toggleParticipant(p.id)}
                         className={cn(
-                          'rounded-xl border p-3 text-left text-xs transition',
+                          'rounded-2xl border p-3 text-left text-xs transition',
                           checked
-                            ? 'border-[#38BDF8] bg-[#38BDF8]/15 cursor-pointer'
+                            ? 'border-[#F4A629] bg-[#F4A629]/12 cursor-pointer'
                             : disabled
                               ? 'border-[#E45231]/30 bg-[#E45231]/5 opacity-60 cursor-not-allowed'
-                              : 'border-current/15 cursor-pointer hover:border-white/30'
+                              : light
+                                ? 'border-[#0D0D0D]/12 hover:border-[#F4A629]/50 cursor-pointer'
+                                : 'border-white/15 hover:border-[#F4A629]/50 cursor-pointer',
                         )}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold">{p.fullName}</span>
-                          <span className="font-mono text-[10px] opacity-75">{p.chestNumber}</span>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-bold">{p.fullName}</p>
+                            <p className="font-mono text-[10px] opacity-60">{p.chestNumber}</p>
+                          </div>
+                          <span
+                            className={cn(
+                              'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border',
+                              checked
+                                ? 'border-[#F4A629] bg-[#F4A629] text-[#0D0D0D]'
+                                : 'border-current/25 text-transparent',
+                            )}
+                          >
+                            <Check className="h-3 w-3" />
+                          </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] opacity-75">
-                          <span>Ind: {quota.indCount}/4</span>
-                          <span>•</span>
-                          <span>Grp: {quota.grpCount}/3</span>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] opacity-75">
+                          <span className="rounded-md bg-current/10 px-1.5 py-0.5">Ind {quota.indCount}/4</span>
+                          <span className="rounded-md bg-current/10 px-1.5 py-0.5">Grp {quota.grpCount}/3</span>
                           {quota.hasHifz && (
-                            <>
-                              <span>•</span>
-                              <span className="text-[#F4A629] font-semibold">Hifz: 1/1</span>
-                            </>
+                            <span className="rounded-md bg-[#F4A629]/15 px-1.5 py-0.5 font-semibold text-[#F4A629]">
+                              Hifz 1/1
+                            </span>
                           )}
                         </div>
                         {quota.blockedReason && (
-                          <p className="mt-1 text-[10px] font-semibold text-[#FF6B4A]">
-                            {quota.blockedReason}
+                          <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-[#FF6B4A]">
+                            <AlertTriangle className="h-3 w-3 shrink-0" /> {quota.blockedReason}
                           </p>
                         )}
                       </button>
                     )
                   })}
+                  {myRoster.length === 0 && (
+                    <div className={cn(softCard, 'col-span-full flex items-center gap-3 p-4 text-xs')}>
+                      <Users className="h-4 w-4 shrink-0 text-[#F4A629]" />
+                      <p className="opacity-75">
+                        No artists on your roster yet. Add them from Participants Roster, then come back to register.
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setStep(1)} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">← Back</button>
+
+                <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                  <button type="button" onClick={() => setStep(1)} className={cn(secondaryButton, 'sm:w-40')}>
+                    <ArrowLeft className="h-4 w-4" /> Back
+                  </button>
                   <button
                     type="button"
                     disabled={selectedIds.length < event.minMembers || selectedIds.length > event.maxMembers}
                     onClick={() => setStep(3)}
-                    className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className={cn(
+                      primaryButton,
+                      'sm:flex-1',
+                      (selectedIds.length < event.minMembers || selectedIds.length > event.maxMembers) &&
+                        'cursor-not-allowed opacity-40',
+                    )}
                   >
-                    Next: Review &amp; Submit ({selectedIds.length}/{event.maxMembers}) →
+                    Next: Review &amp; Submit ({selectedIds.length}/{event.maxMembers}) <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
               </div>
             )}
 
             {step === 3 && (
-              <div className="space-y-4">
-                <h2 className="text-sm font-semibold">3. Final Review &amp; Submit</h2>
-                <div className="rounded-xl bg-current/5 p-4 text-xs space-y-1.5">
-                  <p><strong>Event:</strong> {event.title}</p>
-                  <p><strong>Selected Participants:</strong> {selectedIds.length}</p>
-                  {teamName && <p><strong>Team Name:</strong> {teamName}</p>}
+              <div className="space-y-5">
+                {stepTitle(3, 'Review and submit', 'Check the entry below. Submitting sends it to the festival desk, where it is approved immediately.')}
+
+                <div className={cn(softCard, 'overflow-hidden')}>
+                  <div className="flex items-center gap-2 border-b border-current/10 px-4 py-3">
+                    <ClipboardList className="h-4 w-4 text-[#F4A629]" />
+                    <p className="text-xs font-bold">Entry summary</p>
+                  </div>
+                  <dl className="divide-y divide-current/10 text-xs">
+                    <div className="flex items-start gap-3 px-4 py-2.5">
+                      <dt className="w-28 shrink-0 font-semibold opacity-65">Event</dt>
+                      <dd className="min-w-0">
+                        <span className="font-mono text-[10px] font-bold text-[#F4A629]">{event.code}</span> {event.title}
+                      </dd>
+                    </div>
+                    <div className="flex items-start gap-3 px-4 py-2.5">
+                      <dt className="w-28 shrink-0 font-semibold opacity-65">Participants</dt>
+                      <dd className="min-w-0 space-y-1">
+                        {selectedIds.length === 0 ? (
+                          <span className="opacity-70">None selected</span>
+                        ) : (
+                          selectedIds.map((id) => {
+                            const p = myRoster.find((x) => x.id === id)
+                            return (
+                              <span key={id} className="block">
+                                {p?.fullName ?? id}
+                                {p?.chestNumber ? (
+                                  <span className="ml-1 font-mono text-[10px] opacity-60">{p.chestNumber}</span>
+                                ) : null}
+                              </span>
+                            )
+                          })
+                        )}
+                        <span className="block text-[10px] opacity-55">
+                          {selectedIds.length} of {event.maxMembers} allowed
+                        </span>
+                      </dd>
+                    </div>
+                    {teamName && (
+                      <div className="flex items-start gap-3 px-4 py-2.5">
+                        <dt className="w-28 shrink-0 font-semibold opacity-65">Team name</dt>
+                        <dd className="min-w-0">{teamName}</dd>
+                      </div>
+                    )}
+                  </dl>
                 </div>
-                {error && <p className="text-xs text-rose-400 font-medium">{error}</p>}
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setStep(2)} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">← Back</button>
-                  <button type="button" onClick={handleSubmit} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer">Submit Registration</button>
+
+                {error && (
+                  <div className="flex gap-3 rounded-2xl border border-[#E45231]/45 bg-[#E45231]/12 p-4">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B4A]" />
+                    <p className="text-xs font-semibold text-[#FF6B4A]">{error}</p>
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                  <button type="button" onClick={() => setStep(2)} className={cn(secondaryButton, 'sm:w-40')}>
+                    <ArrowLeft className="h-4 w-4" /> Back
+                  </button>
+                  <button type="button" onClick={handleSubmit} className={cn(primaryButton, 'sm:flex-1')}>
+                    Submit registration <CheckCircle2 className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             )}
