@@ -46,8 +46,6 @@ export interface ScheduleSettings {
   venues: VenueSetting[]
   /** How many contestants each program has, per gateway day. */
   contestants: Record<string, number>
-  /** Entries close on this date; until then lengths and conflicts are provisional. */
-  registrationClosesOn: string
   /** Older saved settings carried three slot windows; the day is one block now. */
   slots?: LegacySlotSetting[]
 }
@@ -66,7 +64,6 @@ export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = {
     { id: 'ven-4', name: 'Gateway 3 — Alakkode Arena', gateways: [GATEWAYS[2]] },
     { id: 'ven-1', name: 'Main Stage — Jamia Darussalam Nandi', gateways: [] },
   ],
-  registrationClosesOn: '2026-12-22',
   // 13 colleges enter a program, and Gateway 3 gets one more.
   contestants: {
     [GATEWAYS[0]]: 13,
@@ -120,7 +117,6 @@ export const normaliseSettings = (raw?: Partial<ScheduleSettings> | null): Sched
     venues:
       Array.isArray(raw.venues) && raw.venues.length > 0 ? raw.venues : base.venues,
     contestants: { ...base.contestants, ...(raw.contestants ?? {}) },
-    registrationClosesOn: raw.registrationClosesOn ?? base.registrationClosesOn,
   }
 }
 

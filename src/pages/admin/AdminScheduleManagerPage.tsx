@@ -25,7 +25,6 @@ import {
   UNIT_MINUTES,
   clockOf,
   dateLabelOf,
-  todayIso,
   minutesOf,
   detectProgramConflicts,
   gatewayDay,
@@ -655,24 +654,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
         </button>
       </div>
 
-      {(() => {
-        const closes = settings.registrationClosesOn
-        const open = closes ? todayIso() <= closes : false
-        const withEntries = gatewayPrograms.filter((program) => program.registeredContestants).length
-        if (!open) return null
-        return (
-          <p
-            className={cn(
-              'rounded-2xl border border-[#F4A629]/40 bg-[#F4A629]/10 p-3 text-xs text-[#F4A629]',
-            )}
-          >
-            Registrations are still open until {dateLabelOf(closes)}. {withEntries} of{' '}
-            {gatewayPrograms.length} programs have entries so far, so lengths and student clashes
-            here are provisional: rebuild the day after the window closes.
-          </p>
-        )
-      })()}
-
       {importNote && (
         <p
           className={cn(
@@ -1064,27 +1045,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
                 <span className={cn('text-[11px]', muted)}>contestants per program</span>
               </div>
             ))}
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide">Registrations</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-sm font-semibold" htmlFor="registration-closes">
-                Entries close on
-              </label>
-              <input
-                id="registration-closes"
-                type="date"
-                value={draft.registrationClosesOn}
-                onChange={(event) =>
-                  setDraft((current) => ({ ...current, registrationClosesOn: event.target.value }))
-                }
-                className={field}
-              />
-              <span className={cn('text-[11px]', muted)}>
-                Until then the board says the day is provisional.
-              </span>
-            </div>
           </div>
 
           <div className="space-y-2">
