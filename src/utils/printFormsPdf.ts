@@ -72,6 +72,7 @@ const escapeText = (value: string): string =>
     .replace(/\u2013/g, '\\226')
     .replace(/\u2018|\u2019/g, '\\221')
     .replace(/\u201C|\u201D/g, '\\222')
+    .replace(/\u00b7/g, '\\267')
     .replace(/[^\x20-\x7E]/g, '?')
 
 /** Rough Helvetica width, enough to keep text inside a cell. */
