@@ -681,7 +681,9 @@ export const LeaderParticipantsPage: React.FC = () => {
             ? 'The roster and the festival counts are already updated.'
             : memberStep === 2
               ? 'Check the details below, then save.'
-              : `Added to ${collegeName ?? 'your college'} and counted immediately.`
+              : editingId
+                ? 'Saving updates the roster straight away.'
+                : `Added to ${collegeName ?? 'your college'} and counted immediately.`
         }
         light={light}
         maxWidth="max-w-lg"
@@ -929,9 +931,6 @@ export const LeaderParticipantsPage: React.FC = () => {
               <CheckCircle2 className="h-9 w-9 text-emerald-400" />
             </div>
             <div className="space-y-1.5">
-              <h3 className="font-heading text-lg font-extrabold">
-                {savedWasEdit ? 'Member updated' : 'Member added to the roster'}
-              </h3>
               <p className="mx-auto max-w-sm text-xs leading-relaxed opacity-75">
                 {savedMember ? (
                   <>
