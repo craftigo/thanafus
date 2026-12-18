@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, MapPin, Plus, Trash2, Users } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Lock, MapPin, Plus, Trash2, Users } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useFestStore } from '@/store/useFestStore'
@@ -29,6 +29,7 @@ interface Pick {
   start: string
   minutes: number
   venueId: string
+  locked: boolean
 }
 
 interface BlockRow {
@@ -67,37 +68,31 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const updateProgram = useFestStore((s) => s.updateProgram)
   const addProgram = useFestStore((s) => s.addProgram)
   const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
+  const autoSchedulePrograms = useFestStore((s) => s.autoSchedulePrograms)
 
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [gateway, setGateway] = useState(initialGateway)
   const [date, setDate] = useState(gatewayDay(settings, initialGateway).isoDate)
   const [slot, setSlot] = useState<SlotNumber>(settings.slots[0]?.slot ?? 1)
   const [picks, setPicks] = useState<Record<string, Pick>>({})
-  const [stageCount, setStageCount] = useState<number>(
-    Math.max(1, venueOptions(settings, initialGateway).length),
+  const [stages, setStages] = useState<Array<{ id: string; name: string }>>(() =>
+    venueOptions(settings, initialGateway).map((venue) => ({ id: venue.id, name: venue.name })),
   )
+  const [removedStages, setRemovedStages] = useState<Array<{ id: string; name: string }>>([])
   const [customs, setCustoms] = useState<CustomRow[]>([])
-  const [stageNames, setStageNames] = useState<Record<string, string>>({})
   const [order, setOrder] = useState<string[]>([])
   const [activeStage, setActiveStage] = useState('')
+  const [autoAfter, setAutoAfter] = useState(true)
   const [college, setCollege] = useState('all')
   const [query, setQuery] = useState('')
 
-  const gatewayVenues = venueOptions(settings, gateway)
   // The stages this block runs on: the venues he already has, plus any extra
   // stages he asks for here. New ones are created when the wizard is saved.
-  const baseStages = [
-    ...gatewayVenues,
-    ...Array.from({ length: Math.max(0, stageCount - gatewayVenues.length) }, (_, index) => ({
-      id: `new-stage-${gatewayVenues.length + index + 1}`,
-      name: `Stage ${gatewayVenues.length + index + 1} — ${gatewayShort(gateway)}`,
-      gateways: [gateway],
-    })),
-  ].slice(0, Math.max(1, stageCount))
-  // He names the stages himself; a name he has not touched keeps the venue's own.
-  const offered = baseStages.map((venue) => ({
-    ...venue,
-    name: stageNames[venue.id]?.trim() ? (stageNames[venue.id] as string) : venue.name,
+  // The stages this block runs on, exactly as he set them up in step 3.
+  const offered = stages.map((stage) => ({
+    id: stage.id,
+    name: stage.name.trim() || 'Untitled stage',
+    gateways: [gateway],
   }))
   const gatewayPrograms = programs.filter((program) => program.gateway === gateway)
   const colleges = Array.from(new Set(gatewayPrograms.map((program) => program.collegeName))).sort()
@@ -141,8 +136,74 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
           start,
           minutes: program.durationMinutes ?? Math.max(15, (program.durationSlots || 1) * UNIT_MINUTES),
           venueId: program.placement?.venueId ?? defaultVenueId,
+          locked: true,
         },
       }
+    })
+  }
+
+  const addStage = () =>
+    setStages((current) => [
+      ...current,
+      {
+        id: `new-stage-${Date.now()}`,
+        name: `Stage ${current.length + 1}`,
+      },
+    ])
+
+  const renameStage = (id: string, name: string) =>
+    setStages((current) => current.map((stage) => (stage.id === id ? { ...stage, name } : stage)))
+
+  /** Programs already sitting on a stage, so a removal can be explained and nothing is lost. */
+  const programsOnStage = (venueId: string) =>
+    programs.filter((program) => program.placement?.venueId === venueId).length +
+    chosen.filter((program) => picks[program.id]?.venueId === venueId).length
+
+  const removeStage = (id: string) => {
+    const stage = stages.find((each) => each.id === id)
+    if (!stage || stages.length <= 1) return
+    setStages((current) => current.filter((each) => each.id !== id))
+    if (!id.startsWith('new-stage-')) {
+      setRemovedStages((current) =>
+        current.some((each) => each.id === id) ? current : [...current, { id, name: stage.name }],
+      )
+    }
+    // Anything he had put on that stage falls back to the first stage, never out of the block.
+    const fallback = stages.find((each) => each.id !== id)?.id ?? ''
+    setPicks((current) => {
+      const next: Record<string, Pick> = {}
+      for (const [programId, pick] of Object.entries(current)) {
+        next[programId] = pick.venueId === id ? { ...pick, venueId: fallback } : pick
+      }
+      return next
+    })
+    setCustoms((current) =>
+      current.map((row) => (row.venueId === id ? { ...row, venueId: fallback } : row)),
+    )
+  }
+
+  const setStageCount = (count: number) => {
+    const wanted = Math.max(1, Math.min(12, count))
+    setStages((current) => {
+      if (wanted === current.length) return current
+      if (wanted > current.length) {
+        const extra = Array.from({ length: wanted - current.length }, (_, index) => ({
+          id: `new-stage-${Date.now()}-${index}`,
+          name: `Stage ${current.length + index + 1}`,
+        }))
+        return [...current, ...extra]
+      }
+      const removed = current.slice(wanted)
+      for (const stage of removed) {
+        if (!stage.id.startsWith('new-stage-')) {
+          setRemovedStages((existing) =>
+            existing.some((each) => each.id === stage.id)
+              ? existing
+              : [...existing, { id: stage.id, name: stage.name }],
+          )
+        }
+      }
+      return current.slice(0, wanted)
     })
   }
 
@@ -263,45 +324,59 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     setPicks({})
     setCustoms([])
     setOrder([])
-    setStageNames({})
     setActiveStage('')
     setCollege('all')
     setQuery('')
   }
 
   const save = () => {
-    // Extra stages he asked for become real venues for this gateway.
-    const created = offered.filter((venue) => venue.id.startsWith('new-stage-'))
+    // New stages become real venues for this gateway, renames are written back,
+    // and a removed stage takes its venue away with it.
+    const created = stages.filter((stage) => stage.id.startsWith('new-stage-'))
     const idMap = new Map<string, string>()
-    for (const venue of offered) {
-      if (!venue.id.startsWith('new-stage-')) {
-        idMap.set(venue.id, venue.id)
-        continue
-      }
+    for (const stage of stages) {
       idMap.set(
-        venue.id,
-        `venue-${gatewayShort(gateway).replace(/\s+/g, '').toLowerCase()}-${venue.id.split('-').pop()}-${Date.now()}`,
+        stage.id,
+        stage.id.startsWith('new-stage-')
+          ? `venue-${gatewayShort(gateway).replace(/\s+/g, '').toLowerCase()}-${Date.now()}-${stage.id.split('-').pop()}`
+          : stage.id,
       )
     }
-    const renamedVenues = settings.venues.map((venue) => {
-      const typed = stageNames[venue.id]?.trim()
-      return typed && typed !== venue.name ? { ...venue, name: typed } : venue
-    })
-    const namedVenuesChanged = renamedVenues.some((venue, index) => venue !== settings.venues[index])
-    if (created.length > 0 || namedVenuesChanged) {
+    const removedIds = new Set(removedStages.map((stage) => stage.id))
+    const keptVenues = settings.venues
+      .filter((venue) => !removedIds.has(venue.id))
+      .map((venue) => {
+        const stage = stages.find((each) => each.id === venue.id)
+        const typed = stage?.name.trim()
+        return typed && typed !== venue.name ? { ...venue, name: typed } : venue
+      })
+    const venuesChanged =
+      created.length > 0 ||
+      removedIds.size > 0 ||
+      keptVenues.some((venue, index) => venue !== settings.venues[index])
+    if (venuesChanged) {
       setScheduleSettings({
         ...settings,
         venues: [
-          ...renamedVenues,
-          ...created.map((venue) => ({
-            id: idMap.get(venue.id) ?? venue.id,
-            name: venue.name,
+          ...keptVenues,
+          ...created.map((stage) => ({
+            id: idMap.get(stage.id) ?? stage.id,
+            name: stage.name.trim() || 'Untitled stage',
             gateways: [gateway],
           })),
         ],
       })
     }
     const resolve = (id: string) => idMap.get(id) ?? id
+
+    // Programs sitting on a stage he removed go back to the unplaced queue, not away.
+    if (removedIds.size > 0) {
+      for (const program of programs) {
+        if (program.placement && removedIds.has(program.placement.venueId)) {
+          updateProgram(program.id, { placement: null, isLocked: false })
+        }
+      }
+    }
 
     for (const program of chosen) {
       const pick = picks[program.id]
@@ -310,7 +385,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         durationSlots: Math.max(1, Math.ceil(pick.minutes / UNIT_MINUTES)),
         placement: { slot, venueId: resolve(pick.venueId), startTime: pick.start },
         pinnedSlot: slot,
-        isLocked: true,
+        isLocked: pick.locked,
         sequence: order.indexOf(program.id) + 1,
       })
     }
@@ -332,6 +407,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         status: 'Draft',
       })
     }
+    if (autoAfter) autoSchedulePrograms(gateway)
     reset()
     onClose()
   }
@@ -649,10 +725,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 type="number"
                 min={1}
                 max={12}
-                value={stageCount}
-                onChange={(event) =>
-                  setStageCount(Math.max(1, Math.min(12, Number(event.target.value) || 1)))
-                }
+                value={stages.length}
+                onChange={(event) => setStageCount(Number(event.target.value) || 1)}
                 className={cn(field, 'w-20')}
               />
               <span className="text-[11px] opacity-60">
@@ -660,24 +734,50 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
               </span>
             </div>
             <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Stage names</p>
-              {offered.map((venue) => (
-                <div key={venue.id} className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide opacity-70">Stages</p>
+                <button
+                  type="button"
+                  onClick={addStage}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
+                    light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                  )}
+                >
+                  <Plus className="h-3 w-3" /> Add stage
+                </button>
+              </div>
+              {stages.map((stage) => (
+                <div key={stage.id} className="flex flex-wrap items-center gap-2">
                   <input
-                    value={stageNames[venue.id] ?? venue.name}
-                    onChange={(event) =>
-                      setStageNames((current) => ({ ...current, [venue.id]: event.target.value }))
-                    }
-                    aria-label={`Stage name ${venue.name}`}
-                    className={cn(field, 'min-w-[180px] flex-1')}
+                    value={stage.name}
+                    onChange={(event) => renameStage(stage.id, event.target.value)}
+                    aria-label={`Stage name ${stage.name}`}
+                    className={cn(field, 'min-w-[160px] flex-1')}
                   />
-                  {venue.id.startsWith('new-stage-') && (
+                  {stage.id.startsWith('new-stage-') && (
                     <span className="text-[10px] font-bold uppercase tracking-wide text-[#F4A629]">
-                      New stage
+                      New
                     </span>
                   )}
+                  <span className="text-[10px] opacity-50">{programsOnStage(stage.id)} on it</span>
+                  <button
+                    type="button"
+                    onClick={() => removeStage(stage.id)}
+                    disabled={stages.length <= 1}
+                    aria-label={`Remove stage ${stage.name}`}
+                    className="rounded-lg border border-[#FF4D2E]/40 p-1.5 text-[#FF4D2E] cursor-pointer disabled:opacity-30"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               ))}
+              {removedStages.length > 0 && (
+                <p className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3 text-[11px] text-[#F4A629]">
+                  Removing {removedStages.map((stage) => stage.name).join(', ')} on save. Any program
+                  sitting on a removed stage goes back to the unplaced queue, so nothing is lost.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               {chosen.map((program) => {
@@ -752,6 +852,24 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
+                    {!row.isCustom && (
+                      <button
+                        type="button"
+                        onClick={() => setPick(row.id, { locked: !picks[row.id]?.locked })}
+                        aria-label={`${picks[row.id]?.locked ? 'Unlock' : 'Lock'} ${row.title}`}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[10px] font-bold cursor-pointer',
+                          picks[row.id]?.locked
+                            ? 'border-[#F4A629] bg-[#F4A629]/15 text-[#F4A629]'
+                            : light
+                              ? 'border-[#0D0D0D]/15'
+                              : 'border-white/15',
+                        )}
+                      >
+                        <Lock className="h-3 w-3" />
+                        {picks[row.id]?.locked ? 'Locked' : 'Lock'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => moveOrder(row.id, -1)}
@@ -978,9 +1096,25 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
               </div>
             )}
 
+            <label className={cn(softCard, 'flex items-start gap-2 p-3 text-xs cursor-pointer')}>
+              <input
+                type="checkbox"
+                checked={autoAfter}
+                onChange={(event) => setAutoAfter(event.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block font-semibold">Auto-schedule the remaining programs</span>
+                <span className="block opacity-65">
+                  After saving, fill the rest of {gatewayShort(gateway)} around what you set here: locked
+                  programs stay put, and the rest follow the times, stages and run order above.
+                </span>
+              </span>
+            </label>
+
             <p className="flex items-center gap-1.5 text-[11px] opacity-60">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Saved as pinned and locked: Auto-Schedule Day keeps them
-              exactly here.
+              <CheckCircle2 className="h-3.5 w-3.5" /> Programs marked Locked keep their place when
+              auto-schedule runs.
             </p>
           </div>
         )}
