@@ -148,3 +148,17 @@ export async function adminSetCredential(collegeId: string, username: string, pa
     return false
   }
 }
+
+export async function adminSetJudgeCredential(judgeId: string, email: string, password: string): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { error } = await supabase.rpc('admin_set_judge_credential', {
+      p_judge_id: judgeId,
+      p_email: email,
+      p_password: password,
+    })
+    return !error
+  } catch {
+    return false
+  }
+}

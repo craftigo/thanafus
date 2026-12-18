@@ -581,3 +581,27 @@ $$;
 revoke all on function public.scrub_college_passwords() from public, anon, authenticated;
 
 select public.scrub_college_passwords();
+
+-- Judges' credentials, admin side.
+create or replace function public.admin_set_judge_credential(p_judge_id text, p_email text, p_password text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_app_admin() then
+    raise exception 'admin only';
+  end if;
+  insert into public.judge_credentials (judge_id, email, password)
+  values (p_judge_id, p_email, p_password)
+  on conflict (judge_id) do update
+    set email = excluded.email,
+        password = excluded.password,
+        updated_at = now();
+  return true;
+end;
+$$;
+
+revoke all on function public.admin_set_judge_credential(text, text, text) from public, anon;
+grant execute on function public.admin_set_judge_credential(text, text, text) to authenticated;
