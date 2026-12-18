@@ -809,10 +809,10 @@ export const AdminEventsPage: React.FC = () => {
   const updateEvent = useFestStore((s) => s.updateEvent)
   const deleteEvent = useFestStore((s) => s.deleteEvent)
 
-  const [section, setSection] = useState<EventSection>('dawa')
+  const [section, setSection] = useState<EventSection>('hifz')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [formSection, setFormSection] = useState<EventSection>('dawa')
+  const [formSection, setFormSection] = useState<EventSection>('hifz')
   const [code, setCode] = useState('')
   const [title, setTitle] = useState('')
   const [participationType, setParticipationType] = useState<'individual' | 'group'>('individual')

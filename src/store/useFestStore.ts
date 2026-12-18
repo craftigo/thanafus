@@ -16,7 +16,7 @@ import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/ga
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PROGRAMS } from '@/data/mock/schedulePrograms'
-import { withEventSections } from '@/utils/eventSection'
+import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
   INITIAL_ALBUMS,
@@ -132,6 +132,8 @@ interface FestState {
   schedule: ScheduleSlot[]
   /** The gateway schedule manager: one entry per program, with its slot and venue. */
   programs: FestProgram[]
+  /** Which pass of the Dawa/Hifz re-file this state has been through. */
+  eventSectionVersion: number
   /** Gateway dates, slot windows and the venue list the timetable runs on. */
   scheduleSettings: ScheduleSettings
   judges: Judge[]
@@ -331,6 +333,7 @@ const getInitialState = () => ({
   venues: INITIAL_VENUES,
   schedule: INITIAL_SCHEDULE,
   programs: INITIAL_PROGRAMS,
+  eventSectionVersion: EVENT_SECTION_VERSION,
   scheduleSettings: DEFAULT_SCHEDULE_SETTINGS,
   judges: INITIAL_JUDGES,
   scores: INITIAL_SCORES,
@@ -1525,6 +1528,7 @@ export const useFestStore = create<FestState>()(
       name: 'thanafus-store-v2-official',
       partialize: (state) => ({
         currentRole: state.currentRole,
+        eventSectionVersion: state.eventSectionVersion,
         authenticatedRole: state.authenticatedRole,
         authenticatedUsername: state.authenticatedUsername,
         currentCollegeId: state.currentCollegeId,
@@ -1585,10 +1589,21 @@ export const useFestStore = create<FestState>()(
           scheduleSettings: normaliseSettings(
             (persisted.scheduleSettings as ScheduleSettings | undefined) ?? currentState.scheduleSettings,
           ),
-          // Items saved before the Dawa/Hifz split keep music/literature: re-file them.
-          events: withEventSections(
-            (persisted.events as FestState['events']) ?? currentState.events,
-          ),
+          // Items saved before the Dawa/Hifz split keep music/literature, and the
+          // first pass put most of them in Dawa. Every item in the list is a Hifz
+          // item, so a version 1 state is re-filed into Hifz once.
+          events:
+            ((persisted as { eventSectionVersion?: number }).eventSectionVersion ?? 1) <
+            EVENT_SECTION_VERSION
+              ? (
+                  ((persisted.events as FestState['events']) ?? currentState.events).map((event) => ({
+                    ...event,
+                    category: 'hifz' as const,
+                    section: 'hifz' as const,
+                  }))
+                )
+              : withEventSections((persisted.events as FestState['events']) ?? currentState.events),
+          eventSectionVersion: EVENT_SECTION_VERSION,
           // Ranks are gateway-scoped: re-rank on load so a browser holding an older
           // saved state cannot keep showing an overall rank like #39.
           colleges: rankCollegesInGateways(mergedColleges),
