@@ -718,9 +718,9 @@ export const LeaderRegisterEventPage: React.FC = () => {
   }
 
   const steps = [
-    { n: 1 as const, label: 'Choose event', hint: 'Category & rules' },
-    { n: 2 as const, label: 'Participants', hint: 'Pick the team' },
-    { n: 3 as const, label: 'Review', hint: 'Confirm & submit' },
+    { n: 1 as const, label: 'Choose event', short: 'Event', hint: 'Category & rules' },
+    { n: 2 as const, label: 'Participants', short: 'Team', hint: 'Pick the team' },
+    { n: 3 as const, label: 'Review', short: 'Review', hint: 'Confirm & submit' },
   ]
 
   const panel = cn(
@@ -790,7 +790,10 @@ export const LeaderRegisterEventPage: React.FC = () => {
                 {done ? <Check className="h-4 w-4" /> : s.n}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[11px] font-bold">{s.label}</span>
+                <span className="block truncate text-[11px] font-bold">
+                  <span className="sm:hidden">{s.short}</span>
+                  <span className="hidden sm:inline">{s.label}</span>
+                </span>
                 <span className="hidden truncate text-[10px] opacity-60 sm:block">{s.hint}</span>
               </span>
             </li>
