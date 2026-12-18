@@ -118,3 +118,33 @@ export async function changeCollegePassword(currentPassword: string, newPassword
     return false
   }
 }
+
+/** The admin password vault reads and writes the credentials table through these. */
+export async function adminListCredentials(): Promise<Record<string, string>> {
+  if (!supabase) return {}
+  try {
+    const { data, error } = await supabase.rpc('admin_list_credentials')
+    if (error || !Array.isArray(data)) return {}
+    const map: Record<string, string> = {}
+    for (const row of data as Array<{ college_id: string; password: string }>) {
+      if (row?.college_id) map[row.college_id] = row.password
+    }
+    return map
+  } catch {
+    return {}
+  }
+}
+
+export async function adminSetCredential(collegeId: string, username: string, password: string): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { error } = await supabase.rpc('admin_set_credential', {
+      p_college_id: collegeId,
+      p_username: username,
+      p_password: password,
+    })
+    return !error
+  } catch {
+    return false
+  }
+}

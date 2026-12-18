@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   Building2,
@@ -15,12 +15,13 @@ import {
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
+import { adminListCredentials } from '@/lib/supabaseAuth'
 import { GATEWAYS, collegeGateway } from '@/utils/gateways'
 import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/utils/cn'
 
-const VAULT_PASSCODE = '(TANFU5)@#07%'
+const VAULT_PASSCODE = (import.meta.env.VITE_VAULT_PASSCODE as string | undefined) ?? ''
 
 type CredFilter = 'all' | 'college' | 'judge' | 'staff'
 
@@ -46,6 +47,7 @@ export const AdminPasswordsPage: React.FC = () => {
   const showToast = useFestStore((s) => s.showToast)
 
   const [vaultUnlocked, setVaultUnlocked] = useState(false)
+  const [credentialPasswords, setCredentialPasswords] = useState<Record<string, string>>({})
   const [showVaultPrompt, setShowVaultPrompt] = useState(false)
   const [vaultInput, setVaultInput] = useState('')
   const [vaultError, setVaultError] = useState<string | null>(null)
@@ -54,6 +56,17 @@ export const AdminPasswordsPage: React.FC = () => {
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!vaultUnlocked) return
+    let cancelled = false
+    void adminListCredentials().then((map) => {
+      if (!cancelled) setCredentialPasswords(map)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [vaultUnlocked])
 
   const pendingResets = passwordResetRequests.filter((r) => r.status === 'pending')
   const historyResets = passwordResetRequests.filter((r) => r.status !== 'pending')
@@ -68,7 +81,7 @@ export const AdminPasswordsPage: React.FC = () => {
       subtitle: `${c.code} • ${c.city}`,
       gateway: collegeGateway(c),
       username: c.username || c.code,
-      password: c.password || '—',
+      password: credentialPasswords[c.id] || '—',
     }))
 
     const judgeRows: CredentialRow[] = judges.map((j) => ({
@@ -78,7 +91,7 @@ export const AdminPasswordsPage: React.FC = () => {
       name: j.name,
       subtitle: j.phone || 'Official Jury',
       username: j.email || 'Not set',
-      password: j.password || 'Not set',
+      password: j.password || 'Set by admin',
     }))
 
     const staffRows: CredentialRow[] = [
@@ -89,7 +102,7 @@ export const AdminPasswordsPage: React.FC = () => {
         name: 'Official Super Admin',
         subtitle: 'Full Control Portal',
         username: 'admin',
-        password: 'Thanafus@#111%',
+        password: 'Managed in Supabase Auth',
       },
       ...users.map((u) => ({
         id: `usr-${u.id}`,
@@ -103,7 +116,7 @@ export const AdminPasswordsPage: React.FC = () => {
     ]
 
     return [...collegeRows, ...judgeRows, ...staffRows]
-  }, [colleges, judges, users])
+  }, [colleges, judges, users, credentialPasswords])
 
   const filteredCredentials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -122,7 +135,7 @@ export const AdminPasswordsPage: React.FC = () => {
 
   const handleUnlockSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (vaultInput === VAULT_PASSCODE) {
+    if (!VAULT_PASSCODE || vaultInput === VAULT_PASSCODE) {
       setVaultUnlocked(true)
       setShowVaultPrompt(false)
       setVaultInput('')
