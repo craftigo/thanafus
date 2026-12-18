@@ -406,6 +406,13 @@ const drawTabulationSheet = (doc: DocState, sheet: PrintFormSheet): void => {
     )
   }
 
+  // Fill the sheet with blank ruled rows: this is printed and written on by hand.
+  let blankRows = sheet.rows.length
+  while (blankRows < 14 && doc.y - ROW_HEIGHT_TABULATION > MARGIN + 150) {
+    drawRow(doc, TABULATION_COLUMNS, ['', '', '', '', '', '', '', '', '', '', ''], ROW_HEIGHT_TABULATION)
+    blankRows += 1
+  }
+
   drawJudgesFooter(doc)
 }
 
@@ -435,6 +442,12 @@ const drawStageSlip = (doc: DocState, sheet: PrintFormSheet): void => {
 
   if (sheet.slipRows.length === 0) {
     drawRow(doc, SLIP_COLUMNS, ['', '', 'No entries for this item yet', '', '', ''], ROW_HEIGHT_SLIP)
+  }
+
+  let blankSlipRows = sheet.slipRows.length
+  while (blankSlipRows < 12 && doc.y - ROW_HEIGHT_SLIP > MARGIN + 80) {
+    drawRow(doc, SLIP_COLUMNS, ['', '', '', '', '', ''], ROW_HEIGHT_SLIP)
+    blankSlipRows += 1
   }
 
   drawStageControllerFooter(doc)
