@@ -29,6 +29,7 @@ import {
   detectProgramConflicts,
   gatewayDay,
   normaliseSettings,
+  programMinutes,
   stageLoad,
   stageTimes,
   timesForPrograms,
@@ -111,6 +112,12 @@ export const AdminScheduleManagerPage: React.FC = () => {
           ...patch,
         },
       },
+    }))
+
+  const setDraftContestants = (gateway: string, value: number) =>
+    setDraft((current) => ({
+      ...current,
+      contestants: { ...current.contestants, [gateway]: Math.max(1, value || 1) },
     }))
 
   const setDraftVenue = (venueId: string, patch: Partial<VenueSetting>) =>
@@ -368,7 +375,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         <p className={cn('text-[11px]', muted)}>
           {program.collegeName} · {program.categoryGroup} · {program.type}
           {' · '}
-          {program.durationMinutes ?? program.durationSlots * 30} min
+          {programMinutes(program, settings)} min
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           {program.type === 'Custom' && <StatusBadge label="Custom" variant="gold" />}
@@ -679,7 +686,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           const cards = [...onStage].sort(
             (a, b) => (times.get(a.id)?.position ?? 0) - (times.get(b.id)?.position ?? 0),
           )
-          const load = stageLoad(cards)
+          const load = stageLoad(cards, settings)
           const opens = times.get(cards[0]?.id ?? '')?.start
           const lastEnd = cards
             .map((program) => times.get(program.id)?.end ?? '')
@@ -977,8 +984,9 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide">Gateway days</p>
             <p className={cn('text-[11px]', muted)}>
-              Each day has its own date and its own window. The window is the range auto-schedule
-              fills, and step 1 of the wizard edits this same value for the day it is working on.
+              Each day has its own date, window and contestant count. A program's length is its
+              minutes per contestant (set on Events &amp; Items) times the contestants here, and
+              auto-schedule fills the window with those lengths.
             </p>
             {GATEWAYS.map((each) => (
               <div key={each} className="flex flex-wrap items-center gap-2">
@@ -1008,6 +1016,15 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   aria-label={`${gatewayShort(each)} ends at`}
                   className={field}
                 />
+                <input
+                  type="number"
+                  min={1}
+                  value={draft.contestants[each] ?? 13}
+                  onChange={(event) => setDraftContestants(each, Number(event.target.value))}
+                  aria-label={`${gatewayShort(each)} contestants per program`}
+                  className={cn(field, 'w-20')}
+                />
+                <span className={cn('text-[11px]', muted)}>contestants per program</span>
               </div>
             ))}
           </div>

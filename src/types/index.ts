@@ -87,6 +87,8 @@ export interface EventItem {
   category: EventCategoryId
   /** Which sector tab this item belongs to. Unset means "work it out from the title". */
   section?: EventSection
+  /** How long one contestant takes. The item's length is this times the contestant count. */
+  minutesPerContestant?: number
   stageType: 'stage' | 'off_stage'
   participationType: 'individual' | 'group' | 'general'
   ageCategories: AgeCategory[]
@@ -375,6 +377,10 @@ export interface ProgramPlacement {
 export interface FestProgram {
   id: string
   title: string
+  /** The events item this program comes from, when it came from one. */
+  eventId?: string
+  /** How long one contestant takes; the program's length is this times the contestants. */
+  minutesPerContestant?: number
   /** The gateway (and so the day) this program runs on. */
   gateway: string
   categoryGroup: ProgramCategoryGroup

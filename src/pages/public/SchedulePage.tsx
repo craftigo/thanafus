@@ -4,6 +4,7 @@ import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
   dayPhase,
+  programMinutes,
   gatewayDay,
   minutesOf,
   nowMinutes,
@@ -258,7 +259,7 @@ export const SchedulePage: React.FC = () => {
                                   5,
                                   minutesOf(clock.end) - minutesOf(clock.start),
                                 )} min`
-                              : `${program.durationMinutes ?? program.durationSlots * 30} min`}
+                              : `${programMinutes(program, settings)} min`}
                           </p>
                         </div>
                       )

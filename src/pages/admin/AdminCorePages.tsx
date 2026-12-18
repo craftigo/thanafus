@@ -808,6 +808,8 @@ export const AdminEventsPage: React.FC = () => {
   const addEvent = useFestStore((s) => s.addEvent)
   const updateEvent = useFestStore((s) => s.updateEvent)
   const deleteEvent = useFestStore((s) => s.deleteEvent)
+  const programs = useFestStore((s) => s.programs)
+  const updateProgram = useFestStore((s) => s.updateProgram)
 
   const [section, setSection] = useState<EventSection>('hifz')
   const [modalOpen, setModalOpen] = useState(false)
@@ -818,6 +820,7 @@ export const AdminEventsPage: React.FC = () => {
   const [participationType, setParticipationType] = useState<'individual' | 'group'>('individual')
   const [stageType, setStageType] = useState<'stage' | 'off_stage'>('stage')
   const [durationMinutes, setDurationMinutes] = useState(10)
+  const [minutesPerContestant, setMinutesPerContestant] = useState(2)
 
   const inSection = (each: EventSection) => events.filter((ev) => eventSection(ev) === each)
 
@@ -884,6 +887,7 @@ export const AdminEventsPage: React.FC = () => {
     setParticipationType('individual')
     setStageType('stage')
     setDurationMinutes(10)
+    setMinutesPerContestant(2)
     setModalOpen(true)
   }
 
@@ -895,6 +899,7 @@ export const AdminEventsPage: React.FC = () => {
     setParticipationType(ev.participationType === 'group' ? 'group' : 'individual')
     setStageType(ev.stageType)
     setDurationMinutes(ev.durationMinutes)
+    setMinutesPerContestant(ev.minutesPerContestant ?? ev.durationMinutes ?? 2)
     setModalOpen(true)
   }
 
@@ -910,13 +915,22 @@ export const AdminEventsPage: React.FC = () => {
         participationType,
         stageType,
         durationMinutes: Number(durationMinutes) || 10,
+        minutesPerContestant: Math.max(1, Number(minutesPerContestant) || 2),
       })
+      // The programs that came from this item run on this number, so push it to them.
+      const perContestant = Math.max(1, Number(minutesPerContestant) || 2)
+      for (const program of programs) {
+        if (program.eventId === editingId) {
+          updateProgram(program.id, { minutesPerContestant: perContestant })
+        }
+      }
     } else {
       addEvent({
         code: code.trim() || `TF-${events.length + 1}`,
         title: title.trim(),
         category: formSection,
         section: formSection,
+        minutesPerContestant: Math.max(1, Number(minutesPerContestant) || 2),
         stageType,
         participationType,
         ageCategories: ['junior'],
@@ -1013,7 +1027,8 @@ export const AdminEventsPage: React.FC = () => {
             </div>
             <h3 className="font-heading text-lg font-bold">{ev.title}</h3>
             <p className="text-xs opacity-75">
-              {ev.participationType} ({ev.minMembers}–{ev.maxMembers} members) • Max {ev.maxEntriesPerCollege}/college • {ev.durationMinutes} mins
+              {ev.participationType} ({ev.minMembers}–{ev.maxMembers} members) • Max {ev.maxEntriesPerCollege}/college •{' '}
+              {ev.minutesPerContestant ?? ev.durationMinutes} min per contestant
             </p>
             <div className="flex items-center justify-between gap-2 pt-1">
               <div className="text-xs opacity-70">
@@ -1078,6 +1093,25 @@ export const AdminEventsPage: React.FC = () => {
               ]}
             />
             <input type="number" min={1} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} placeholder="Mins" className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor="minutes-per-contestant">
+              Minutes per contestant
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="minutes-per-contestant"
+                type="number"
+                min={1}
+                value={minutesPerContestant}
+                onChange={(e) => setMinutesPerContestant(Number(e.target.value))}
+                className="w-24 rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+              />
+              <span className="text-[11px] opacity-60">
+                The program's length is this times the contestant count set for its gateway in the
+                Schedule Manager settings.
+              </span>
+            </div>
           </div>
           <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#090D1F] py-2.5 text-xs font-bold cursor-pointer">
             {editingId ? 'Save Changes' : 'Create Program'}

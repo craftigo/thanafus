@@ -6,7 +6,11 @@ import { useFestStore } from '@/store/useFestStore'
 import {
   UNIT_MINUTES,
   clockOf,
+  contestantsFor,
   detectProgramConflicts,
+  minutesPerContestantOf,
+  programMinutes,
+  timesForPrograms,
   gatewayDay,
   minutesOf,
   withDayWindow,
@@ -25,8 +29,8 @@ const STEPS = [
 ]
 
 interface Pick {
-  start: string
-  minutes: number
+  /** One contestant's minutes; the program's length comes from this times the contestants. */
+  perContestant: number
   venueId: string
   locked: boolean
 }
@@ -87,8 +91,6 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
   const [activeStage, setActiveStage] = useState('')
   const [autoAfter, setAutoAfter] = useState(true)
   const [query, setQuery] = useState('')
-  // Each program's own length, visible and editable on its row before it is picked.
-  const [minutes, setMinutes] = useState<Record<string, number>>({})
 
   // The stages this block runs on: the venues he already has, plus any extra
   // stages he asks for here. New ones are created when the wizard is saved.
@@ -108,33 +110,14 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
   const chosen = gatewayPrograms.filter((program) => picks[program.id])
   const windowStart = minutesOf(dayStart)
-  const windowEnd = Math.max(minutesOf(dayEnd), windowStart + 60)
 
   const defaultVenueId = offered[0]?.id ?? ''
 
-  const minutesOfProgram = (program: FestProgram): number =>
-    minutes[program.id] ??
-    program.durationMinutes ??
-    Math.max(15, (program.durationSlots || 1) * UNIT_MINUTES)
+  /** The length he sees: one contestant's minutes times the contestants on this day. */
+  const minutesOfProgram = (program: FestProgram): number => programMinutes(program, settings)
 
-  const setProgramMinutes = (program: FestProgram, value: number) => {
-    const next = Math.max(5, value || 5)
-    setMinutes((current) => ({ ...current, [program.id]: next }))
-    setPicks((current) =>
-      current[program.id]
-        ? { ...current, [program.id]: { ...current[program.id], minutes: next } }
-        : current,
-    )
-  }
-
-  const nextFreeStart = (): string => {
-    let cursor = windowStart
-    for (const program of chosen) {
-      const pick = picks[program.id]
-      cursor = Math.max(cursor, minutesOf(pick.start) + pick.minutes)
-    }
-    return clockOf(Math.min(cursor, windowEnd))
-  }
+  /** Where a custom row starts: the day window opens there until the block fills it. */
+  const nextFreeStart = (): string => clockOf(windowStart)
 
   const toggle = (program: FestProgram) => {
     setOrder((current) =>
@@ -146,12 +129,10 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         delete next[program.id]
         return next
       }
-      const start = nextFreeStart()
       return {
         ...current,
         [program.id]: {
-          start,
-          minutes: minutesOfProgram(program),
+          perContestant: minutesPerContestantOf(program),
           venueId: program.placement?.venueId ?? defaultVenueId,
           locked: true,
         },
@@ -253,25 +234,29 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     setOrder((current) => current.filter((each) => each !== id))
   }
 
+  const setPerContestant = (programId: string, value: number) =>
+    setPicks((current) =>
+      current[programId]
+        ? {
+            ...current,
+            [programId]: { ...current[programId], perContestant: Math.max(1, value || 1) },
+          }
+        : current,
+    )
+
   const setPick = (programId: string, patch: Partial<Pick>) =>
     setPicks((current) => ({ ...current, [programId]: { ...current[programId], ...patch } }))
 
-  const overrun = chosen.filter((program) => {
-    const pick = picks[program.id]
-    return minutesOf(pick.start) + pick.minutes > windowEnd
-  })
-  const beforeWindow = chosen.filter((program) => minutesOf(picks[program.id].start) < windowStart)
 
   // What the board would look like if this were saved, so the confirm step shows real clashes.
   const preview = gatewayPrograms.map((program) => {
     const pick = picks[program.id]
     if (!pick) return program
-    const placement: ProgramPlacement = { venueId: pick.venueId, startTime: pick.start }
+    const placement: ProgramPlacement = { venueId: pick.venueId }
     return {
       ...program,
       placement,
-      durationMinutes: pick.minutes,
-      durationSlots: Math.max(1, Math.ceil(pick.minutes / UNIT_MINUTES)),
+      minutesPerContestant: pick.perContestant,
       pinnedSlot: null,
       isLocked: true,
     }
@@ -281,17 +266,43 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
     offered.find((venue) => venue.id === id)?.name ??
     id
   const filledCustoms = customs.filter((row) => row.title.trim().length > 0)
+  // Times the scheduler would give the block, for the order and confirm steps.
+  const previewTimes = timesForPrograms(
+    [
+      ...preview,
+      ...customs.map((row) => ({
+        id: row.id,
+        title: row.title || 'Custom',
+        gateway,
+        categoryGroup: 'General' as const,
+        type: 'Custom' as const,
+        collegeName: 'Fest desk',
+        registeredParticipants: [],
+        durationSlots: Math.max(1, Math.ceil(row.minutes / UNIT_MINUTES)),
+        durationMinutes: row.minutes,
+        placement: { venueId: row.venueId, startTime: row.start },
+        pinnedSlot: null,
+        isLocked: true,
+        status: 'Draft' as const,
+      })),
+    ].filter((program) => program.placement),
+    settings,
+  )
   const blockRows: BlockRow[] = order
     .map((id) => {
       const program = chosen.find((each) => each.id === id)
       if (program) {
         const pick = picks[id]
+        const time = previewTimes.get(id)
         return {
           id,
           title: program.title,
           subtitle: `${program.collegeName} · ${program.categoryGroup} · ${program.type}`,
-          start: pick.start,
-          minutes: pick.minutes,
+          start: time?.start ?? dayStart,
+          minutes: programMinutes(
+            { ...program, minutesPerContestant: pick.perContestant },
+            settings,
+          ),
           venueId: pick.venueId,
           isCustom: false,
         }
@@ -402,24 +413,19 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
     for (const program of chosen) {
       const pick = picks[program.id]
+      const length = programMinutes(
+        { ...program, minutesPerContestant: pick.perContestant },
+        settings,
+      )
       updateProgram(program.id, {
-        durationMinutes: minutesOfProgram(program),
-        durationSlots: Math.max(1, Math.ceil(minutesOfProgram(program) / UNIT_MINUTES)),
-        placement: { venueId: resolve(pick.venueId), startTime: pick.start },
+        minutesPerContestant: pick.perContestant,
+        durationMinutes: length,
+        durationSlots: Math.max(1, Math.ceil(length / UNIT_MINUTES)),
+        // No start time: the scheduler gives it its place in the stage's running order.
+        placement: { venueId: resolve(pick.venueId) },
         pinnedSlot: null,
         isLocked: pick.locked,
         sequence: order.indexOf(program.id) + 1,
-      })
-    }
-    // A length he typed on a row is the program's length, whether or not he put it
-    // in this block: auto-schedule builds the day from these numbers.
-    for (const [programId, typed] of Object.entries(minutes)) {
-      if (picks[programId]) continue
-      const program = gatewayPrograms.find((each) => each.id === programId)
-      if (!program || program.durationMinutes === typed) continue
-      updateProgram(programId, {
-        durationMinutes: typed,
-        durationSlots: Math.max(1, Math.ceil(typed / UNIT_MINUTES)),
       })
     }
     for (const row of filledCustoms) {
@@ -633,7 +639,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
         {step === 2 && (
           <div className={cn(panel, 'space-y-3')}>
-            {stepTitle(2, 'Per-program time', "Tick the programs that run on this day, then set each one's own start time and length.")}
+            {stepTitle(2, 'Per-program time', "Tick the programs that run on this day. A program's length is its minutes per contestant times the contestants entered, and the scheduler sets its start time.")}
             <div className="flex flex-wrap items-center gap-2">
               <input
                 value={query}
@@ -684,36 +690,42 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                     </button>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`mins-${program.id}`}>
-                        Minutes
+                        Minutes each
                       </label>
                       <input
                         id={`mins-${program.id}`}
                         type="number"
-                        min={5}
-                        step={5}
-                        value={minutesOfProgram(program)}
-                        onChange={(event) => setProgramMinutes(program, Number(event.target.value))}
+                        min={1}
+                        step={1}
+                        value={pick ? pick.perContestant : minutesPerContestantOf(program)}
+                        onChange={(event) => {
+                          const value = Math.max(1, Number(event.target.value) || 1)
+                          if (pick) setPerContestant(program.id, value)
+                          else updateProgram(program.id, { minutesPerContestant: value })
+                        }}
                         className={cn(field, 'w-20')}
                       />
-                      {pick ? (
-                        <>
-                          <label className="text-[10px] font-bold uppercase tracking-wide opacity-60" htmlFor={`start-${program.id}`}>
-                            Start
-                          </label>
-                          <input
-                            id={`start-${program.id}`}
-                            type="time"
-                            value={pick.start}
-                            onChange={(event) => setPick(program.id, { start: event.target.value })}
-                            className={field}
-                          />
-                          <span className="text-[11px] opacity-60">
-                            ends {clockOf(minutesOf(pick.start) + minutesOfProgram(program))}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-[11px] opacity-50">tick to set its start time</span>
-                      )}
+                      <span
+                        className={cn(
+                          'rounded-lg border px-2.5 py-1 text-[11px] font-semibold',
+                          light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                        )}
+                      >
+                        {programMinutes(
+                          {
+                            ...program,
+                            minutesPerContestant: pick
+                              ? pick.perContestant
+                              : minutesPerContestantOf(program),
+                          },
+                          settings,
+                        )}{' '}
+                        min total
+                      </span>
+                      <span className="text-[11px] opacity-60">
+                        × {contestantsFor(program, settings)} contestants · the scheduler sets the
+                        start time
+                      </span>
                     </div>
                   </div>
                 )
@@ -725,17 +737,6 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 </p>
               )}
             </div>
-            {(overrun.length > 0 || beforeWindow.length > 0) && (
-              <p className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3 text-xs text-[#F4A629]">
-                {overrun.length > 0
-                  ? `${overrun.length} program${overrun.length === 1 ? '' : 's'} run past ${clockOf(windowEnd)}.`
-                  : ''}{' '}
-                {beforeWindow.length > 0
-                  ? `${beforeWindow.length} start before ${clockOf(windowStart)}.`
-                  : ''}{' '}
-                They are still saved where you put them.
-              </p>
-            )}
           </div>
         )}
 
@@ -817,8 +818,12 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       <div className="min-w-0">
                         <p className="text-sm font-semibold">{program.title}</p>
                         <p className="text-[11px] opacity-65">
-                          {program.collegeName} · {pick.start} –{' '}
-                          {clockOf(minutesOf(pick.start) + pick.minutes)} · {pick.minutes} min
+                          {program.collegeName} ·{' '}
+                          {programMinutes(
+                            { ...program, minutesPerContestant: pick.perContestant },
+                            settings,
+                          )}{' '}
+                          min
                         </p>
                       </div>
                       <span className="inline-flex items-center gap-1 text-[10px] opacity-60">

@@ -7,6 +7,9 @@ export const UNIT_MINUTES = 30
 /** How finely the auto-scheduler steps through the day. */
 export const STEP_MINUTES = 15
 
+/** Used when an item has no per-contestant minutes of its own yet. */
+export const DEFAULT_MINUTES_PER_CONTESTANT = 2
+
 /** A stage or arena the timetable can use, and the gateways that may book it. */
 export interface VenueSetting {
   id: string
@@ -41,6 +44,8 @@ export interface ScheduleSettings {
   /** The window a day uses when it has none of its own. */
   dayEnd: string
   venues: VenueSetting[]
+  /** How many contestants each program has, per gateway day. */
+  contestants: Record<string, number>
   /** Older saved settings carried three slot windows; the day is one block now. */
   slots?: LegacySlotSetting[]
 }
@@ -59,6 +64,12 @@ export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = {
     { id: 'ven-4', name: 'Gateway 3 — Alakkode Arena', gateways: [GATEWAYS[2]] },
     { id: 'ven-1', name: 'Main Stage — Jamia Darussalam Nandi', gateways: [] },
   ],
+  // 13 colleges enter a program, and Gateway 3 gets one more.
+  contestants: {
+    [GATEWAYS[0]]: 13,
+    [GATEWAYS[1]]: 13,
+    [GATEWAYS[2]]: 14,
+  },
 }
 
 export const minutesOf = (clock: string): number => {
@@ -105,8 +116,19 @@ export const normaliseSettings = (raw?: Partial<ScheduleSettings> | null): Sched
     dayEnd: fallbackEnd,
     venues:
       Array.isArray(raw.venues) && raw.venues.length > 0 ? raw.venues : base.venues,
+    contestants: { ...base.contestants, ...(raw.contestants ?? {}) },
   }
 }
+
+/** How many contestants one program has on that gateway's day. */
+export const contestantsFor = (program: FestProgram, settings: ScheduleSettings): number =>
+  Math.max(1, settings.contestants?.[program.gateway] ?? 13)
+
+/** How long one contestant takes on this program. */
+export const minutesPerContestantOf = (program: FestProgram): number =>
+  program.minutesPerContestant && program.minutesPerContestant > 0
+    ? program.minutesPerContestant
+    : DEFAULT_MINUTES_PER_CONTESTANT
 
 /** The window one day runs in, in minutes from midnight. */
 export const dayWindow = (
@@ -183,14 +205,24 @@ const priorityOf = (program: FestProgram): number => {
   return 3
 }
 
-/** How long a program runs, in minutes. */
-export const programMinutes = (program: FestProgram): number =>
-  program.durationMinutes && program.durationMinutes > 0
+/**
+ * How long a program runs, in minutes: one contestant's time times the number of
+ * contestants entered on that gateway's day.
+ */
+export const programMinutes = (program: FestProgram, settings?: ScheduleSettings): number => {
+  if (settings) {
+    return Math.max(
+      1,
+      Math.round(minutesPerContestantOf(program) * contestantsFor(program, settings)),
+    )
+  }
+  return program.durationMinutes && program.durationMinutes > 0
     ? program.durationMinutes
     : Math.max(1, program.durationSlots || 1) * UNIT_MINUTES
+}
 
-export const programUnits = (program: FestProgram): number =>
-  Math.max(1, Math.ceil(programMinutes(program) / UNIT_MINUTES))
+export const programUnits = (program: FestProgram, settings?: ScheduleSettings): number =>
+  Math.max(1, Math.ceil(programMinutes(program, settings) / UNIT_MINUTES))
 
 export interface ProgramTime {
   start: string
@@ -226,7 +258,7 @@ export const stageTimes = (
   ordered.forEach((program, index) => {
     const fixed = program.placement?.startTime ? minutesOf(program.placement.startTime) : null
     const start = fixed !== null ? Math.max(fixed, opens) : Math.max(cursor, opens)
-    const end = start + programMinutes(program)
+    const end = start + programMinutes(program, settings)
     times.set(program.id, { start: clockOf(start), end: clockOf(end), position: index + 1 })
     cursor = Math.max(cursor, end)
   })
@@ -252,8 +284,8 @@ export const timesForPrograms = (
 }
 
 /** How many minutes of the day one stage is already committed to. */
-export const stageLoad = (programs: FestProgram[]): number =>
-  programs.reduce((total, program) => total + programMinutes(program), 0)
+export const stageLoad = (programs: FestProgram[], settings?: ScheduleSettings): number =>
+  programs.reduce((total, program) => total + programMinutes(program, settings), 0)
 
 export interface ProgramConflict {
   programId: string
@@ -359,7 +391,7 @@ export function autoScheduleGateway(
       program.placement?.startTime ?? settings.gatewayDates[gateway]?.dayStart ?? settings.dayStart,
     )
     from = Math.min(from, start)
-    to = Math.max(to, start + programMinutes(program))
+    to = Math.max(to, start + programMinutes(program, settings))
   }
 
   const venueBusy = new Map<string, Span[]>()
@@ -367,7 +399,7 @@ export function autoScheduleGateway(
   const peopleBusy = new Map<string, Span[]>()
 
   const mark = (venueId: string, program: FestProgram, start: number) => {
-    const span = { start, end: start + programMinutes(program) }
+    const span = { start, end: start + programMinutes(program, settings) }
     venueBusy.set(venueId, [...(venueBusy.get(venueId) ?? []), span])
     collegeBusy.set(program.collegeName, [...(collegeBusy.get(program.collegeName) ?? []), span])
     for (const person of program.registeredParticipants) {
@@ -390,7 +422,7 @@ export function autoScheduleGateway(
     !(list ?? []).some((span) => start < span.end && span.start < end)
 
   const fits = (program: FestProgram, venueId: string, start: number): boolean => {
-    const end = start + programMinutes(program)
+    const end = start + programMinutes(program, settings)
     if (!free(venueBusy.get(venueId), start, end)) return false
     if (!free(collegeBusy.get(program.collegeName), start, end)) return false
     if (program.registeredParticipants.some((person) => !free(peopleBusy.get(person), start, end))) {
@@ -406,7 +438,7 @@ export function autoScheduleGateway(
     if (aSeq !== bSeq) return aSeq - bSeq
     const byPriority = priorityOf(a) - priorityOf(b)
     if (byPriority !== 0) return byPriority
-    const byLength = programMinutes(b) - programMinutes(a)
+    const byLength = programMinutes(b, settings) - programMinutes(a, settings)
     if (byLength !== 0) return byLength
     return a.title.localeCompare(b.title)
   })
@@ -418,7 +450,7 @@ export function autoScheduleGateway(
   const unscheduled: UnscheduledProgram[] = []
 
   for (const program of ordered) {
-    const length = programMinutes(program)
+    const length = programMinutes(program, settings)
     // Its own stage first, then the quietest ones.
     const preferred = program.placement?.venueId
     const stages = [...venueIds].sort((a, b) => {

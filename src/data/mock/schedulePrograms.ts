@@ -38,6 +38,9 @@ const buildPrograms = (): FestProgram[] => {
       programs.push({
         id: `prog-${tag}-${event.id}-${college.code}`,
         title: event.title,
+        eventId: event.id,
+        // One contestant's time; the program's length is this times the contestants.
+        minutesPerContestant: event.durationMinutes,
         gateway,
         categoryGroup: groupFor(event),
         type: typeFor(event),
