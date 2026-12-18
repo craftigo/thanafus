@@ -16,6 +16,7 @@ import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/ga
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PROGRAMS } from '@/data/mock/schedulePrograms'
+import { withEventSections } from '@/utils/eventSection'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
   INITIAL_ALBUMS,
@@ -230,6 +231,8 @@ interface FestState {
   addProgram: (program: FestProgram) => void
   updateProgram: (programId: string, patch: Partial<FestProgram>) => void
   deleteProgram: (programId: string) => void
+  /** Put the standard program list back, for a browser that lost it. */
+  restoreSeedPrograms: () => number
   /** Place a program by hand; a locked placement survives "Auto-Schedule Day". */
   moveProgram: (programId: string, placement: ProgramPlacement, lock?: boolean) => void
   pinProgram: (programId: string, placement: ProgramPlacement) => void
@@ -854,6 +857,21 @@ export const useFestStore = create<FestState>()(
           programs: state.programs.filter((program) => program.id !== programId),
           toastMessage: 'Program removed from the day',
         })),
+
+      restoreSeedPrograms: () => {
+        const state = get()
+        const have = new Set(state.programs.map((program) => program.id))
+        const missing = INITIAL_PROGRAMS.filter((program) => !have.has(program.id))
+        if (missing.length === 0) {
+          set({ toastMessage: 'The standard program list is already there' })
+          return 0
+        }
+        set({
+          programs: [...state.programs, ...missing],
+          toastMessage: `${missing.length} programs restored: run Auto-Schedule Day to place them`,
+        })
+        return missing.length
+      },
 
       // A hand-placed program is locked, so re-running the day leaves it exactly there.
       moveProgram: (programId, placement, lock = true) =>
@@ -1567,6 +1585,10 @@ export const useFestStore = create<FestState>()(
           scheduleSettings: normaliseSettings(
             (persisted.scheduleSettings as ScheduleSettings | undefined) ?? currentState.scheduleSettings,
           ),
+          // Items saved before the Dawa/Hifz split keep music/literature: re-file them.
+          events: withEventSections(
+            (persisted.events as FestState['events']) ?? currentState.events,
+          ),
           // Ranks are gateway-scoped: re-rank on load so a browser holding an older
           // saved state cannot keep showing an overall rank like #39.
           colleges: rankCollegesInGateways(mergedColleges),
@@ -1630,7 +1652,9 @@ export async function syncFestStateFromSupabase(): Promise<void> {
         try {
           useFestStore.setState((prev) => ({
             ...prev,
-            ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
+            ...(Array.isArray(snapshot.events) && snapshot.events.length > 0
+              ? { events: withEventSections(snapshot.events as EventItem[]) }
+              : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
             ...(Array.isArray(snapshot.programs) && snapshot.programs.length > 0 && !staffSession
               ? { programs: snapshot.programs as FestProgram[] }
@@ -1750,7 +1774,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ? { participants: participantMerge.merged }
             : {}),
           ...(Array.isArray(remote.events) && remote.events.length > 0
-            ? { events: remote.events as EventItem[] }
+            ? { events: withEventSections(remote.events as EventItem[]) }
             : {}),
           ...(registrationMerge.merged !== prev.registrations
             ? { registrations: registrationMerge.merged }

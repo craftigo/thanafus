@@ -7,6 +7,9 @@ export type DemoRole =
   | 'participant'
 
 export type EventCategoryId =
+  /** The two sectors every item now belongs to. */
+  | 'dawa'
+  | 'hifz'
   | 'music'
   | 'literature'
   | 'theatre'
@@ -74,11 +77,16 @@ export interface ScoringCriterion {
   maxScore: number
 }
 
+/** The two sectors the fest's items are shown under: Dawa and Hifz. */
+export type EventSection = 'dawa' | 'hifz'
+
 export interface EventItem {
   id: string
   code: string
   title: string
   category: EventCategoryId
+  /** Which sector tab this item belongs to. Unset means "work it out from the title". */
+  section?: EventSection
   stageType: 'stage' | 'off_stage'
   participationType: 'individual' | 'group' | 'general'
   ageCategories: AgeCategory[]

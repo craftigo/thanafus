@@ -10,8 +10,10 @@ import {
   MapPin,
   Plus,
   Search,
+  RotateCcw,
   Settings,
   Trash2,
+  Upload,
   Unlock,
   Users,
 } from 'lucide-react'
@@ -20,6 +22,7 @@ import { Modal } from '@/components/ui/Modal'
 import { ScheduleWizard } from './ScheduleWizard'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
+  UNIT_MINUTES,
   clockOf,
   dateLabelOf,
   minutesOf,
@@ -28,14 +31,16 @@ import {
   normaliseSettings,
   stageLoad,
   stageTimes,
+  timesForPrograms,
   venueOptions,
   type ScheduleSettings,
   type UnscheduledProgram,
   type VenueSetting,
 } from '@/lib/scheduleEngine'
+import { downloadCsv, columnIndex, parseCsv } from '@/lib/csv'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
-import type { FestProgram, ProgramCategoryGroup, ProgramType } from '@/types'
+import type { FestProgram, ProgramCategoryGroup, ProgramStatus, ProgramType } from '@/types'
 
 const CATEGORY_GROUPS: ProgramCategoryGroup[] = ['Juniors', 'Seniors', 'General']
 const PROGRAM_TYPES: ProgramType[] = ['Gateway', 'Individual', 'Group', 'Custom']
@@ -52,6 +57,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const deleteProgram = useFestStore((s) => s.deleteProgram)
   const addProgram = useFestStore((s) => s.addProgram)
   const setGatewayProgramStatus = useFestStore((s) => s.setGatewayProgramStatus)
+  const restoreSeedPrograms = useFestStore((s) => s.restoreSeedPrograms)
 
   const [gateway, setGateway] = useState<string>(GATEWAYS[0])
   const [collegeFilter, setCollegeFilter] = useState('all')
@@ -75,6 +81,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [wizardOpen, setWizardOpen] = useState(false)
   const [draft, setDraft] = useState<ScheduleSettings>(settings)
+  const [importNote, setImportNote] = useState('')
 
   const openSettings = () => {
     setDraft({
@@ -195,6 +202,102 @@ export const AdminScheduleManagerPage: React.FC = () => {
     if (!placing || !placeVenue) return
     moveProgram(placing.id, { venueId: placeVenue, startTime: placeStart }, placeLock)
     setPlacing(null)
+  }
+
+  /** The day's programs as a CSV he can edit and bring back with Import. */
+  const exportSchedule = () => {
+    const times = timesForPrograms(
+      gatewayPrograms.filter((program) => program.placement !== null),
+      settings,
+    )
+    const rows: Array<Array<string | number>> = [
+      ['Program', 'College', 'Category', 'Type', 'Minutes', 'Stage', 'Start', 'Locked', 'Status'],
+      ...[...gatewayPrograms]
+        .sort((a, b) => (times.get(a.id)?.start ?? '99:99').localeCompare(times.get(b.id)?.start ?? '99:99'))
+        .map((program) => [
+          program.title,
+          program.collegeName,
+          program.categoryGroup,
+          program.type,
+          program.durationMinutes ?? program.durationSlots * 30,
+          program.placement ? venueName(program.placement.venueId) : '',
+          times.get(program.id)?.start ?? '',
+          program.isLocked ? 'yes' : 'no',
+          program.status,
+        ]),
+    ]
+    downloadCsv(`thanafus-${gatewayShort(gateway).replace(/\s+/g, '-').toLowerCase()}-schedule.csv`, rows)
+  }
+
+  /** Read a CSV of programs into this gateway's day. */
+  const importSchedule = async (file: File) => {
+    const rows = parseCsv(await file.text())
+    if (rows.length === 0) {
+      setImportNote('That file is empty.')
+      return
+    }
+    const header = rows[0].map((cell) => cell.trim().toLowerCase())
+    const at = (...names: string[]) => columnIndex(header, names)
+    const titleCol = at('program', 'title', 'program name', 'item', 'name')
+    if (titleCol === -1) {
+      setImportNote(
+        'No Program column found. The first row must name its columns, for example: Program, College, Category, Type, Minutes, Stage, Start.',
+      )
+      return
+    }
+    const collegeCol = at('college', 'college name')
+    const categoryCol = at('category', 'group')
+    const typeCol = at('type')
+    const minutesCol = at('minutes', 'duration', 'mins', 'length')
+    const stageCol = at('stage', 'venue', 'stage name')
+    const startCol = at('start', 'start time', 'time')
+    const lockedCol = at('locked', 'lock')
+
+    const groups: ProgramCategoryGroup[] = ['Juniors', 'Seniors', 'General']
+    const types: ProgramType[] = ['Gateway', 'Individual', 'Group', 'Custom']
+    const read = (row: string[], index: number) => (index >= 0 ? (row[index] ?? '').trim() : '')
+
+    let added = 0
+    let placedCount = 0
+    rows.slice(1).forEach((row, index) => {
+      const title = read(row, titleCol)
+      if (!title) return
+      const minutes = Math.max(5, Number(read(row, minutesCol)) || 30)
+      const categoryCell = read(row, categoryCol)
+      const categoryGroup =
+        groups.find((each) => each.toLowerCase() === categoryCell.toLowerCase()) ?? 'General'
+      const typeCell = read(row, typeCol)
+      const type = types.find((each) => each.toLowerCase() === typeCell.toLowerCase()) ?? 'Individual'
+      const stageCell = read(row, stageCol)
+      const venue = gatewayVenues.find(
+        (each) => each.name.toLowerCase() === stageCell.toLowerCase(),
+      )
+      const start = read(row, startCol)
+      const placed = Boolean(venue && /^\d{1,2}:\d{2}$/.test(start))
+      addProgram({
+        id: `prog-import-${Date.now()}-${index}`,
+        title,
+        gateway,
+        categoryGroup,
+        type,
+        collegeName: read(row, collegeCol) || 'All colleges',
+        registeredParticipants: [],
+        durationMinutes: minutes,
+        durationSlots: Math.max(1, Math.ceil(minutes / UNIT_MINUTES)),
+        placement: placed && venue ? { venueId: venue.id, startTime: start } : null,
+        pinnedSlot: null,
+        isLocked: placed && read(row, lockedCol).toLowerCase() !== 'no',
+        sequence: index + 1,
+        status: 'Draft' as ProgramStatus,
+      })
+      added += 1
+      if (placed) placedCount += 1
+    })
+    setImportNote(
+      added === 0
+        ? 'No rows with a program name were found.'
+        : `${added} program${added === 1 ? '' : 's'} imported into ${gatewayShort(gateway)}: ${placedCount} placed on a stage and locked, ${added - placedCount} in the queue. A stage name that does not belong to this gateway leaves its row in the queue.`,
+    )
   }
 
   const runAutoSchedule = () => {
@@ -487,6 +590,35 @@ export const AdminScheduleManagerPage: React.FC = () => {
         </div>
         <button
           type="button"
+          onClick={exportSchedule}
+          aria-label={`Export ${gatewayShort(gateway)} programs`}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <ArrowRight className="h-4 w-4 rotate-90" /> Export
+        </button>
+        <label
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <Upload className="h-4 w-4" /> Import
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) void importSchedule(file)
+              event.target.value = ''
+            }}
+          />
+        </label>
+        <button
+          type="button"
           onClick={openAdd}
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
@@ -496,6 +628,44 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <Plus className="h-4 w-4" /> Add program
         </button>
       </div>
+
+      {importNote && (
+        <p
+          className={cn(
+            'rounded-2xl border p-3 text-xs',
+            light ? 'border-[#0D0D0D]/15' : 'border-[#38BDF8]/25',
+          )}
+        >
+          {importNote}
+        </p>
+      )}
+
+      {gatewayPrograms.length === 0 && (
+        <div className={cn('rounded-2xl border p-4 space-y-2', panel)}>
+          <h2 className="font-heading text-base font-bold">No programs on this day</h2>
+          <p className={cn('text-xs', muted)}>
+            This browser has no programs for {gatewayShort(gateway)}. Restore the standard list
+            (28 for Gateway 1, 14 for Gateway 2, 12 for Gateway 3) or bring your own file in with
+            Import. Placements are not part of the restore; Auto-Schedule Day rebuilds them.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                const count = restoreSeedPrograms()
+                setImportNote(
+                  count > 0
+                    ? `${count} programs restored. Press Auto-Schedule Day to place them.`
+                    : 'The standard program list is already there.',
+                )
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" /> Restore the standard list
+            </button>
+          </div>
+        </div>
+      )}
 
       <div
         className="grid gap-4"
