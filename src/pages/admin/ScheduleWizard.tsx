@@ -651,15 +651,15 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
         {step === 2 && (
           <div className={cn(panel, 'space-y-3')}>
             {stepTitle(2, 'Per-program time', "Tick the programs that run on this day. A program's length is its minutes per contestant times the contestants entered, and the scheduler sets its start time.")}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search program or college"
                 aria-label="Search program"
-                className={cn(field, 'min-w-[160px] flex-1')}
+                className={cn(field, 'w-full min-w-0 sm:flex-1')}
               />
-              <span className="text-xs opacity-70">
+              <span className="shrink-0 text-xs opacity-70">
                 {visible.length} program{visible.length === 1 ? '' : 's'} · {chosen.length} picked
               </span>
             </div>
