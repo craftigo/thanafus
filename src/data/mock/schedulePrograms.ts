@@ -65,3 +65,63 @@ const buildPrograms = (): FestProgram[] => {
  * to do. Nothing here is visible on the public page until it is published.
  */
 export const INITIAL_PROGRAMS: FestProgram[] = buildPrograms()
+
+/** Minutes the standard list gives a program, so an edited copy can be spotted. */
+const seedMinutesFor = (gateway: string, eventId?: string): number | undefined =>
+  eventId
+    ? INITIAL_PROGRAMS.find((program) => program.gateway === gateway && program.eventId === eventId)
+        ?.minutesPerContestant
+    : undefined
+
+/**
+ * One program per slot on the day. Two copies of the same program (the standard
+ * list added twice, an import, a restore over an older list) collapse to one:
+ * the copy that carries the most work wins, and an untouched copy never beats an
+ * edited one. Programs that are genuinely different keep their own key.
+ */
+export const programDedupeKey = (program: FestProgram): string =>
+  program.eventId
+    ? `${program.gateway}|ev:${program.eventId}`
+    : `${program.gateway}|t:${program.title.trim().toLowerCase()}|${program.collegeName}`
+
+const programWork = (program: FestProgram): number => {
+  let score = 0
+  if (program.status === 'Published') score += 8
+  if (program.placement) score += 4
+  if (program.isLocked) score += 2
+  if (program.pinnedSlot) score += 1
+  const seedMinutes = seedMinutesFor(program.gateway, program.eventId)
+  if (seedMinutes !== undefined && program.minutesPerContestant !== seedMinutes) score += 1
+  return score
+}
+
+/** Keep one copy of each program, dropping only the duplicates. */
+export const dedupePrograms = (
+  programs: FestProgram[],
+): { programs: FestProgram[]; removed: number } => {
+  const best = new Map<string, number>()
+  programs.forEach((program, index) => {
+    const key = programDedupeKey(program)
+    const current = best.get(key)
+    if (current === undefined) {
+      best.set(key, index)
+      return
+    }
+    if (programWork(program) > programWork(programs[current])) best.set(key, index)
+  })
+  const keep = new Set(best.values())
+  const kept = programs
+    .filter((_, index) => keep.has(index))
+    // A duplicate copy often carries a different college from the standard list.
+    // The college a program belongs to is not something he edits, so the copy that
+    // survives keeps its own edits and the college the list gives that program.
+    .map((program) => {
+      if (!program.eventId) return program
+      const seed = INITIAL_PROGRAMS.find(
+        (each) => each.gateway === program.gateway && each.eventId === program.eventId,
+      )
+      if (!seed || seed.collegeName === program.collegeName) return program
+      return { ...program, collegeName: seed.collegeName, collegeId: seed.collegeId }
+    })
+  return { programs: kept, removed: programs.length - kept.length }
+}

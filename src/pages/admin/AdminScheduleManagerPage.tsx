@@ -339,9 +339,24 @@ export const AdminScheduleManagerPage: React.FC = () => {
 
     let added = 0
     let placedCount = 0
+    // Importing a file that is already on the board must not add a second copy.
+    const existingKeys = new Set(
+      gatewayPrograms.map(
+        (program) =>
+          `${program.title.trim().toLowerCase()}|${(program.collegeName ?? '').trim().toLowerCase()}`,
+      ),
+    )
+    let skipped = 0
     rows.slice(1).forEach((row, index) => {
       const title = read(row, titleCol)
       if (!title) return
+      const collegeName = read(row, collegeCol) || 'All colleges'
+      const rowKey = `${title.trim().toLowerCase()}|${collegeName.trim().toLowerCase()}`
+      if (existingKeys.has(rowKey)) {
+        skipped += 1
+        return
+      }
+      existingKeys.add(rowKey)
       const minutes = Math.max(5, Number(read(row, minutesCol)) || 30)
       const categoryCell = read(row, categoryCol)
       const categoryGroup =
@@ -360,7 +375,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         gateway,
         categoryGroup,
         type,
-        collegeName: read(row, collegeCol) || 'All colleges',
+        collegeName,
         registeredParticipants: [],
         durationMinutes: minutes,
         durationSlots: Math.max(1, Math.ceil(minutes / UNIT_MINUTES)),
@@ -375,8 +390,12 @@ export const AdminScheduleManagerPage: React.FC = () => {
     })
     setImportNote(
       added === 0
-        ? 'No rows with a program name were found.'
-        : `${added} program${added === 1 ? '' : 's'} imported into ${gatewayShort(gateway)}: ${placedCount} placed on a stage and locked, ${added - placedCount} in the queue. A stage name that does not belong to this gateway leaves its row in the queue.`,
+        ? skipped > 0
+          ? `Nothing imported: all ${skipped} row${skipped === 1 ? '' : 's'} are already on ${gatewayShort(gateway)}.`
+          : 'No rows with a program name were found.'
+        : `${added} program${added === 1 ? '' : 's'} imported into ${gatewayShort(gateway)}: ${placedCount} placed on a stage and locked, ${added - placedCount} in the queue.${
+            skipped > 0 ? ` ${skipped} row${skipped === 1 ? '' : 's'} skipped as already on the board.` : ''
+          } A stage name that does not belong to this gateway leaves its row in the queue.`,
     )
   }
 

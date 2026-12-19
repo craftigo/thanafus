@@ -15,7 +15,7 @@ import {
 import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { INITIAL_EVENTS } from '@/data/mock/events'
-import { INITIAL_PROGRAMS } from '@/data/mock/schedulePrograms'
+import { INITIAL_PROGRAMS, dedupePrograms, programDedupeKey } from '@/data/mock/schedulePrograms'
 import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
@@ -866,7 +866,12 @@ export const useFestStore = create<FestState>()(
       restoreSeedPrograms: () => {
         const state = get()
         const have = new Set(state.programs.map((program) => program.id))
-        const missing = INITIAL_PROGRAMS.filter((program) => !have.has(program.id))
+        // A program already on the day under another id (an older list, an import)
+        // counts as present: restoring never makes a second copy of it.
+        const haveKey = new Set(state.programs.map(programDedupeKey))
+        const missing = INITIAL_PROGRAMS.filter(
+          (program) => !have.has(program.id) && !haveKey.has(programDedupeKey(program)),
+        )
         if (missing.length === 0) {
           set({ toastMessage: 'The standard program list is already there' })
           return 0
@@ -1602,9 +1607,15 @@ export const useFestStore = create<FestState>()(
           return code && code !== score.codeLetter ? { ...score, codeLetter: code } : score
         })
 
+        // A list that was added twice collapses to one program per slot on load.
+        const savedPrograms = dedupePrograms(
+          (persisted.programs as FestState['programs']) ?? currentState.programs,
+        )
+
         return {
           ...currentState,
           ...persisted,
+          programs: savedPrograms.programs,
           // Settings saved before the day became one block carry three slot windows.
           scheduleSettings: normaliseSettings(
             (persisted.scheduleSettings as ScheduleSettings | undefined) ?? currentState.scheduleSettings,
@@ -1692,7 +1703,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
               : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
             ...(Array.isArray(snapshot.programs) && snapshot.programs.length > 0 && !staffSession
-              ? { programs: snapshot.programs as FestProgram[] }
+              ? { programs: dedupePrograms(snapshot.programs as FestProgram[]).programs }
               : {}),
             ...(snapshot.scheduleSettings
               ? { scheduleSettings: normaliseSettings(snapshot.scheduleSettings as ScheduleSettings) }
@@ -1723,7 +1734,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...(Array.isArray(snapshot.events) && snapshot.events.length > 0 ? { events: snapshot.events as EventItem[] } : {}),
             ...(Array.isArray(snapshot.schedule) ? { schedule: snapshot.schedule as ScheduleSlot[] } : {}),
             ...(Array.isArray(snapshot.programs) && snapshot.programs.length > 0
-              ? { programs: snapshot.programs as FestProgram[] }
+              ? { programs: dedupePrograms(snapshot.programs as FestProgram[]).programs }
               : {}),
             ...(snapshot.scheduleSettings
               ? { scheduleSettings: normaliseSettings(snapshot.scheduleSettings as ScheduleSettings) }
