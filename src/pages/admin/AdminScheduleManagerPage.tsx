@@ -9,6 +9,7 @@ import {
   FileText,
   Lock,
   MapPin,
+  Pencil,
   Plus,
   Search,
   RotateCcw,
@@ -38,6 +39,7 @@ import {
   stageTimes,
   timesForPrograms,
   venueOptions,
+  DEFAULT_MINUTES_PER_CONTESTANT,
   type ScheduleSettings,
   type UnscheduledProgram,
   type VenueSetting,
@@ -88,6 +90,9 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const [newGroup, setNewGroup] = useState<ProgramCategoryGroup>('General')
   const [newType, setNewType] = useState<ProgramType>('Custom')
   const [newDuration, setNewDuration] = useState(1)
+  const [newMinutesEach, setNewMinutesEach] = useState(DEFAULT_MINUTES_PER_CONTESTANT)
+  // When set, the Add a program modal is editing this program instead.
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   const [publishOpen, setPublishOpen] = useState(false)
   const [lastRun, setLastRun] = useState<UnscheduledProgram[]>([])
@@ -413,17 +418,48 @@ export const AdminScheduleManagerPage: React.FC = () => {
   }
 
   const openAdd = () => {
+    setEditingId(null)
     setNewTitle('')
     setNewCollege(collegeNames[0] ?? '')
     setNewGroup('General')
     setNewType('Custom')
     setNewDuration(1)
+    setNewMinutesEach(DEFAULT_MINUTES_PER_CONTESTANT)
     setAddingOpen(true)
+  }
+
+  const openEdit = (program: FestProgram) => {
+    setEditingId(program.id)
+    setNewTitle(program.title)
+    setNewCollege(program.collegeName)
+    setNewGroup(program.categoryGroup)
+    setNewType(program.type)
+    setNewDuration(program.durationSlots || 1)
+    setNewMinutesEach(minutesPerContestantOf(program))
+    setAddingOpen(true)
+  }
+
+  const closeEditor = () => {
+    setAddingOpen(false)
+    setEditingId(null)
   }
 
   const saveNewProgram = () => {
     const title = newTitle.trim()
     if (!title) return
+    if (editingId) {
+      updateProgram(editingId, {
+        title,
+        collegeName: newCollege.trim() || 'All colleges',
+        categoryGroup: newGroup,
+        type: newType,
+        durationSlots: newDuration,
+        durationMinutes: newDuration * UNIT_MINUTES,
+        minutesPerContestant: Math.max(1, newMinutesEach || DEFAULT_MINUTES_PER_CONTESTANT),
+      })
+      closeEditor()
+      return
+    }
     addProgram({
       id: `prog-custom-${Date.now()}`,
       title,
@@ -433,6 +469,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
       collegeName: newCollege.trim() || 'All colleges',
       registeredParticipants: [],
       durationSlots: newDuration,
+      durationMinutes: newDuration * UNIT_MINUTES,
+      minutesPerContestant: Math.max(1, newMinutesEach || DEFAULT_MINUTES_PER_CONTESTANT),
       placement: null,
       pinnedSlot: null,
       isLocked: false,
@@ -525,6 +563,14 @@ export const AdminScheduleManagerPage: React.FC = () => {
         )}
         {!clash && warning && <p className="text-[11px] text-[#F4A629]">{warning.message}</p>}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <button
+            type="button"
+            onClick={() => openEdit(program)}
+            className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] font-semibold cursor-pointer hover:border-current/50"
+            aria-label={`Edit ${program.title}`}
+          >
+            <Pencil className="h-3 w-3" /> Edit
+          </button>
           <button
             type="button"
             onClick={() => openPlaceModal(program)}
@@ -851,7 +897,16 @@ export const AdminScheduleManagerPage: React.FC = () => {
       <div className={cn('rounded-2xl border p-4 space-y-3', panel)}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-heading text-base font-bold">Unscheduled / clash queue</h2>
-          <span className={cn('text-[11px]', muted)}>{unplaced.length} not placed</span>
+          <div className="flex items-center gap-2">
+            <span className={cn('text-[11px]', muted)}>{unplaced.length} not placed</span>
+            <button
+              type="button"
+              onClick={openAdd}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#38BDF8]/40 px-2.5 py-1 text-[11px] font-semibold text-[#38BDF8] cursor-pointer"
+            >
+              <Plus className="h-3 w-3" /> Add program
+            </button>
+          </div>
         </div>
         {unplaced.length === 0 && lastRun.length === 0 ? (
           <p className={cn('text-xs', muted)}>Every program in this gateway has a stage and a time.</p>
@@ -875,15 +930,33 @@ export const AdminScheduleManagerPage: React.FC = () => {
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#F4A629]">{reason}</p>
                   </div>
-                  {!noEntries && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {!noEntries && (
+                      <button
+                        type="button"
+                        onClick={() => openPlaceModal(program)}
+                        className="rounded-lg border border-[#F4A629]/60 px-2.5 py-1 text-[11px] font-semibold text-[#F4A629] cursor-pointer"
+                      >
+                        Place it
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => openPlaceModal(program)}
-                      className="rounded-lg border border-[#F4A629]/60 px-2.5 py-1 text-[11px] font-semibold text-[#F4A629] cursor-pointer"
+                      onClick={() => openEdit(program)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] font-semibold cursor-pointer hover:border-current/50"
+                      aria-label={`Edit ${program.title}`}
                     >
-                      Place it
+                      <Pencil className="h-3 w-3" /> Edit
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => deleteProgram(program.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#FF4D2E]/40 px-2 py-1 text-[11px] font-semibold text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+                      aria-label={`Delete ${program.title}`}
+                    >
+                      <Trash2 className="h-3 w-3" /> Delete
+                    </button>
+                  </div>
                 </div>
               )
             })}
@@ -978,8 +1051,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
 
       <Modal
         open={addingOpen}
-        onClose={() => setAddingOpen(false)}
-        title="Add a program"
+        onClose={closeEditor}
+        title={editingId ? 'Edit program' : 'Add a program'}
         subtitle={`${gatewayShort(gateway)} · ${day.dateLabel}`}
         light={light}
         sheetOnMobile
@@ -987,7 +1060,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setAddingOpen(false)}
+              onClick={closeEditor}
               className="rounded-lg border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
             >
               Cancel
@@ -997,7 +1070,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
               onClick={saveNewProgram}
               className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
             >
-              Add program
+              {editingId ? 'Save changes' : 'Add program'}
             </button>
           </div>
         }
@@ -1027,7 +1100,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
               className={cn(field, 'w-full')}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="program-group">
                 Category
@@ -1078,6 +1151,22 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="program-minutes-each">
+                Minutes per contestant
+              </label>
+              <input
+                id="program-minutes-each"
+                type="number"
+                min={1}
+                value={newMinutesEach}
+                onChange={(event) => setNewMinutesEach(Number(event.target.value))}
+                className={cn(field, 'w-full')}
+              />
+              <p className={cn('text-[10px]', muted)}>
+                Length is this times the contestants entered.
+              </p>
             </div>
           </div>
         </div>
