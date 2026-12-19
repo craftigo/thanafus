@@ -16,6 +16,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
 
@@ -848,7 +849,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                     <span className="font-mono text-xs text-[#38BDF8]">({matchedCandidate.chestNumber})</span>
                   </h3>
                   <p className="text-xs text-slate-400 capitalize">
-                    {matchedCandidate.ageCategory} • {colleges.find((c) => c.id === matchedCandidate.collegeId)?.name}
+                    {AGE_CATEGORY_LABELS[matchedCandidate.ageCategory as keyof typeof AGE_CATEGORY_LABELS] ?? 'Outside the cut-off'} • {colleges.find((c) => c.id === matchedCandidate.collegeId)?.name}
                   </p>
                 </div>
               </div>

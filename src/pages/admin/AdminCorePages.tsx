@@ -32,6 +32,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
 import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
 import type { College, EventItem, EventSection, Registration } from '@/types'
 import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
@@ -2100,7 +2101,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                       )}
                     >
                       <span className="min-w-0 truncate">
-                        {p.fullName} • Chest {p.chestNumber} • {p.ageCategory}
+                        {p.fullName} • Chest {p.chestNumber} • {AGE_CATEGORY_LABELS[p.ageCategory as keyof typeof AGE_CATEGORY_LABELS] ?? 'Outside the cut-off'}
                       </span>
                       <span className="shrink-0 font-semibold">{selected ? 'Selected' : 'Add'}</span>
                     </button>

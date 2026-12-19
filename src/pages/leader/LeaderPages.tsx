@@ -310,7 +310,7 @@ const categoryLabelFor = (category: AgeCategory): string =>
         ? 'Kids'
         : category === 'sub_junior'
           ? 'Sub Junior'
-          : 'General'
+          : 'Outside the cut-off'
 
 export const LeaderParticipantsPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -573,6 +573,10 @@ export const LeaderParticipantsPage: React.FC = () => {
         </div>
       )}
 
+      <p className={cn(softCard, 'px-4 py-2.5 text-[11px] leading-relaxed opacity-75')}>
+        Category comes from the date of birth, not from a choice: {ageRangeSummary()}.
+      </p>
+
       {myRoster.length === 0 ? (
         <div className={cn(softCard, 'flex flex-col items-center gap-2 px-4 py-10 text-center')}>
           <Users className="h-6 w-6 text-[#F4A629]" />
@@ -614,7 +618,8 @@ export const LeaderParticipantsPage: React.FC = () => {
                     {p.chestNumber}
                   </span>
                   <span className="text-[11px] opacity-60">
-                    {categoryLabelFor(p.ageCategory)} • {p.gender}
+                    {categoryLabelFor(p.ageCategory)}
+                    {p.dob ? ` (born ${p.dob})` : ''} • {p.gender}
                   </span>
                 </div>
               </div>

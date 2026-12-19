@@ -14,6 +14,7 @@ import {
 } from '@/lib/scheduleEngine'
 import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
+import { categoryFromDob } from '@/config/ageCategories'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PROGRAMS, dedupePrograms, programDedupeKey } from '@/data/mock/schedulePrograms'
 import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
@@ -275,6 +276,17 @@ interface FestState {
   // Reset
   resetDemoData: () => void
   clearAllEventData: () => Promise<boolean>
+}
+
+/**
+ * A participant's category follows their date of birth, never a hand-picked value:
+ * every roster that arrives from storage or the shared row is re-filed on load.
+ */
+function refileCategories<T extends { dob?: string; ageCategory?: string }>(list: T[]): T[] {
+  return list.map((person) => {
+    const derived = person.dob ? categoryFromDob(person.dob) : null
+    return derived && person.ageCategory !== derived ? { ...person, ageCategory: derived } : person
+  })
 }
 
 function recalculateColleges(colleges: College[], scores: ScoreEntry[], penalties: Penalty[], events: EventItem[]): College[] {
@@ -1614,9 +1626,11 @@ export const useFestStore = create<FestState>()(
         })
 
         // Anything deleted in this browser stays deleted, whatever the saved copy says.
-        const savedParticipants = withoutDeleted(
-          (persisted.participants as FestState['participants']) ?? currentState.participants,
-          'participants',
+        const savedParticipants = refileCategories(
+          withoutDeleted(
+            (persisted.participants as FestState['participants']) ?? currentState.participants,
+            'participants',
+          ),
         )
         // A list that was added twice collapses to one program per slot on load.
         const savedPrograms = dedupePrograms(
@@ -1725,7 +1739,11 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...(Array.isArray(snapshot.announcements) ? { announcements: snapshot.announcements as Announcement[] } : {}),
             ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
             ...(Array.isArray(snapshot.participants) && snapshot.participants.length > 0
-              ? { participants: withoutDeleted(snapshot.participants as Participant[], 'participants') }
+              ? {
+                  participants: refileCategories(
+                    withoutDeleted(snapshot.participants as Participant[], 'participants'),
+                  ),
+                }
               : {}),
             ...(Array.isArray(snapshot.scores) && snapshot.scores.length > 0 ? { scores: snapshot.scores as ScoreEntry[] } : {}),
             ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),
