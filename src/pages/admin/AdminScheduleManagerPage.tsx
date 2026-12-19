@@ -45,6 +45,7 @@ import {
 import { downloadCsv, columnIndex, parseCsv } from '@/lib/csv'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { contestantCounts, entriesByProgram } from '@/utils/contestants'
+import { programDedupeKey } from '@/data/mock/schedulePrograms'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import type { FestProgram, ProgramCategoryGroup, ProgramStatus, ProgramType } from '@/types'
@@ -62,6 +63,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const settings = useFestStore((s) => s.scheduleSettings)
   const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
   const autoSchedulePrograms = useFestStore((s) => s.autoSchedulePrograms)
+  const copyGatewayPrograms = useFestStore((s) => s.copyGatewayPrograms)
   const moveProgram = useFestStore((s) => s.moveProgram)
   const updateProgram = useFestStore((s) => s.updateProgram)
   const deleteProgram = useFestStore((s) => s.deleteProgram)
@@ -92,6 +94,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const [wizardOpen, setWizardOpen] = useState(false)
   const [draft, setDraft] = useState<ScheduleSettings>(settings)
   const [importNote, setImportNote] = useState('')
+  const [copyOpen, setCopyOpen] = useState(false)
 
   const openSettings = () => {
     setDraft({
@@ -751,6 +754,16 @@ export const AdminScheduleManagerPage: React.FC = () => {
         >
           <Plus className="h-4 w-4" /> Add program
         </button>
+        <button
+          type="button"
+          onClick={() => setCopyOpen(true)}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <ArrowRight className="h-4 w-4" /> Copy day to
+        </button>
       </div>
 
       {importNote && (
@@ -1075,6 +1088,45 @@ export const AdminScheduleManagerPage: React.FC = () => {
       )}
 
       <Modal
+        open={copyOpen}
+        onClose={() => setCopyOpen(false)}
+        title={`Copy ${gatewayShort(gateway)} items to another day`}
+        subtitle="Only the items missing on the other day are added; nothing is duplicated and nothing is scheduled."
+        light={light}
+      >
+        <div className="space-y-3">
+          {GATEWAYS.filter((each) => each !== gateway).map((each) => {
+            const target = programs.filter((program) => program.gateway === each)
+            const have = new Set(target.map(programDedupeKey))
+            const missing = gatewayPrograms.filter((program) => !have.has(programDedupeKey(program))).length
+            const collegesHere = colleges.filter((college) => (college.district ?? '') === each).length
+            return (
+              <div key={each} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-current/15 p-3">
+                <div>
+                  <p className="text-sm font-semibold">{gatewayShort(each)}</p>
+                  <p className="text-[11px] opacity-65">
+                    {target.length} programs · {collegesHere} colleges · {missing} to add
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const added = copyGatewayPrograms(gateway, each)
+                    setCopyOpen(false)
+                    if (added > 0) setImportNote(`${added} items copied to ${gatewayShort(each)}. Place them with Auto-Schedule Day.`)
+                  }}
+                  disabled={missing === 0}
+                  className="rounded-lg bg-[#38BDF8] px-3 py-1.5 text-xs font-bold text-[#090D1F] cursor-pointer disabled:opacity-40"
+                >
+                  {missing === 0 ? 'Already complete' : `Add ${missing}`}
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      </Modal>
+
+      <Modal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         title="Schedule settings"
@@ -1137,6 +1189,15 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   aria-label={`${gatewayShort(each)} ends at`}
                   className={field}
                 />
+                <span
+                  className={cn(
+                    'rounded-lg border border-current/15 px-2 py-1 text-[11px] font-semibold',
+                    muted,
+                  )}
+                  title="Colleges whose gateway is this day. Set on each college in Colleges."
+                >
+                  {colleges.filter((college) => (college.district ?? '') === each).length} colleges
+                </span>
               </div>
             ))}
           </div>

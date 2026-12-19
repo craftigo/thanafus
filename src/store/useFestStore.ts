@@ -246,6 +246,8 @@ interface FestState {
     unscheduled: UnscheduledProgram[]
   }
   setGatewayProgramStatus: (gateway: string, status: ProgramStatus) => number
+  /** Put every item of one gateway day onto another day, skipping what is there. */
+  copyGatewayPrograms: (fromGateway: string, toGateway: string) => number
   setScheduleSettings: (settings: ScheduleSettings) => void
 
   // Judging & Scoring
@@ -926,6 +928,44 @@ export const useFestStore = create<FestState>()(
           ),
           toastMessage: 'Program unpinned',
         })),
+
+      copyGatewayPrograms: (fromGateway, toGateway) => {
+        const state = get()
+        if (fromGateway === toGateway) return 0
+        const source = state.programs.filter((program) => program.gateway === fromGateway)
+        const target = state.programs.filter((program) => program.gateway === toGateway)
+        const have = new Set(target.map(programDedupeKey))
+        const targetColleges = state.colleges
+          .filter((college) => (college.district ?? '') === toGateway)
+          .map((college) => ({ name: college.shortName, id: college.id }))
+        const additions: FestProgram[] = []
+        source.forEach((program, index) => {
+          if (have.has(programDedupeKey(program))) return
+          const college = targetColleges.length > 0 ? targetColleges[index % targetColleges.length] : undefined
+          additions.push({
+            ...program,
+            id: `prog-${toGateway.replace(/\W+/g, '').toLowerCase()}-${program.eventId ?? index}-${Date.now()}-${index}`,
+            gateway: toGateway,
+            collegeName: college?.name ?? program.collegeName,
+            collegeId: college?.id ?? program.collegeId,
+            // A copied item starts unscheduled: the day is his to plan.
+            placement: null,
+            pinnedSlot: null,
+            isLocked: false,
+            status: 'Draft',
+            sequence: undefined,
+          })
+        })
+        if (additions.length === 0) {
+          set({ toastMessage: 'That day already has every item from this day' })
+          return 0
+        }
+        set({
+          programs: [...state.programs, ...additions],
+          toastMessage: `${additions.length} items copied to ${gatewayShort(toGateway)}`,
+        })
+        return additions.length
+      },
 
       autoSchedulePrograms: (gateway) => {
         const state = get()
