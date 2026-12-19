@@ -1916,7 +1916,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             : {}),
           ...(Array.isArray(remote.schedule) ? { schedule: remote.schedule as ScheduleSlot[] } : {}),
           ...(Array.isArray(remote.programs) && remote.programs.length > 0
-            ? { programs: remote.programs as FestProgram[] }
+            ? { programs: dedupePrograms(remote.programs as FestProgram[]).programs }
             : {}),
           ...(remote.scheduleSettings
             ? { scheduleSettings: normaliseSettings(remote.scheduleSettings as ScheduleSettings) }
