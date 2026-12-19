@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { entryQuotaOf } from '@/utils/entryQuota'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
@@ -55,6 +56,9 @@ export const LeaderDashboardPage: React.FC = () => {
   }
   const myParticipants = participants.filter((p) => p.collegeId === college.id)
   const myRegs = registrations.filter((r) => r.collegeId === college.id)
+  // A college read from the public view of the board carries no quota, so fall back to
+  // the festival's standard 45 entries instead of printing "undefined" next to the count.
+  const entryQuota = entryQuotaOf(college)
 
   // Rank is gateway-wise: the leader is ranked only against the colleges competing in their gateway.
   const myGateway = collegeGateway(college)
@@ -119,7 +123,7 @@ export const LeaderDashboardPage: React.FC = () => {
           },
           { label: 'Total Points', val: college.totalPoints, badge: 'Net Score', to: '/leaderboard', color: '#F5A623' },
           { label: 'Participants', val: myParticipants.length, badge: 'Roster', to: '/leader/participants', color: '#FFFFFF' },
-          { label: 'Event Entries', val: `${myRegs.length}/${college.entryLimit}`, badge: 'Quota', to: '/leader/register', color: '#E85432' },
+          { label: 'Event Entries', val: `${myRegs.length}/${entryQuota}`, badge: 'Quota', to: '/leader/register', color: '#E85432' },
         ].map((kpi, idx) => (
           <motion.div
             key={kpi.label}
@@ -168,11 +172,11 @@ export const LeaderDashboardPage: React.FC = () => {
         <div className={cn(card, 'lg:col-span-7 space-y-3')}>
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold">Entry Quota Progress</h2>
-            <span className="text-xs text-[#38BDF8] font-bold">{myRegs.length} / {college.entryLimit} Used</span>
+            <span className="text-xs text-[#38BDF8] font-bold">{myRegs.length} / {entryQuota} Used</span>
           </div>
           <div className="grid grid-cols-12 gap-1.5 pt-2">
             {Array.from({ length: 12 }).map((_, i) => {
-              const pct = college.entryLimit > 0 ? (myRegs.length / college.entryLimit) * 12 : 0
+              const pct = entryQuota > 0 ? Math.min(12, (myRegs.length / entryQuota) * 12) : 0
               return (
                 <div
                   key={i}
