@@ -16,7 +16,7 @@ import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/ga
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { categoryFromDob } from '@/config/ageCategories'
 import { INITIAL_EVENTS } from '@/data/mock/events'
-import { INITIAL_PROGRAMS, dedupePrograms, programDedupeKey } from '@/data/mock/schedulePrograms'
+import { INITIAL_PROGRAMS, dedupePrograms, programDedupeKey, programIdentity } from '@/data/mock/schedulePrograms'
 import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
@@ -934,13 +934,13 @@ export const useFestStore = create<FestState>()(
         if (fromGateway === toGateway) return 0
         const source = state.programs.filter((program) => program.gateway === fromGateway)
         const target = state.programs.filter((program) => program.gateway === toGateway)
-        const have = new Set(target.map(programDedupeKey))
+        const have = new Set(target.map(programIdentity))
         const targetColleges = state.colleges
           .filter((college) => (college.district ?? '') === toGateway)
           .map((college) => ({ name: college.shortName, id: college.id }))
         const additions: FestProgram[] = []
         source.forEach((program, index) => {
-          if (have.has(programDedupeKey(program))) return
+          if (have.has(programIdentity(program))) return
           const college = targetColleges.length > 0 ? targetColleges[index % targetColleges.length] : undefined
           additions.push({
             ...program,

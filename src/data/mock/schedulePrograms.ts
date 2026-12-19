@@ -125,3 +125,8 @@ export const dedupePrograms = (
     })
   return { programs: kept, removed: programs.length - kept.length }
 }
+
+/** What a program is on its own day: the item it carries. Two rows with the same
+ *  identity on the same gateway are the same program; across days they are not. */
+export const programIdentity = (program: FestProgram): string =>
+  program.eventId ? `ev:${program.eventId}` : `t:${program.title.trim().toLowerCase()}|${program.collegeName}`

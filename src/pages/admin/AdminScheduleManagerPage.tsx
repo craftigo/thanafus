@@ -45,7 +45,7 @@ import {
 import { downloadCsv, columnIndex, parseCsv } from '@/lib/csv'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { contestantCounts, entriesByProgram } from '@/utils/contestants'
-import { programDedupeKey } from '@/data/mock/schedulePrograms'
+import { programIdentity } from '@/data/mock/schedulePrograms'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import type { FestProgram, ProgramCategoryGroup, ProgramStatus, ProgramType } from '@/types'
@@ -1097,8 +1097,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
         <div className="space-y-3">
           {GATEWAYS.filter((each) => each !== gateway).map((each) => {
             const target = programs.filter((program) => program.gateway === each)
-            const have = new Set(target.map(programDedupeKey))
-            const missing = gatewayPrograms.filter((program) => !have.has(programDedupeKey(program))).length
+            const have = new Set(target.map(programIdentity))
+            const missing = gatewayPrograms.filter((program) => !have.has(programIdentity(program))).length
             const collegesHere = colleges.filter((college) => (college.district ?? '') === each).length
             return (
               <div key={each} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-current/15 p-3">
