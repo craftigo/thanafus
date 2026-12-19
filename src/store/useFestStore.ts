@@ -248,6 +248,8 @@ interface FestState {
   setGatewayProgramStatus: (gateway: string, status: ProgramStatus) => number
   /** Put every item of one gateway day onto another day, skipping what is there. */
   copyGatewayPrograms: (fromGateway: string, toGateway: string) => number
+  /** Drop duplicate copies of a program on a day, keeping the copy that carries work. */
+  tidyProgramList: () => number
   setScheduleSettings: (settings: ScheduleSettings) => void
 
   // Judging & Scoring
@@ -965,6 +967,17 @@ export const useFestStore = create<FestState>()(
           toastMessage: `${additions.length} items copied to ${gatewayShort(toGateway)}`,
         })
         return additions.length
+      },
+
+      tidyProgramList: () => {
+        const state = get()
+        const cleaned = dedupePrograms(state.programs)
+        if (cleaned.removed === 0) return 0
+        set({
+          programs: cleaned.programs,
+          toastMessage: `${cleaned.removed} duplicate program${cleaned.removed === 1 ? '' : 's'} removed`,
+        })
+        return cleaned.removed
       },
 
       autoSchedulePrograms: (gateway) => {

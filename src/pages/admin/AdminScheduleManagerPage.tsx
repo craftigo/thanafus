@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -64,6 +64,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const setScheduleSettings = useFestStore((s) => s.setScheduleSettings)
   const autoSchedulePrograms = useFestStore((s) => s.autoSchedulePrograms)
   const copyGatewayPrograms = useFestStore((s) => s.copyGatewayPrograms)
+  const tidyProgramList = useFestStore((s) => s.tidyProgramList)
   const moveProgram = useFestStore((s) => s.moveProgram)
   const updateProgram = useFestStore((s) => s.updateProgram)
   const deleteProgram = useFestStore((s) => s.deleteProgram)
@@ -95,6 +96,10 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const [draft, setDraft] = useState<ScheduleSettings>(settings)
   const [importNote, setImportNote] = useState('')
   const [copyOpen, setCopyOpen] = useState(false)
+  useEffect(() => {
+    tidyProgramList()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const openSettings = () => {
     setDraft({
