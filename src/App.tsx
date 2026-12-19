@@ -1,8 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { isLocalHostEnvironment } from '@/utils/hostGuard'
-import { supabase } from '@/utils/supabase'
-import { checkRenderBackendHealth } from '@/lib/api'
 import { syncFestStateFromSupabase } from '@/store/useFestStore'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
@@ -118,22 +116,6 @@ export function App() {
         syncFestStateFromSupabase()
       }
     }, 12000)
-
-    checkRenderBackendHealth().then((health) => {
-      if (health?.ok && import.meta.env.DEV) {
-        console.info('[Render API] Connected:', health)
-      }
-    })
-    if (supabase) {
-      supabase
-        .from('colleges')
-        .select('id', { count: 'exact', head: true })
-        .then(({ error }) => {
-          if (error && import.meta.env.DEV) {
-            console.info('[Supabase] Connected (run supabase/schema.sql if tables are not created yet):', error.message)
-          }
-        })
-    }
 
     return () => clearInterval(interval)
   }, [])

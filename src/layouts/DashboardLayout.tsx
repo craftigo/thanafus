@@ -42,6 +42,7 @@ import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
 import { isLocalHostEnvironment } from '@/utils/hostGuard'
+import { SyncNotice } from '@/components/ui/SyncNotice'
 import { cn } from '@/utils/cn'
 
 interface NavItem {
@@ -343,6 +344,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          <SyncNotice light={light} />
           <AnimatePresence mode="wait">
             <motion.div
               key={pathname}
