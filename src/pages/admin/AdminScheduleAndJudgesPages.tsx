@@ -5,7 +5,7 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities'
 import { AlertTriangle, CalendarClock, CheckCircle2, FileDown, GripVertical, Lock, Mail, Pencil, Phone, Plus, Shield, Trash2, User } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
-import { adminSetJudgePassword } from '@/lib/supabaseAuth'
+import { adminSetJudgeCredential, adminSetJudgePassword } from '@/lib/supabaseAuth'
 import type { ScheduleSlot } from '@/types'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
@@ -980,6 +980,7 @@ export const AdminJudgesPage: React.FC = () => {
   const addJudge = useFestStore((s) => s.addJudge)
   const updateJudge = useFestStore((s) => s.updateJudge)
   const deleteJudge = useFestStore((s) => s.deleteJudge)
+  const showToast = useFestStore((s) => s.showToast)
 
   const [editingId, setEditingId] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -1015,12 +1016,25 @@ export const AdminJudgesPage: React.FC = () => {
       }
       setEditingId(null)
     } else {
-      addJudge({
+      const created = addJudge({
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
         password: password.trim(),
       })
+      // A judge signs in with the database credential, not the local list, so the
+      // account is only real once these two calls succeed.
+      void (async () => {
+        const stored = await adminSetJudgeCredential(created.id, created.email ?? '', password.trim())
+        const authSet = await adminSetJudgePassword(created.id, password.trim())
+        if (!stored || !authSet) {
+          showToast(
+            'Judge added, but the database has no login user for this judge yet. Create one in Supabase Auth, then set the password again.',
+          )
+        } else {
+          showToast('Judge can sign in with that email and password')
+        }
+      })()
     }
     setName('')
     setEmail('')

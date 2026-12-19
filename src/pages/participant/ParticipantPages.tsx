@@ -9,8 +9,18 @@ export const ParticipantDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const participants = useFestStore((s) => s.participants)
   const colleges = useFestStore((s) => s.colleges)
-  const person = participants[0]
+  const lockedParticipantId = useFestStore((s) => s.lockedParticipantId)
+  const registrations = useFestStore((s) => s.registrations)
+  const events = useFestStore((s) => s.events)
+  const person =
+    participants.find((each) => each.id === lockedParticipantId) ?? participants[0]
   const college = person ? colleges.find((c) => c.id === person.collegeId) : undefined
+  const myRegistrations = person
+    ? registrations.filter((entry) => entry.participantIds.includes(person.id))
+    : []
+  const myEvents = myRegistrations
+    .map((entry) => events.find((each) => each.id === entry.eventId))
+    .filter((each): each is NonNullable<typeof each> => Boolean(each))
 
   if (!person) {
     return (
@@ -29,6 +39,24 @@ export const ParticipantDashboardPage: React.FC = () => {
       <div>
         <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#38BDF8]">THANAFUS 7.0 Candidate Portal</p>
         <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">Welcome, {person.fullName}</h1>
+      </div>
+
+      <div className={cn('rounded-3xl border p-6 space-y-3', light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/90 border-white/10')}>
+        <p className="text-xs font-bold uppercase tracking-widest opacity-60">My entries</p>
+        {myEvents.length === 0 ? (
+          <p className="text-xs opacity-70">
+            No entries yet. Your college leader adds you to an item; it appears here once it is entered.
+          </p>
+        ) : (
+          <ul className="space-y-1.5">
+            {myEvents.map((ev) => (
+              <li key={ev.id} className="text-sm">
+                <span className="font-mono text-xs text-[#38BDF8]">{ev.code}</span> {ev.title}
+                <span className="text-xs opacity-60"> · Day {ev.day} · {ev.timeSlot}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className={cn('rounded-3xl border p-6 flex flex-wrap items-center justify-between gap-6', light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/90 border-white/10')}>
@@ -52,13 +80,28 @@ export const ParticipantDashboardPage: React.FC = () => {
 export const ParticipantSchedulePage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const events = useFestStore((s) => s.events)
+  const participants = useFestStore((s) => s.participants)
+  const registrations = useFestStore((s) => s.registrations)
+  const lockedParticipantId = useFestStore((s) => s.lockedParticipantId)
+  const me = participants.find((each) => each.id === lockedParticipantId)
+  const mine = me
+    ? new Set(
+        registrations
+          .filter((entry) => entry.participantIds.includes(me.id))
+          .map((entry) => entry.eventId),
+      )
+    : new Set<string>()
+  const shown = me ? events.filter((ev) => mine.has(ev.id)) : events.slice(0, 6)
   return (
     <div className="space-y-5">
       <h1 className="font-heading text-2xl font-extrabold flex items-center gap-2">
         <Calendar className="w-5 h-5 text-[#38BDF8]" /> Schedule &amp; Results
       </h1>
       <div className="space-y-3">
-        {events.slice(0, 6).map((ev) => (
+        {shown.length === 0 && (
+          <p className="text-xs opacity-70">No items entered yet, so there is nothing scheduled for you.</p>
+        )}
+        {shown.map((ev) => (
           <div key={ev.id} className={cn('rounded-2xl border p-4 flex justify-between items-center', light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/90 border-white/10')}>
             <div>
               <p className="font-semibold text-sm">{ev.code} — {ev.title}</p>

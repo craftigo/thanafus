@@ -124,6 +124,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const setRole = useFestStore((s) => s.setRole)
   const authenticatedRole = useFestStore((s) => s.authenticatedRole)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
+  const lockedParticipantId = useFestStore((s) => s.lockedParticipantId)
   const logoutSession = useFestStore((s) => s.logoutSession)
   const announcements = useFestStore((s) => s.announcements)
 
@@ -148,12 +149,16 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
       navigate('/leader', { replace: true })
       return
     }
+    if (lockedParticipantId && role !== 'participant') {
+      navigate('/participant', { replace: true })
+      return
+    }
     if (authenticatedRole !== 'super_admin' && role !== authenticatedRole) {
       navigate(ROLE_LABELS[authenticatedRole].home, { replace: true })
       return
     }
     setRole(role)
-  }, [role, setRole, authenticatedRole, lockedCollegeSession, navigate])
+  }, [role, setRole, authenticatedRole, lockedCollegeSession, lockedParticipantId, navigate])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

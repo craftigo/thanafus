@@ -116,6 +116,9 @@ interface FestState {
   authenticatedUsername: string | null
   currentCollegeId: string
   lockedCollegeSession: string | null
+  lockedParticipantId: string | null
+  /** One shared code the media team signs in with; the admin sets it. */
+  mediaAccessCode: string
   currentJudgeId: string
   currentParticipantId: string
   dashboardTheme: 'dark' | 'light'
@@ -161,6 +164,9 @@ interface FestState {
   loginAdminSession: (username: string) => void
   loginCollegeSession: (collegeId: string) => void
   loginJudgeSession: (judgeId: string, username: string) => void
+  loginMediaSession: (name: string) => void
+  loginParticipantSession: (participantId: string) => void
+  setMediaAccessCode: (code: string) => void
   logoutCollegeSession: () => void
   logoutSession: () => void
   setCurrentJudge: (judgeId: string) => void
@@ -337,6 +343,8 @@ const getInitialState = () => ({
   authenticatedUsername: null as string | null,
   currentCollegeId: 'col-1',
   lockedCollegeSession: null as string | null,
+  lockedParticipantId: null as string | null,
+  mediaAccessCode: '',
   currentJudgeId: 'jdg-1',
   currentParticipantId: 'part-1',
   dashboardTheme: 'dark' as const,
@@ -423,6 +431,27 @@ export const useFestStore = create<FestState>()(
           currentJudgeId: judgeId,
           currentRole: 'judge',
         }),
+      loginMediaSession: (name) =>
+        set({
+          authenticatedRole: 'media_team',
+          authenticatedUsername: name || 'Media Team',
+          lockedCollegeSession: null,
+          currentRole: 'media_team',
+        }),
+      loginParticipantSession: (participantId) =>
+        set((state) => {
+          const person = state.participants.find((each) => each.id === participantId)
+          return {
+            authenticatedRole: 'participant',
+            authenticatedUsername: person?.chestNumber || person?.fullName || participantId,
+            lockedCollegeSession: null,
+            lockedParticipantId: participantId,
+            currentParticipantId: participantId,
+            currentRole: 'participant',
+          }
+        }),
+      setMediaAccessCode: (code) =>
+        set({ mediaAccessCode: code.trim(), toastMessage: code.trim() ? 'Media team code saved' : 'Media team code cleared' }),
       logoutCollegeSession: () =>
         set({
           authenticatedRole: null,
@@ -435,6 +464,7 @@ export const useFestStore = create<FestState>()(
           authenticatedRole: null,
           authenticatedUsername: null,
           lockedCollegeSession: null,
+          lockedParticipantId: null,
           toastMessage: 'Signed out successfully',
         }),
       setCurrentJudge: (judgeId) => set({ currentJudgeId: judgeId }),
@@ -445,7 +475,6 @@ export const useFestStore = create<FestState>()(
           name: input.name.trim(),
           email: input.email.trim(),
           phone: input.phone.trim(),
-          password: input.password,
           specialty: 'music',
           affiliation: 'Official Adjudication Panel',
           available: true,
@@ -1633,6 +1662,8 @@ export const useFestStore = create<FestState>()(
         authenticatedUsername: state.authenticatedUsername,
         currentCollegeId: state.currentCollegeId,
         lockedCollegeSession: state.lockedCollegeSession,
+        lockedParticipantId: state.lockedParticipantId,
+        mediaAccessCode: state.mediaAccessCode,
         currentJudgeId: state.currentJudgeId,
         dashboardTheme: state.dashboardTheme,
         registrationOpen: state.registrationOpen,
@@ -1759,6 +1790,7 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     incidents: state.incidents,
     participationLimits: state.participationLimits,
     registrationOpen: state.registrationOpen,
+    mediaAccessCode: state.mediaAccessCode,
   }
 }
 

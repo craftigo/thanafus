@@ -45,6 +45,10 @@ export const DemoLoginPage: React.FC = () => {
   const loginAdminSession = useFestStore((s) => s.loginAdminSession)
   const loginCollegeSession = useFestStore((s) => s.loginCollegeSession)
   const loginJudgeSession = useFestStore((s) => s.loginJudgeSession)
+  const loginMediaSession = useFestStore((s) => s.loginMediaSession)
+  const loginParticipantSession = useFestStore((s) => s.loginParticipantSession)
+  const mediaAccessCode = useFestStore((s) => s.mediaAccessCode)
+  const participants = useFestStore((s) => s.participants)
   const logoutSession = useFestStore((s) => s.logoutSession)
   const requestPasswordReset = useFestStore((s) => s.requestPasswordReset)
   const showToast = useFestStore((s) => s.showToast)
@@ -81,6 +85,31 @@ export const DemoLoginPage: React.FC = () => {
 
     if (!cleanInput || !cleanPass) {
       setLoginError('Please enter your username/email and password.')
+      return
+    }
+
+    // Media team and participants never need a database account: the media code and a
+    // chest number plus college code are checked here, before anything else runs.
+    // 4. Media team: the shared code the admin sets in Users & Roles.
+    if (mediaAccessCode && cleanInput.toLowerCase() === 'media' && cleanPass === mediaAccessCode) {
+      setLoginError(null)
+      loginMediaSession('Media Team')
+      showToast('Signed in as Media Team')
+      navigate('/media')
+      return
+    }
+
+    // 5. Participant: chest number plus the college code, so a student never needs
+    //    an account of their own. The leader enters them; this only opens their card.
+    const person = participants.find(
+      (each) => each.chestNumber.trim().toUpperCase() === cleanInput.toUpperCase(),
+    )
+    const ownCollege = person ? colleges.find((c) => c.id === person.collegeId) : undefined
+    if (person && ownCollege && (ownCollege.code ?? '').trim().toUpperCase() === cleanPass.toUpperCase()) {
+      setLoginError(null)
+      loginParticipantSession(person.id)
+      showToast(`Signed in as ${person.fullName} (Chest ${person.chestNumber})`)
+      navigate('/participant')
       return
     }
 
@@ -373,6 +402,13 @@ export const DemoLoginPage: React.FC = () => {
             </h1>
             <p className="text-xs text-slate-400">
               THANAFUS 7.0 • Enter your official username or email and password
+            </p>
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              Admin: <span className="text-slate-300">admin</span> and your password.
+              College leader: <span className="text-slate-300">DSAHFZ001</span> and your password.
+              Judge: your email and password.
+              Media team: <span className="text-slate-300">media</span> and the team code.
+              Participant: your chest number and your college code.
             </p>
           </div>
 

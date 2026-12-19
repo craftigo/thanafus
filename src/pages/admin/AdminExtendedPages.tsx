@@ -14,6 +14,9 @@ export const AdminUsersPage: React.FC = () => {
   const addUser = useFestStore((s) => s.addUser)
   const toggleUserStatus = useFestStore((s) => s.toggleUserStatus)
   const showToast = useFestStore((s) => s.showToast)
+  const mediaAccessCode = useFestStore((s) => s.mediaAccessCode)
+  const setMediaAccessCode = useFestStore((s) => s.setMediaAccessCode)
+  const [codeDraft, setCodeDraft] = useState(mediaAccessCode)
 
   const [query, setQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState<'all' | DemoRole>('all')
@@ -55,6 +58,45 @@ export const AdminUsersPage: React.FC = () => {
         >
           <Plus className="w-4 h-4" /> Create User
         </button>
+      </div>
+
+      <div className="rounded-2xl border border-current/15 p-4 space-y-3">
+        <div>
+          <h2 className="text-sm font-bold">Media team sign-in</h2>
+          <p className="text-[11px] opacity-70 mt-0.5">
+            The media team signs in on the login page with the username <span className="font-mono">media</span> and
+            this code. Leave it empty and the media login stays closed.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={codeDraft}
+            onChange={(e) => setCodeDraft(e.target.value)}
+            placeholder="Media team code"
+            className="w-full max-w-xs rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setMediaAccessCode(codeDraft)}
+            className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-bold cursor-pointer"
+          >
+            Save code
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCodeDraft('')
+              setMediaAccessCode('')
+            }}
+            className="rounded-xl border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
+          >
+            Clear
+          </button>
+          <span className="text-[11px] opacity-60">
+            {mediaAccessCode ? 'A code is set.' : 'No code set - media login is closed.'}
+          </span>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3">
