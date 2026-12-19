@@ -24,10 +24,15 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
       })
     }
     check()
-    const timer = window.setInterval(check, 15000)
+    const timer = window.setInterval(check, 5000)
+    // Coming back to the tab, or just having signed in, should clear the notice at once.
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
     return () => {
       alive = false
       window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
     }
   }, [])
 

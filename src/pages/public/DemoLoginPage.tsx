@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -16,7 +16,7 @@ import {
 import { useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
+import { hasSupabaseSession, signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 
 const ADMIN_USERNAME = 'admin'
@@ -52,6 +52,29 @@ export const DemoLoginPage: React.FC = () => {
   const logoutSession = useFestStore((s) => s.logoutSession)
   const requestPasswordReset = useFestStore((s) => s.requestPasswordReset)
   const showToast = useFestStore((s) => s.showToast)
+
+  // A role kept in this browser is not a sign-in. The page must know whether the
+  // shared database is actually reachable before it offers "Open Dashboard", because
+  // that dashboard would only show this browser's own saved copy.
+  const [sharedSession, setSharedSession] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setSharedSession(false)
+      return
+    }
+    let alive = true
+    const check = () => {
+      hasSupabaseSession().then((ok) => {
+        if (alive) setSharedSession(ok)
+      })
+    }
+    check()
+    const timer = window.setInterval(check, 5000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
 
   const [deviceId] = useState(() => getDeviceId())
   const [dismissedNotifIds, setDismissedNotifIds] = useState<string[]>([])
@@ -235,6 +258,10 @@ export const DemoLoginPage: React.FC = () => {
               ? '/coordinator'
               : '/participant'
 
+  // A local role with no shared session: the dashboard would show this browser's own
+  // copy, so the page asks for the real sign-in instead of offering it.
+  const localOnly = Boolean(authenticatedRole) && isSupabaseConfigured && sharedSession === false
+
   return (
     <section className="relative min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-[#070D1F]">
       <div
@@ -245,7 +272,7 @@ export const DemoLoginPage: React.FC = () => {
         }}
       />
 
-      {authenticatedRole ? (
+      {authenticatedRole && !localOnly ? (
         <div className="relative w-full max-w-md rounded-3xl border border-[#1D9FD8]/30 bg-[#0B1430]/95 p-7 sm:p-8 shadow-2xl space-y-5 text-center">
           <div className="mx-auto w-14 h-14 rounded-full bg-[#1D9FD8]/15 border border-[#1D9FD8]/30 flex items-center justify-center text-[#38BDF8]">
             <ShieldCheck className="w-6 h-6" />
@@ -259,7 +286,7 @@ export const DemoLoginPage: React.FC = () => {
             </h1>
             <p className="text-xs text-slate-400">
               {activeLockedCollege
-                ? `College Leader (${activeLockedCollege.username})`
+                ? `College Leader (${activeLockedCollege.username || activeLockedCollege.code})`
                 : 'THANAFUS 7.0 Official Control Portal'}
             </p>
           </div>
@@ -393,6 +420,21 @@ export const DemoLoginPage: React.FC = () => {
         </div>
       ) : (
         <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#0B1430]/95 p-7 sm:p-9 shadow-2xl space-y-6">
+          {localOnly && (
+            <div className="rounded-2xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3.5 text-[11px] font-semibold leading-relaxed text-[#F4A629] space-y-1.5">
+              <p>
+                This browser is signed out of the shared database, so it is showing its own saved
+                copy. Sign in below to load the live numbers.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate(dashboardRoute)}
+                className="underline underline-offset-2 cursor-pointer"
+              >
+                Continue with this browser's saved copy
+              </button>
+            </div>
+          )}
           <div className="text-center space-y-2">
             <div className="mx-auto w-14 h-14 rounded-full bg-[#1D9FD8]/15 border border-[#1D9FD8]/30 flex items-center justify-center text-[#38BDF8]">
               <ShieldCheck className="w-6 h-6" />

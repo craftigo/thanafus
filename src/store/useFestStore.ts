@@ -422,13 +422,16 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           currentCollegeId: state.lockedCollegeSession ?? collegeId,
         })),
-      loginAdminSession: (username) =>
+      loginAdminSession: (username) => {
         set({
           authenticatedRole: 'super_admin',
           authenticatedUsername: username,
           lockedCollegeSession: null,
           currentRole: 'super_admin',
-        }),
+        })
+        // A fresh sign-in is exactly when the shared row should replace this browser's copy.
+        void syncFestStateFromSupabase()
+      },
       loginCollegeSession: (collegeId) => {
         set((state) => {
           const col = state.colleges.find((c) => c.id === collegeId)
@@ -443,15 +446,19 @@ export const useFestStore = create<FestState>()(
         // Opening the panel puts this college's roster in the shared row, so the
         // admin can read the names on entries that are already registered.
         pushCollegeRoster({ authenticatedRole: 'college_leader', currentCollegeId: collegeId }, get().participants)
+        // Signing in is exactly when the shared copy should replace this browser's own.
+        void syncFestStateFromSupabase()
       },
-      loginJudgeSession: (judgeId, username) =>
+      loginJudgeSession: (judgeId, username) => {
         set({
           authenticatedRole: 'judge',
           authenticatedUsername: username,
           lockedCollegeSession: null,
           currentJudgeId: judgeId,
           currentRole: 'judge',
-        }),
+        })
+        void syncFestStateFromSupabase()
+      },
       loginMediaSession: (name) =>
         set({
           authenticatedRole: 'media_team',
