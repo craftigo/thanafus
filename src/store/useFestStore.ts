@@ -15,6 +15,7 @@ import {
 import { GATEWAYS, collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { categoryFromDob } from '@/config/ageCategories'
+import { saveRosterBackup } from '@/utils/rosterRescue'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PROGRAMS, balanceGatewayPrograms, dedupePrograms, programDedupeKey, programIdentity } from '@/data/mock/schedulePrograms'
 import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
@@ -202,6 +203,8 @@ interface FestState {
       chestNumber?: string
     }
   ) => Participant
+  /** Put students that exist only on this device (or only on old entries) into the roster. */
+  adoptRoster: (rows: Participant[]) => number
   updateParticipant: (id: string, patch: Partial<Participant>) => void
   deleteParticipant: (id: string) => void
   toggleCheckIn: (chestOrId: string) => Participant | null
@@ -558,13 +561,35 @@ export const useFestStore = create<FestState>()(
           participants: nextParticipants,
           toastMessage: `Added ${created.fullName} (${created.chestNumber})`,
         })
+        saveRosterBackup(state.currentCollegeId, nextParticipants)
         pushCollegeRoster(state, nextParticipants)
         return created
+      },
+
+      adoptRoster: (rows) => {
+        const state = get()
+        const byId = new Map(state.participants.map((p) => [p.id, p]))
+        let added = 0
+        rows.forEach((row) => {
+          if (byId.has(row.id)) return
+          byId.set(row.id, row)
+          added += 1
+        })
+        if (added === 0) return 0
+        const nextParticipants = [...byId.values()]
+        set({
+          participants: nextParticipants,
+          toastMessage: `${added} student${added === 1 ? '' : 's'} put on the roster`,
+        })
+        saveRosterBackup(state.currentCollegeId, nextParticipants)
+        pushCollegeRoster(state, nextParticipants)
+        return added
       },
 
       updateParticipant: (id, patch) =>
         set((state) => {
           const nextParticipants = state.participants.map((p) => (p.id === id ? { ...p, ...patch } : p))
+          saveRosterBackup(state.currentCollegeId, nextParticipants)
           pushCollegeRoster(state, nextParticipants)
           return {
             participants: nextParticipants,
@@ -1891,6 +1916,12 @@ export async function syncFestStateFromSupabase(): Promise<void> {
     if (useFestStore.getState().authenticatedRole === 'college_leader') {
       const snapshot = await fetchLeaderSnapshot()
       if (snapshot) {
+        // The shared row replaces this browser's roster. Keep a safety copy first, so a
+        // college that built its roster before the upload existed can still send it.
+        saveRosterBackup(
+          useFestStore.getState().currentCollegeId,
+          useFestStore.getState().participants,
+        )
         isHydratingFromRemote = true
         try {
           useFestStore.setState((prev) => ({

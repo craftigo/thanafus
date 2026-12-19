@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { entryQuotaOf } from '@/utils/entryQuota'
+import { RosterRescue } from '@/components/leader/RosterRescue'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
@@ -346,6 +347,7 @@ export const LeaderParticipantsPage: React.FC = () => {
   const juniorCount = myRoster.filter((p) => p.ageCategory === 'junior').length
   const seniorCount = myRoster.filter((p) => p.ageCategory === 'senior').length
 
+
   const derivedCategory = categoryFromDob(dob)
   const derivedLabel = derivedCategory ? AGE_CATEGORY_LABELS[derivedCategory] : null
 
@@ -576,6 +578,8 @@ export const LeaderParticipantsPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <RosterRescue light={light} />
 
       <p className={cn(softCard, 'px-4 py-2.5 text-[11px] leading-relaxed opacity-75')}>
         Category comes from the date of birth, not from a choice: {ageRangeSummary()}.
