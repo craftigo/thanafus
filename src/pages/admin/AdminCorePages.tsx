@@ -34,7 +34,7 @@ import {
 import { useFestStore } from '@/store/useFestStore'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
 import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
-import type { College, EventItem, EventSection, Registration } from '@/types'
+import type { College, EventItem, EventSection, Participant, Registration } from '@/types'
 import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Modal } from '@/components/ui/Modal'
@@ -45,6 +45,22 @@ import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/ga
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
+
+type EntryPerson = { id: string; fullName: string; chestNumber: string }
+
+/**
+ * Who is on an entry. The shared row carries a college's roster once that college has
+ * opened its panel; an entry made before that carries its own copy of the names.
+ */
+function entryPerson(reg: Registration, pid: string, participants: Participant[]): EntryPerson | null {
+  const roster = participants.find((p) => p.id === pid)
+  if (roster) return { id: roster.id, fullName: roster.fullName, chestNumber: roster.chestNumber }
+  const carried = reg.participants?.find((p) => p.id === pid)
+  if (carried?.fullName) {
+    return { id: carried.id, fullName: carried.fullName, chestNumber: carried.chestNumber ?? '' }
+  }
+  return null
+}
 
 export const AdminDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -1344,10 +1360,10 @@ export const AdminRegistrationsPage: React.FC = () => {
         .map((reg) => {
           const ev = events.find((e) => e.id === reg.eventId)
           const names = reg.participantIds
-            .map((pid) => participants.find((p) => p.id === pid)?.fullName ?? '')
+            .map((pid) => entryPerson(reg, pid, participants)?.fullName ?? '')
             .filter(Boolean)
           const chests = reg.participantIds
-            .map((pid) => participants.find((p) => p.id === pid)?.chestNumber ?? '')
+            .map((pid) => entryPerson(reg, pid, participants)?.chestNumber ?? '')
             .filter(Boolean)
           return [
             row.college.code,
@@ -1413,8 +1429,8 @@ export const AdminRegistrationsPage: React.FC = () => {
             const ev = events.find((e) => e.id === reg.eventId)
             const names = reg.participantIds
               .map((pid) => {
-                const student = participants.find((p) => p.id === pid)
-                return student ? `${student.fullName} (${student.chestNumber})` : ''
+                const person = entryPerson(reg, pid, participants)
+                return person ? `${person.fullName} (${person.chestNumber})` : ''
               })
               .filter(Boolean)
               .join(', ')
@@ -1828,8 +1844,8 @@ export const AdminRegistrationsPage: React.FC = () => {
                         {row.items.map((reg) => {
                           const ev = events.find((e) => e.id === reg.eventId)
                           const regParticipants = reg.participantIds
-                            .map((pid) => participants.find((p) => p.id === pid))
-                            .filter(Boolean)
+                            .map((pid) => entryPerson(reg, pid, participants))
+                            .filter((p): p is EntryPerson => Boolean(p))
                           return (
                             <div
                               key={reg.id}
@@ -1886,7 +1902,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   ))
                                 ) : (
                                   <span className="text-[11px] opacity-60">
-                                    {reg.participantIds.length} participant(s)
+                                    {reg.participantIds.length} participant(s) · name not synced yet
                                   </span>
                                 )}
                               </div>
@@ -1913,8 +1929,8 @@ export const AdminRegistrationsPage: React.FC = () => {
             const col = colleges.find((c) => c.id === reg.collegeId)
             const gw = reg.gateway || col?.district || 'Gateway'
             const regParticipants = reg.participantIds
-              .map((pid) => participants.find((p) => p.id === pid))
-              .filter(Boolean)
+              .map((pid) => entryPerson(reg, pid, participants))
+              .filter((p): p is EntryPerson => Boolean(p))
             return (
               <div
                 key={reg.id}
@@ -1947,7 +1963,9 @@ export const AdminRegistrationsPage: React.FC = () => {
                         </span>
                       ))
                     ) : (
-                      <span className="text-xs opacity-60">{reg.participantIds.length} participant(s)</span>
+                      <span className="text-xs opacity-60">
+                        {reg.participantIds.length} participant(s) · name not synced yet
+                      </span>
                     )}
                   </div>
                 </div>

@@ -131,6 +131,18 @@ export interface Registration {
   submittedAt: string
   adminRemarks?: string
   uploadedFiles: string[]
+  /**
+   * The people on the entry, as they were when it was made. A college's roster
+   * lives in that college's browser, so the entry carries its own copy of the
+   * names for the admin to read.
+   */
+  participants?: RegistrationParticipant[]
+}
+
+export interface RegistrationParticipant {
+  id: string
+  fullName: string
+  chestNumber: string
 }
 
 export interface Venue {

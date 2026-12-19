@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
-import { CLEARED_AT_KEY, addDeletedId, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
+import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants } from '@/lib/supabaseAuth'
+import { CLEARED_AT_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
   DEFAULT_SCHEDULE_SETTINGS,
@@ -65,6 +65,23 @@ import type {
   TaskItem,
   Venue,
 } from '@/types'
+
+/**
+ * A college's roster only ever lived in that college's browser, so an admin could
+ * see an entry but never who was on it. This copies the roster into the shared row
+ * when the college opens its panel and after every roster change. The server merges
+ * it: other colleges are untouched, and nothing is dropped unless the college itself
+ * removed it.
+ */
+function pushCollegeRoster(
+  session: { authenticatedRole: DemoRole | null; currentCollegeId: string },
+  participants: Participant[],
+): void {
+  if (session.authenticatedRole !== 'college_leader') return
+  const roster = participants.filter((p) => p.collegeId === session.currentCollegeId)
+  if (roster.length === 0) return
+  void syncCollegeParticipants(roster, [...loadDeletedIds('participants')])
+}
 
 export interface ScheduleConflict {
   slotId: string
@@ -412,7 +429,7 @@ export const useFestStore = create<FestState>()(
           lockedCollegeSession: null,
           currentRole: 'super_admin',
         }),
-      loginCollegeSession: (collegeId) =>
+      loginCollegeSession: (collegeId) => {
         set((state) => {
           const col = state.colleges.find((c) => c.id === collegeId)
           return {
@@ -422,7 +439,11 @@ export const useFestStore = create<FestState>()(
             currentCollegeId: collegeId,
             currentRole: 'college_leader',
           }
-        }),
+        })
+        // Opening the panel puts this college's roster in the shared row, so the
+        // admin can read the names on entries that are already registered.
+        pushCollegeRoster({ authenticatedRole: 'college_leader', currentCollegeId: collegeId }, get().participants)
+      },
       loginJudgeSession: (judgeId, username) =>
         set({
           authenticatedRole: 'judge',
@@ -525,24 +546,32 @@ export const useFestStore = create<FestState>()(
           avatarSeed,
           individualPoints: 0,
         }
+        const nextParticipants = [created, ...state.participants]
         set({
-          participants: [created, ...state.participants],
+          participants: nextParticipants,
           toastMessage: `Added ${created.fullName} (${created.chestNumber})`,
         })
+        pushCollegeRoster(state, nextParticipants)
         return created
       },
 
       updateParticipant: (id, patch) =>
-        set((state) => ({
-          participants: state.participants.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-          toastMessage: 'Participant profile updated',
-        })),
+        set((state) => {
+          const nextParticipants = state.participants.map((p) => (p.id === id ? { ...p, ...patch } : p))
+          pushCollegeRoster(state, nextParticipants)
+          return {
+            participants: nextParticipants,
+            toastMessage: 'Participant profile updated',
+          }
+        }),
 
       deleteParticipant: (id) =>
         set((state) => {
           addDeletedId('participants', id)
+          const nextParticipants = state.participants.filter((p) => p.id !== id)
+          pushCollegeRoster(state, nextParticipants)
           return {
-            participants: state.participants.filter((p) => p.id !== id),
+            participants: nextParticipants,
             toastMessage: 'Participant removed from the roster',
           }
         }),
@@ -658,8 +687,15 @@ export const useFestStore = create<FestState>()(
         )
         const codeLetter =
           reusedCode ?? `${event.code.slice(0, 1)}${String(state.registrations.length + 11).padStart(2, '0')}`
+        // The names travel with the entry itself, so the admin can read who it is
+        // even on a device that has never held this college's roster.
+        const participantsOnEntry = reg.participantIds
+          .map((pid) => state.participants.find((p) => p.id === pid))
+          .filter((p): p is Participant => Boolean(p))
+          .map((p) => ({ id: p.id, fullName: p.fullName, chestNumber: p.chestNumber }))
         const newReg: Registration = {
           ...reg,
+          ...(participantsOnEntry.length > 0 ? { participants: participantsOnEntry } : {}),
           gateway: reg.gateway || college?.district || 'Gateway 1 · Azhiyur',
           id: `reg-${Date.now()}`,
           codeLetter,

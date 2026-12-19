@@ -123,6 +123,28 @@ export async function submitRegistrationRemote(registration: unknown): Promise<b
   }
 }
 
+/**
+ * A college uploads its own roster into the shared row. The server keeps every
+ * other college's records untouched, never drops a record the college did not
+ * remove, and only accepts rows for the caller's own college.
+ */
+export async function syncCollegeParticipants(
+  participants: unknown[],
+  removed: string[] = [],
+): Promise<boolean> {
+  if (!supabase || !isSupabaseConfigured) return false
+  if (!Array.isArray(participants) || participants.length === 0) return false
+  try {
+    const { error } = await supabase.rpc('sync_college_participants', {
+      p_participants: participants,
+      p_removed: removed,
+    })
+    return !error
+  } catch {
+    return false
+  }
+}
+
 /** Judge submission: adds one score for one of the judge's own events. */
 export async function submitScoreRemote(score: unknown): Promise<boolean> {
   if (!supabase || !isSupabaseConfigured) return false
