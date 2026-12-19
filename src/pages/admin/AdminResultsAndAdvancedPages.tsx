@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Download, Eye, Lock, Pencil, RotateCcw, Save
 import { useFestStore } from '@/store/useFestStore'
 import { collegeGateway, gatewayOrder } from '@/utils/gateways'
 import { downloadCsvFile } from '@/utils/export'
+import { buildTablePdf, downloadBlob } from '@/utils/schedulePdf'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
@@ -745,7 +746,63 @@ export const AdminReportsPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const colleges = useFestStore((s) => s.colleges)
   const certificates = useFestStore((s) => s.certificates)
+  const events = useFestStore((s) => s.events)
+  const scores = useFestStore((s) => s.scores)
+  const participants = useFestStore((s) => s.participants)
+  const registrations = useFestStore((s) => s.registrations)
   const showToast = useFestStore((s) => s.showToast)
+
+  const publishedEvents = events.filter((ev) => ev.resultsPublished)
+  const publishedResults = scores
+    .filter((score) => publishedEvents.some((ev) => ev.id === score.eventId))
+    .map((score) => {
+      const ev = events.find((each) => each.id === score.eventId)
+      const registration = registrations.find((each) => each.id === score.registrationId)
+      const person = registration
+        ? participants.find((each) => registration.participantIds.includes(each.id))
+        : undefined
+      const college = colleges.find((each) => each.id === score.collegeId)
+      return {
+        event: ev ? `${ev.code} ${ev.title}` : score.eventId,
+        position: score.position ? `#${score.position}` : score.grade ? `Grade ${score.grade}` : '-',
+        name: person?.fullName ?? score.codeLetter ?? 'Participant',
+        college: college?.name ?? '',
+        points: String(score.pointsAwarded ?? ''),
+      }
+    })
+
+  const exportResultsPdf = () => {
+    const printedOn = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    const blob = buildTablePdf({
+      title: 'THANAFUS 7.0 - PUBLISHED RESULTS',
+      subtitle: `${publishedEvents.length} published items`,
+      meta: `Printed ${printedOn}`,
+      sections: [
+        {
+          heading: 'Results',
+          emptyNote: 'No item has published results yet. Publish a result in Scoring & Results first.',
+          columns: [
+            { label: 'Item', width: 190 },
+            { label: 'Position', width: 70 },
+            { label: 'Participant', width: 120 },
+            { label: 'College', width: 120 },
+            { label: 'Pts', width: 40 },
+          ],
+          rows: publishedResults.map((row) => [row.event, row.position, row.name, row.college, row.points]),
+        },
+      ],
+    })
+    downloadBlob(blob, 'thanafus-published-results.pdf')
+  }
+
+  const exportCertificatesCsv = () => {
+    downloadCsvFile(
+      'thanafus-issued-certificates.csv',
+      ['Verification code', 'Event', 'Name', 'Position or role', 'Issued'],
+      certificates.map((c) => [c.verificationCode, c.eventTitle, c.recipientName, c.positionOrRole, c.issuedDate]),
+    )
+    showToast(`Exported ${certificates.length} certificate record${certificates.length === 1 ? '' : 's'}`)
+  }
 
   const exportStandingsCsv = () => {
     downloadCsvFile(
@@ -771,7 +828,7 @@ export const AdminReportsPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-bold">Certificates &amp; Reports</h1>
-        <p className="text-xs opacity-70 mt-1">CSV exports download real local data; PDF/Excel previews are simulated for Phase 01.</p>
+        <p className="text-xs opacity-70 mt-1">Every export here reads the live festival data.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <button type="button" onClick={exportStandingsCsv} className="rounded-2xl border border-[#38BDF8]/30 bg-[#38BDF8]/15 p-5 text-left hover:bg-[#38BDF8]/25 cursor-pointer">
@@ -779,14 +836,14 @@ export const AdminReportsPage: React.FC = () => {
           <p className="font-heading font-semibold">College Points (Real CSV)</p>
           <p className="text-xs opacity-70 mt-1">Downloads 50-college standings</p>
         </button>
-        <button type="button" onClick={() => showToast('Simulated PDF Report Preview: Published Results')} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+        <button type="button" onClick={exportResultsPdf} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
           <Download className="w-5 h-5 text-[#38BDF8] mb-2" />
-          <p className="font-heading font-semibold">Published Results (Simulated PDF)</p>
-          <p className="text-xs opacity-70 mt-1">Demo preview notification</p>
+          <p className="font-heading font-semibold">Published Results (PDF)</p>
+          <p className="text-xs opacity-70 mt-1">{publishedResults.length} result lines from {publishedEvents.length} published items</p>
         </button>
-        <button type="button" onClick={() => showToast('Simulated Bulk Certificates Generated')} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+        <button type="button" onClick={exportCertificatesCsv} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
           <Download className="w-5 h-5 text-[#38BDF8] mb-2" />
-          <p className="font-heading font-semibold">Bulk Certificates (Simulated)</p>
+          <p className="font-heading font-semibold">Issued Certificates (CSV)</p>
           <p className="text-xs opacity-70 mt-1">{certificates.length} issued records</p>
         </button>
       </div>

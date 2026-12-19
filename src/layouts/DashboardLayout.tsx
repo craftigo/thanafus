@@ -54,7 +54,7 @@ interface NavItem {
 const ROLE_NAV: Record<DemoRole, NavItem[]> = {
   super_admin: [
     { label: 'Command Dashboard', to: '/admin', icon: LayoutDashboard },
-    { label: 'Colleges (50)', to: '/admin/colleges', icon: Building2 },
+    { label: 'Colleges', to: '/admin/colleges', icon: Building2 },
     { label: 'Users & Roles', to: '/admin/users', icon: Users },
     { label: 'Password Vault', to: '/admin/passwords', icon: KeyRound },
     { label: 'Events & Rules', to: '/admin/events', icon: Trophy },
