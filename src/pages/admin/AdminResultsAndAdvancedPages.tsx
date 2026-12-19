@@ -564,6 +564,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const participants = useFestStore((s) => s.participants)
   const colleges = useFestStore((s) => s.colleges)
+  const deleteParticipant = useFestStore((s) => s.deleteParticipant)
   const showToast = useFestStore((s) => s.showToast)
 
   const [selectedId, setSelectedId] = useState(participants[0]?.id ?? 'part-1')
@@ -583,12 +584,36 @@ export const AdminIdCardDesignerPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className={cn('lg:col-span-5 rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
           <div>
-            <label className="text-xs opacity-70 block mb-1">Preview Participant</label>
-            <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm">
-              {participants.slice(0, 15).map((p) => (
-                <option key={p.id} value={p.id} className="text-black">{p.chestNumber} — {p.fullName}</option>
-              ))}
-            </select>
+            <label className="text-xs opacity-70 block mb-1">
+              Preview Participant ({participants.length} in the roster)
+            </label>
+            <div className="flex items-center gap-2">
+              <select
+                value={person?.id ?? ''}
+                onChange={(e) => setSelectedId(e.target.value)}
+                className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
+              >
+                {participants.length === 0 && <option value="">No participants yet</option>}
+                {participants.map((p) => (
+                  <option key={p.id} value={p.id} className="text-black">{p.chestNumber} — {p.fullName}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!person) return
+                  deleteParticipant(person.id)
+                  showToast(`${person.fullName} removed from the roster`)
+                }}
+                disabled={!person}
+                className="shrink-0 rounded-xl border border-red-500/40 px-3 py-2 text-xs text-red-400 cursor-pointer disabled:opacity-40"
+              >
+                Remove
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] opacity-60">
+              The list is the live roster. Removing a participant here takes them out of it.
+            </p>
           </div>
           <div>
             <label className="text-xs opacity-70 block mb-1">Name Vertical Position ({nameY}%)</label>

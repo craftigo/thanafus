@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote } from '@/lib/supabaseAuth'
-import { CLEARED_AT_KEY, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, writeStoredTime } from '@/lib/stateMerge'
+import { CLEARED_AT_KEY, addDeletedId, canRescueLocalEntries, loadSeenIds, mergeMissingById, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
   DEFAULT_SCHEDULE_SETTINGS,
@@ -494,10 +494,13 @@ export const useFestStore = create<FestState>()(
         })),
 
       deleteParticipant: (id) =>
-        set((state) => ({
-          participants: state.participants.filter((p) => p.id !== id),
-          toastMessage: 'Participant removed from demo roster',
-        })),
+        set((state) => {
+          addDeletedId('participants', id)
+          return {
+            participants: state.participants.filter((p) => p.id !== id),
+            toastMessage: 'Participant removed from the roster',
+          }
+        }),
 
       toggleCheckIn: (chestOrId) => {
         const state = get()
@@ -1379,10 +1382,13 @@ export const useFestStore = create<FestState>()(
         })),
 
       deleteRegistration: (regId) =>
-        set((state) => ({
-          registrations: state.registrations.filter((r) => r.id !== regId),
-          toastMessage: 'Registration entry deleted',
-        })),
+        set((state) => {
+          addDeletedId('registrations', regId)
+          return {
+            registrations: state.registrations.filter((r) => r.id !== regId),
+            toastMessage: 'Registration entry deleted',
+          }
+        }),
 
       updateRegistration: (regId, patch) =>
         set((state) => ({
@@ -1607,6 +1613,11 @@ export const useFestStore = create<FestState>()(
           return code && code !== score.codeLetter ? { ...score, codeLetter: code } : score
         })
 
+        // Anything deleted in this browser stays deleted, whatever the saved copy says.
+        const savedParticipants = withoutDeleted(
+          (persisted.participants as FestState['participants']) ?? currentState.participants,
+          'participants',
+        )
         // A list that was added twice collapses to one program per slot on load.
         const savedPrograms = dedupePrograms(
           (persisted.programs as FestState['programs']) ?? currentState.programs,
@@ -1616,6 +1627,7 @@ export const useFestStore = create<FestState>()(
           ...currentState,
           ...persisted,
           programs: savedPrograms.programs,
+          participants: savedParticipants,
           // Settings saved before the day became one block carry three slot windows.
           scheduleSettings: normaliseSettings(
             (persisted.scheduleSettings as ScheduleSettings | undefined) ?? currentState.scheduleSettings,
@@ -1638,7 +1650,7 @@ export const useFestStore = create<FestState>()(
           // Ranks are gateway-scoped: re-rank on load so a browser holding an older
           // saved state cannot keep showing an overall rank like #39.
           colleges: rankCollegesInGateways(mergedColleges),
-          registrations: normalizedRegistrations,
+          registrations: withoutDeleted(normalizedRegistrations, 'registrations'),
           scores: normalizedScores,
         }
       },
@@ -1712,7 +1724,9 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...(Array.isArray(snapshot.news) ? { news: snapshot.news as NewsUpdate[] } : {}),
             ...(Array.isArray(snapshot.announcements) ? { announcements: snapshot.announcements as Announcement[] } : {}),
             ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
-            ...(Array.isArray(snapshot.participants) && snapshot.participants.length > 0 ? { participants: snapshot.participants as Participant[] } : {}),
+            ...(Array.isArray(snapshot.participants) && snapshot.participants.length > 0
+              ? { participants: withoutDeleted(snapshot.participants as Participant[], 'participants') }
+              : {}),
             ...(Array.isArray(snapshot.scores) && snapshot.scores.length > 0 ? { scores: snapshot.scores as ScoreEntry[] } : {}),
             ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),
           }))
@@ -1740,8 +1754,12 @@ export async function syncFestStateFromSupabase(): Promise<void> {
               ? { scheduleSettings: normaliseSettings(snapshot.scheduleSettings as ScheduleSettings) }
               : {}),
             ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
-            ...(Array.isArray(snapshot.participants) ? { participants: snapshot.participants as Participant[] } : {}),
-            ...(Array.isArray(snapshot.registrations) ? { registrations: snapshot.registrations as Registration[] } : {}),
+            ...(Array.isArray(snapshot.participants)
+              ? { participants: withoutDeleted(snapshot.participants as Participant[], 'participants') }
+              : {}),
+            ...(Array.isArray(snapshot.registrations)
+              ? { registrations: withoutDeleted(snapshot.registrations as Registration[], 'registrations') }
+              : {}),
             ...(Array.isArray(snapshot.scores) ? { scores: snapshot.scores as ScoreEntry[] } : {}),
             ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),
             ...(snapshot.participationLimits ? { participationLimits: snapshot.participationLimits as ParticipationLimits } : {}),

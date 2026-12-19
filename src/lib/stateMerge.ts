@@ -80,3 +80,48 @@ export function canRescueLocalEntries(remoteClearedAt?: number | null): boolean 
   const localClear = readStoredTime(CLEARED_AT_KEY)
   return cleared <= Math.max(lastPush, localClear)
 }
+
+const DELETED_PREFIX = 'thanafus-sync-deleted-'
+
+/**
+ * Ids this browser deleted, per bucket. A deletion is a fact the row cannot undo:
+ * a participant or entry removed here stays out even when the shared row still
+ * carries it, so it cannot reappear in a list after a reload or a sync.
+ */
+export function loadDeletedIds(bucket: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(DELETED_PREFIX + bucket)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+export function addDeletedId(bucket: string, id: string | undefined): void {
+  if (!id) return
+  const ids = loadDeletedIds(bucket)
+  ids.add(id)
+  try {
+    localStorage.setItem(DELETED_PREFIX + bucket, JSON.stringify([...ids]))
+  } catch {
+    // storage unavailable; the next push still sends the list without it
+  }
+}
+
+export function forgetDeletedId(bucket: string, id: string | undefined): void {
+  if (!id) return
+  const ids = loadDeletedIds(bucket)
+  if (!ids.delete(id)) return
+  try {
+    localStorage.setItem(DELETED_PREFIX + bucket, JSON.stringify([...ids]))
+  } catch {
+    // storage unavailable
+  }
+}
+
+/** Drop anything this browser deleted from a list that came from elsewhere. */
+export function withoutDeleted<T extends { id?: string }>(items: T[], bucket: string): T[] {
+  const deleted = loadDeletedIds(bucket)
+  return deleted.size === 0 ? items : items.filter((item) => !item.id || !deleted.has(item.id))
+}
