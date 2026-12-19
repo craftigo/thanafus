@@ -12,11 +12,11 @@ import {
   type ScheduleSettings,
   type UnscheduledProgram,
 } from '@/lib/scheduleEngine'
-import { collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
+import { GATEWAYS, collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
 import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { categoryFromDob } from '@/config/ageCategories'
 import { INITIAL_EVENTS } from '@/data/mock/events'
-import { INITIAL_PROGRAMS, dedupePrograms, programDedupeKey, programIdentity } from '@/data/mock/schedulePrograms'
+import { INITIAL_PROGRAMS, balanceGatewayPrograms, dedupePrograms, programDedupeKey, programIdentity } from '@/data/mock/schedulePrograms'
 import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
 import {
@@ -972,12 +972,16 @@ export const useFestStore = create<FestState>()(
       tidyProgramList: () => {
         const state = get()
         const cleaned = dedupePrograms(state.programs)
-        if (cleaned.removed === 0) return 0
+        const levelled = balanceGatewayPrograms(cleaned.programs, GATEWAYS)
+        if (cleaned.removed === 0 && levelled.added === 0) return 0
         set({
-          programs: cleaned.programs,
-          toastMessage: `${cleaned.removed} duplicate program${cleaned.removed === 1 ? '' : 's'} removed`,
+          programs: levelled.programs,
+          toastMessage:
+            cleaned.removed > 0
+              ? `${cleaned.removed} duplicate program${cleaned.removed === 1 ? '' : 's'} removed, ${levelled.added} item${levelled.added === 1 ? '' : 's'} added so every day has the full list`
+              : `${levelled.added} item${levelled.added === 1 ? '' : 's'} added so every gateway day has the full list`,
         })
-        return cleaned.removed
+        return cleaned.removed + levelled.added
       },
 
       autoSchedulePrograms: (gateway) => {

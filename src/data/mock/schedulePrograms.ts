@@ -130,3 +130,40 @@ export const dedupePrograms = (
  *  identity on the same gateway are the same program; across days they are not. */
 export const programIdentity = (program: FestProgram): string =>
   program.eventId ? `ev:${program.eventId}` : `t:${program.title.trim().toLowerCase()}|${program.collegeName}`
+
+/**
+ * Every gateway day carries the fest's whole item list. A day that is missing an
+ * item another day has gets it added, Draft and unplaced, so the three days never
+ * drift apart. Nothing already on a day is changed or removed.
+ */
+export const balanceGatewayPrograms = (
+  programs: FestProgram[],
+  gateways: readonly string[],
+): { programs: FestProgram[]; added: number } => {
+  const items = new Map<string, FestProgram>()
+  for (const program of programs) {
+    const identity = programIdentity(program)
+    if (!items.has(identity)) items.set(identity, program)
+  }
+  const additions: FestProgram[] = []
+  for (const gateway of gateways) {
+    const onDay = new Set(
+      programs.filter((program) => program.gateway === gateway).map(programIdentity),
+    )
+    for (const [identity, source] of items) {
+      if (onDay.has(identity)) continue
+      additions.push({
+        ...source,
+        id: `prog-${gateway.replace(/\W+/g, '').toLowerCase()}-${source.eventId ?? 'item'}-${additions.length}`,
+        gateway,
+        placement: null,
+        pinnedSlot: null,
+        isLocked: false,
+        status: 'Draft',
+        sequence: undefined,
+      })
+    }
+  }
+  if (additions.length === 0) return { programs, added: 0 }
+  return { programs: [...programs, ...additions], added: additions.length }
+}
