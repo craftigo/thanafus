@@ -69,9 +69,6 @@ export interface Participant {
   avatarSeed: string
   photoUrl?: string
   individualPoints: number
-  /** The student's own code, unique inside their college; every entry they are on
-   *  carries the code of the entry's captain, and this one names the person. */
-  codeLetter?: string
 }
 
 export interface ScoringCriterion {

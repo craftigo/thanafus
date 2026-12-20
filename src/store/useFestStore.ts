@@ -547,16 +547,6 @@ export const useFestStore = create<FestState>()(
 
       addParticipant: (input) => {
         const state = get()
-        // One code per student, unique inside the college, so two people never share one.
-        const collegeCodes = new Set(
-          state.participants
-            .filter((p) => p.collegeId === input.collegeId)
-            .map((p) => (p.codeLetter || '').trim().toUpperCase())
-            .filter(Boolean),
-        )
-        let studentCodeNumber = 11
-        while (collegeCodes.has(`T${String(studentCodeNumber).padStart(2, '0')}`)) studentCodeNumber += 1
-        const studentCode = `T${String(studentCodeNumber).padStart(2, '0')}`
         const nextNum = 101 + state.participants.length
         const parts = input.fullName.trim().split(/\s+/)
         const avatarSeed = `${parts[0]?.[0] ?? 'T'}${parts[1]?.[0] ?? 'H'}`.toUpperCase()
@@ -567,7 +557,6 @@ export const useFestStore = create<FestState>()(
           chestNumber: customChest || `TF-${nextNum}`,
           avatarSeed,
           individualPoints: 0,
-          codeLetter: input.codeLetter || studentCode,
         }
         const nextParticipants = [created, ...state.participants]
         set({
