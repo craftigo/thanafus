@@ -45,6 +45,7 @@ import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/ga
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
+import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 
 type EntryPerson = { id: string; fullName: string; chestNumber: string }
 
@@ -1149,6 +1150,7 @@ export const AdminRegistrationsPage: React.FC = () => {
   const registrationOpen = useFestStore((s) => s.registrationOpen)
   const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
   const deleteRegistration = useFestStore((s) => s.deleteRegistration)
+  const [pendingDeleteReg, setPendingDeleteReg] = useState<{ id: string; label: string } | null>(null)
   const updateRegistration = useFestStore((s) => s.updateRegistration)
   const showToast = useFestStore((s) => s.showToast)
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
@@ -1881,7 +1883,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => deleteRegistration(reg.id)}
+                                    onClick={() => setPendingDeleteReg({ id: reg.id, label: `${ev?.code ?? 'Entry'} ${ev?.title ?? ''} · Code ${reg.codeLetter}` })}
                                     className="rounded-lg p-1 text-[#FF6B4A] transition hover:bg-[#FF6B4A]/10 cursor-pointer"
                                     aria-label="Delete registration"
                                   >
@@ -1980,7 +1982,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteRegistration(reg.id)}
+                    onClick={() => setPendingDeleteReg({ id: reg.id, label: `${ev?.code ?? 'Entry'} ${ev?.title ?? ''} · Code ${reg.codeLetter}` })}
                     className="rounded-xl bg-white/5 hover:bg-rose-500/20 text-rose-400 px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                     aria-label="Delete registration"
                   >
@@ -1992,6 +1994,20 @@ export const AdminRegistrationsPage: React.FC = () => {
           })}
         </div>
       )}
+
+      <ConfirmDelete
+        open={Boolean(pendingDeleteReg)}
+        title="Delete this entry?"
+        what={pendingDeleteReg ? `${pendingDeleteReg.label} will be removed.` : ''}
+        detail="The college's slot for that item and its code letter are freed, and the students on it are not deleted."
+        confirmLabel="Delete entry"
+        light={light}
+        onCancel={() => setPendingDeleteReg(null)}
+        onConfirm={() => {
+          if (pendingDeleteReg) deleteRegistration(pendingDeleteReg.id)
+          setPendingDeleteReg(null)
+        }}
+      />
 
       <Modal
         open={printOpen}

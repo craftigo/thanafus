@@ -118,16 +118,19 @@ export const RosterRescue: React.FC<{ light?: boolean }> = ({ light }) => {
 
       {unknown.length > 0 && (
         <div className="space-y-2">
-          {unknown.map((person) => (
+          {unknown.map((person, index) => (
             <div key={person.id} className="flex items-center gap-2">
-              <span className="w-14 shrink-0 font-mono text-[11px] font-bold text-[#F4A629]">
+              <span className="w-16 shrink-0 text-[11px] font-bold text-[#F4A629]">
+                Student {index + 1}
+              </span>
+              <span className="w-12 shrink-0 font-mono text-[10px] text-[#F4A629]/70">
                 {person.codeLetter}
               </span>
               <input
                 value={names[person.id] ?? ''}
                 onChange={(e) => setNames((prev) => ({ ...prev, [person.id]: e.target.value }))}
                 placeholder="Student's full name"
-                aria-label={`Name for entry ${person.codeLetter}`}
+                aria-label={`Name for student ${index + 1}`}
                 className={cn(
                   'w-full rounded-xl border px-3 py-2 text-xs',
                   light ? 'border-[#0D0D0D]/15 bg-white' : 'border-white/15 bg-white/[0.04] text-white',

@@ -717,8 +717,17 @@ export const useFestStore = create<FestState>()(
           state.participants,
           state.registrations,
         )
-        const codeLetter =
-          reusedCode ?? `${event.code.slice(0, 1)}${String(state.registrations.length + 11).padStart(2, '0')}`
+        // A code has to mean one entry inside its event. Counting the whole list gave
+        // two colleges the same letter in the same event, so take the next free one.
+        const initial = event.code.slice(0, 1)
+        const takenCodes = new Set(
+          state.registrations
+            .filter((r) => r.eventId === reg.eventId)
+            .map((r) => (r.codeLetter || '').trim().toUpperCase()),
+        )
+        let codeNumber = 11
+        while (takenCodes.has(`${initial}${String(codeNumber).padStart(2, '0')}`)) codeNumber += 1
+        const codeLetter = reusedCode ?? `${initial}${String(codeNumber).padStart(2, '0')}`
         // The names travel with the entry itself, so the admin can read who it is
         // even on a device that has never held this college's roster.
         const participantsOnEntry = reg.participantIds
