@@ -13,9 +13,12 @@
 --   * the college id is forced to the caller's own, so a leader cannot write into
 --     another college's roster.
 
+drop function if exists public.sync_college_participants(jsonb, jsonb);
+
 create or replace function public.sync_college_participants(
   p_participants jsonb,
-  p_removed jsonb default '[]'::jsonb
+  p_removed jsonb default '[]'::jsonb,
+  p_client_cleared_at timestamptz default null
 )
 returns jsonb
 language plpgsql
@@ -37,6 +40,10 @@ begin
   end if;
   if jsonb_typeof(coalesce(p_participants, '[]'::jsonb)) <> 'array' then
     raise exception 'participants must be an array';
+  end if;
+  -- A roster built before the last clear is never written back.
+  if public.client_is_pre_clear(p_client_cleared_at) then
+    return jsonb_build_object('ok', false, 'reason', 'cleared');
   end if;
 
   select data into v_data from public.fest_state where id = 'main' for update;
@@ -106,5 +113,5 @@ begin
 end;
 $$;
 
-revoke all on function public.sync_college_participants(jsonb, jsonb) from public, anon;
-grant execute on function public.sync_college_participants(jsonb, jsonb) to authenticated;
+revoke all on function public.sync_college_participants(jsonb, jsonb, timestamptz) from public, anon;
+grant execute on function public.sync_college_participants(jsonb, jsonb, timestamptz) to authenticated;
