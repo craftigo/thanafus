@@ -138,7 +138,7 @@ export const CandidatePage: React.FC = () => {
       setQrDataUrl('')
       return
     }
-    generateQrDataUrl(profileUrl, '#091229').then((url) => {
+    generateQrDataUrl(profileUrl, '#111015').then((url) => {
       if (!cancelled) setQrDataUrl(url)
     })
     return () => {
@@ -398,7 +398,7 @@ export const CandidatePage: React.FC = () => {
   // =========================================================================
   if (!candidate) {
     return (
-      <section className="relative min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 overflow-hidden bg-[#070D1F]">
+      <section className="relative min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 overflow-hidden bg-[#131216]">
         {/* Subtle cosmic orbital grid backdrop */}
         <div
           className="pointer-events-none absolute inset-0 opacity-25"
@@ -410,7 +410,7 @@ export const CandidatePage: React.FC = () => {
         />
         <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[560px] rounded-full bg-[#1D9FD8]/10 blur-3xl" />
 
-        <div className="relative w-full max-w-[460px] rounded-3xl border border-white/10 bg-[#0B1430]/95 shadow-2xl p-7 sm:p-10 text-center space-y-6">
+        <div className="relative w-full max-w-[460px] rounded-3xl border border-white/10 bg-[#17161B]/95 shadow-2xl p-7 sm:p-10 text-center space-y-6">
           <div className="mx-auto w-14 h-14 rounded-full bg-[#1D9FD8]/15 border border-[#1D9FD8]/30 flex items-center justify-center text-[#38BDF8]">
             <User className="w-6 h-6" />
           </div>
@@ -480,7 +480,7 @@ export const CandidatePage: React.FC = () => {
         {/* Live QR Scanner Modal */}
         {scannerOpen && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0B1430] p-6 space-y-4 shadow-2xl">
+            <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#17161B] p-6 space-y-4 shadow-2xl">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <QrCode className="w-5 h-5 text-[#38BDF8]" />
@@ -529,7 +529,7 @@ export const CandidatePage: React.FC = () => {
   // VIEW 2: CANDIDATE DASHBOARD (Matches Screenshot 2 + Poster & Certificate)
   // =========================================================================
   return (
-    <section className="min-h-[calc(100vh-4rem)] bg-[#070D1F] px-4 sm:px-6 py-6 sm:py-8">
+    <section className="min-h-[calc(100vh-4rem)] bg-[#131216] px-4 sm:px-6 py-6 sm:py-8">
       <div className="mx-auto max-w-[1240px] space-y-6">
         {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -537,7 +537,7 @@ export const CandidatePage: React.FC = () => {
             <button
               type="button"
               onClick={handleBackToSearch}
-              className="w-10 h-10 rounded-xl border border-white/10 bg-[#0B1430] hover:bg-white/10 text-slate-200 flex items-center justify-center transition cursor-pointer"
+              className="w-10 h-10 rounded-xl border border-white/10 bg-[#17161B] hover:bg-white/10 text-slate-200 flex items-center justify-center transition cursor-pointer"
               aria-label="Back to search"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -561,7 +561,7 @@ export const CandidatePage: React.FC = () => {
         </div>
 
         {/* Profile Hero Card */}
-        <div className="rounded-3xl border border-white/10 bg-[#0B1430]/95 p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl">
+        <div className="rounded-3xl border border-white/10 bg-[#17161B]/95 p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl">
           <div className="flex items-start sm:items-center gap-4">
             <div className="w-16 h-16 rounded-2xl border border-[#E45231]/40 bg-[#E45231]/10 flex items-center justify-center text-[#E45231] shrink-0">
               <Users className="w-7 h-7" />
@@ -590,7 +590,7 @@ export const CandidatePage: React.FC = () => {
               {qrDataUrl ? (
                 <img src={qrDataUrl} alt={`QR for ${candidate.chestNumber}`} className="w-full h-full" />
               ) : (
-                <QrCode className="w-16 h-16 text-[#091229]" />
+                <QrCode className="w-16 h-16 text-[#111015]" />
               )}
             </div>
             <div className="flex items-center gap-3 text-[11px] font-semibold">
@@ -631,7 +631,7 @@ export const CandidatePage: React.FC = () => {
         </div>
 
         {/* Navigation Pill Tabs */}
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/10 bg-[#0B1430]/95 p-1.5">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/10 bg-[#17161B]/95 p-1.5">
           {[
             { id: 'overview' as const, label: 'Overview', icon: TrendingUp },
             { id: 'registrations' as const, label: `Registrations (${stats.totalRegs})`, icon: Calendar },
@@ -660,7 +660,7 @@ export const CandidatePage: React.FC = () => {
 
         {/* TAB 1: OVERVIEW */}
         {activeTab === 'overview' && (
-          <div className="rounded-3xl border border-white/10 bg-[#0B1430]/95 p-6 space-y-7">
+          <div className="rounded-3xl border border-white/10 bg-[#17161B]/95 p-6 space-y-7">
             <div className="space-y-4">
               <h3 className="font-heading text-base font-bold text-white">Statistics Overview</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -714,7 +714,7 @@ export const CandidatePage: React.FC = () => {
 
             {/* Prize Poster & Certificate Quick Downloads */}
             {prizeScores.length > 0 && (
-              <div className="rounded-2xl border border-[#F4A629]/30 bg-gradient-to-r from-[#F4A629]/10 via-[#0B1430] to-[#1D9FD8]/10 p-5 space-y-4">
+              <div className="rounded-2xl border border-[#F4A629]/30 bg-gradient-to-r from-[#F4A629]/10 via-[#17161B] to-[#1D9FD8]/10 p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-[#F4A629]" />
@@ -774,7 +774,7 @@ export const CandidatePage: React.FC = () => {
 
         {/* TAB 2: REGISTRATIONS */}
         {activeTab === 'registrations' && (
-          <div className="rounded-3xl border border-white/10 bg-[#0B1430]/95 p-6 space-y-4">
+          <div className="rounded-3xl border border-white/10 bg-[#17161B]/95 p-6 space-y-4">
             <h3 className="font-heading text-lg font-bold text-white">Registered Programs</h3>
             {candidateRegistrations.length === 0 ? (
               <p className="text-sm text-slate-400 py-8 text-center">
@@ -828,7 +828,7 @@ export const CandidatePage: React.FC = () => {
 
         {/* TAB 3: SCORES & RANKS (With Poster & Certificate Downloads) */}
         {activeTab === 'scores' && (
-          <div className="rounded-3xl border border-white/10 bg-[#0B1430]/95 p-6 space-y-4">
+          <div className="rounded-3xl border border-white/10 bg-[#17161B]/95 p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-heading text-lg font-bold text-white">Scores, Ranks &amp; Downloads</h3>
               <span className="text-xs text-slate-400 flex items-center gap-1.5">
@@ -917,7 +917,7 @@ export const CandidatePage: React.FC = () => {
       {/* Preview & Download Modal (ID Card, Winner Poster, Certificate) */}
       {previewModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#0B1430] p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] flex flex-col">
+          <div className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#17161B] p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] flex flex-col">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-heading text-base sm:text-lg font-bold text-white truncate">
                 {previewModal.title}
@@ -932,7 +932,7 @@ export const CandidatePage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex-1 overflow-auto rounded-2xl bg-[#070D1F] border border-white/10 p-3 flex items-center justify-center">
+            <div className="flex-1 overflow-auto rounded-2xl bg-[#131216] border border-white/10 p-3 flex items-center justify-center">
               <img
                 src={previewModal.dataUrl}
                 alt={previewModal.title}
@@ -972,7 +972,7 @@ const ACCENT_CLASSES: Record<
   { card: string; num: string; iconBox: string }
 > = {
   blue: {
-    card: 'border-[#1D9FD8]/20 bg-[#0D1A38]',
+    card: 'border-[#1D9FD8]/20 bg-[#191820]',
     num: 'text-[#38BDF8]',
     iconBox: 'bg-[#1D9FD8] text-white',
   },
@@ -984,7 +984,7 @@ const ACCENT_CLASSES: Record<
   gold: {
     card: 'border-[#F4A629]/25 bg-[#1F1A14]',
     num: 'text-[#F4A629]',
-    iconBox: 'bg-[#F4A629] text-[#091229]',
+    iconBox: 'bg-[#F4A629] text-[#111015]',
   },
   purple: {
     card: 'border-violet-500/25 bg-[#1A1333]',

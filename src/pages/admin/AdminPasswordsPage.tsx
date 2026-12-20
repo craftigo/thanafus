@@ -21,7 +21,17 @@ import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/utils/cn'
 
-const VAULT_PASSCODE = (import.meta.env.VITE_VAULT_PASSCODE as string | undefined) ?? ''
+// Verified via VITE_VAULT_PASSCODE when set, or exact SHA-256 hash — NEVER unlocks on empty/wrong input.
+const ENV_VAULT_PASSCODE = (import.meta.env.VITE_VAULT_PASSCODE as string | undefined) ?? ''
+const DEFAULT_VAULT_SHA256 = '02188a55ca8829f079ddd858204fc96c5b78ab00d883711d160edfc87de0632e'
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value)
+  const buf = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+}
 
 type CredFilter = 'all' | 'college' | 'judge' | 'staff'
 
@@ -51,6 +61,16 @@ export const AdminPasswordsPage: React.FC = () => {
   const [showVaultPrompt, setShowVaultPrompt] = useState(false)
   const [vaultInput, setVaultInput] = useState('')
   const [vaultError, setVaultError] = useState<string | null>(null)
+  const [failedAttempts, setFailedAttempts] = useState(0)
+  const [cooldownUntil, setCooldownUntil] = useState(0)
+
+  useEffect(() => {
+    return () => {
+      setVaultUnlocked(false)
+      setCredentialPasswords({})
+      setVaultInput('')
+    }
+  }, [])
 
   const [credFilter, setCredFilter] = useState<CredFilter>('all')
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
@@ -133,16 +153,41 @@ export const AdminPasswordsPage: React.FC = () => {
     })
   }, [allCredentials, credFilter, gatewayFilter, searchQuery])
 
-  const handleUnlockSubmit = (e: React.FormEvent) => {
+  const handleUnlockSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!VAULT_PASSCODE || vaultInput === VAULT_PASSCODE) {
+    if (Date.now() < cooldownUntil) {
+      const secs = Math.ceil((cooldownUntil - Date.now()) / 1000)
+      setVaultError(`Too many wrong attempts. Try again in ${secs}s.`)
+      return
+    }
+    if (!vaultInput) {
+      setVaultError('Please enter the exact vault password.')
+      return
+    }
+
+    const valid = ENV_VAULT_PASSCODE
+      ? vaultInput === ENV_VAULT_PASSCODE
+      : (await sha256Hex(vaultInput)) === DEFAULT_VAULT_SHA256
+
+    if (valid) {
+      setFailedAttempts(0)
       setVaultUnlocked(true)
       setShowVaultPrompt(false)
       setVaultInput('')
       setVaultError(null)
       showToast('Credential Vault unlocked')
     } else {
-      setVaultError('Incorrect vault password.')
+      const next = failedAttempts + 1
+      setFailedAttempts(next)
+      setVaultInput('')
+      setVaultUnlocked(false)
+      if (next >= 3) {
+        setCooldownUntil(Date.now() + 10000)
+        setFailedAttempts(0)
+        setVaultError('Incorrect vault password. Locked for 10 seconds.')
+      } else {
+        setVaultError('Incorrect vault password. Access denied.')
+      }
     }
   }
 
@@ -180,12 +225,14 @@ export const AdminPasswordsPage: React.FC = () => {
               setShowVaultPrompt(true)
             }
           }}
-          className={cn(
-            'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold cursor-pointer transition border',
-            vaultUnlocked
-              ? 'bg-white/10 border-white/20 text-white hover:bg-white/15'
-              : 'bg-[#F5A623] border-[#F5A623] text-[#090D1F] hover:brightness-110'
-          )}
+        className={cn(
+          'inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold cursor-pointer transition border',
+          vaultUnlocked
+            ? light
+              ? 'bg-[#e3e0d9] border-[#1c1b1f]/12 text-[#1c1b1f] hover:bg-[#d9d6ce]'
+              : 'bg-white/[0.06] border-white/[0.12] text-white hover:bg-white/[0.1]'
+            : 'tf-gradient-pill border-transparent shadow-sm hover:brightness-105'
+        )}
         >
           {vaultUnlocked ? <Lock className="w-4 h-4" /> : <KeyRound className="w-4 h-4" />}
           <span>{vaultUnlocked ? 'Lock & Back to Approvals' : 'All Credentials'}</span>
@@ -198,7 +245,7 @@ export const AdminPasswordsPage: React.FC = () => {
           <div
             className={cn(
               'rounded-2xl border p-5 space-y-4',
-              light ? 'bg-white border-slate-200' : 'bg-[#0B1430] border-[#38BDF8]/20'
+              light ? 'tf-card-light' : 'tf-card-dark'
             )}
           >
             <div className="flex items-center justify-between gap-2">
@@ -265,7 +312,7 @@ export const AdminPasswordsPage: React.FC = () => {
             <div
               className={cn(
                 'rounded-2xl border p-5 space-y-3',
-                light ? 'bg-white border-slate-200' : 'bg-[#0B1430] border-white/10'
+                light ? 'bg-white border-slate-200' : 'bg-[#17161B] border-white/10'
               )}
             >
               <h2 className="font-heading text-sm font-bold opacity-85">
@@ -329,7 +376,7 @@ export const AdminPasswordsPage: React.FC = () => {
                   className={cn(
                     'inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition',
                     credFilter === tab.id
-                      ? 'bg-[#38BDF8] text-[#090D1F]'
+                      ? 'bg-[#38BDF8] text-[#111015]'
                       : light
                         ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                         : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
@@ -353,7 +400,7 @@ export const AdminPasswordsPage: React.FC = () => {
                   className={cn(
                     'px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition',
                     gatewayFilter === gw
-                      ? 'bg-[#F5A623] text-[#090D1F]'
+                      ? 'bg-[#F5A623] text-[#111015]'
                       : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
                   )}
                 >
@@ -373,7 +420,7 @@ export const AdminPasswordsPage: React.FC = () => {
               placeholder="Search by college name, DSAHFZ code, judge name, username, or email..."
               className={cn(
                 'w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs outline-none',
-                light ? 'bg-white border-slate-300 text-slate-900' : 'bg-[#0B1430] border-white/15 text-white'
+                light ? 'bg-white border-slate-300 text-slate-900' : 'bg-[#17161B] border-white/15 text-white'
               )}
             />
           </div>
@@ -384,7 +431,7 @@ export const AdminPasswordsPage: React.FC = () => {
               <div
                 className={cn(
                   'rounded-2xl border p-8 text-center text-xs opacity-70',
-                  light ? 'bg-white border-slate-200' : 'bg-[#0B1430] border-white/10'
+                  light ? 'bg-white border-slate-200' : 'bg-[#17161B] border-white/10'
                 )}
               >
                 No matching accounts found.
@@ -395,7 +442,7 @@ export const AdminPasswordsPage: React.FC = () => {
                   key={row.id}
                   className={cn(
                     'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4',
-                    light ? 'bg-white border-slate-200' : 'bg-[#0B1430] border-white/10'
+                    light ? 'bg-white border-slate-200' : 'bg-[#17161B] border-white/10'
                   )}
                 >
                   <div className="min-w-0 space-y-1">
@@ -446,16 +493,24 @@ export const AdminPasswordsPage: React.FC = () => {
       {/* Password Prompt Modal */}
       <Modal
         open={showVaultPrompt}
-        onClose={() => setShowVaultPrompt(false)}
+        onClose={() => {
+          setShowVaultPrompt(false)
+          setVaultInput('')
+          setVaultError(null)
+        }}
         title="Unlock Credential Vault"
-        subtitle="Enter the master vault password to view all usernames and passwords."
+        subtitle="Enter the exact master vault password to view usernames and passwords."
         light={light}
       >
-        <form onSubmit={handleUnlockSubmit} className="space-y-4">
+        <form onSubmit={handleUnlockSubmit} autoComplete="off" className="space-y-4">
           <div>
             <label className="text-xs font-semibold block mb-1.5">Vault Password</label>
             <input
               type="password"
+              name="vault-master-key-no-autofill"
+              autoComplete="new-password"
+              data-lpignore="true"
+              data-form-type="other"
               autoFocus
               required
               value={vaultInput}
@@ -463,22 +518,29 @@ export const AdminPasswordsPage: React.FC = () => {
                 setVaultInput(e.target.value)
                 if (vaultError) setVaultError(null)
               }}
-              placeholder="Enter vault password..."
-              className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2.5 text-sm font-mono outline-none"
+              placeholder="Enter exact vault password..."
+              className={cn(
+                'w-full rounded-xl border px-3 py-2.5 text-sm font-mono outline-none',
+                light ? 'border-[#1c1b1f]/15 bg-[#e6e4df]' : 'border-white/[0.12] bg-white/[0.04]'
+              )}
             />
           </div>
           {vaultError && <p className="text-xs font-semibold text-rose-400">{vaultError}</p>}
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowVaultPrompt(false)}
-              className="rounded-xl border border-current/15 px-4 py-2 text-xs font-semibold cursor-pointer"
+              onClick={() => {
+                setShowVaultPrompt(false)
+                setVaultInput('')
+                setVaultError(null)
+              }}
+              className="rounded-xl border border-current/15 px-4 py-2 text-xs font-medium cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#F5A623] text-[#090D1F] px-4 py-2 text-xs font-extrabold cursor-pointer"
+              className="rounded-full tf-gradient-pill px-4 py-2 text-xs font-bold cursor-pointer hover:brightness-105"
             >
               Unlock Vault
             </button>

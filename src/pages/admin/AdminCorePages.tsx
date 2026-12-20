@@ -2,40 +2,45 @@ import React, { useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
-  Area,
-  AreaChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
 import {
+  BarChart3,
   AlertTriangle,
   ArrowUpRight,
+  Building2,
+  Calendar,
   CheckCircle2,
+  ClipboardList,
   Clock,
   Download,
   FileDown,
-  Lightbulb,
+  KeyRound,
   Lock,
   Pencil,
   Plus,
+  QrCode,
+  RefreshCw,
   Search,
   Share2,
   Sparkles,
   Trash2,
+  Trophy,
   Unlock,
   Users,
 } from 'lucide-react'
-import { useFestStore } from '@/store/useFestStore'
+import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
 import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
 import type { College, EventItem, EventSection, Participant, Registration } from '@/types'
 import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
@@ -68,465 +73,755 @@ export const AdminDashboardPage: React.FC = () => {
   const participants = useFestStore((s) => s.participants)
   const events = useFestStore((s) => s.events)
   const registrations = useFestStore((s) => s.registrations)
+  const schedule = useFestStore((s) => s.schedule)
   const appeals = useFestStore((s) => s.appeals)
+  const passwordResetRequests = useFestStore((s) => s.passwordResetRequests)
   const getScheduleConflicts = useFestStore((s) => s.getScheduleConflicts)
   const showToast = useFestStore((s) => s.showToast)
   const conflicts = getScheduleConflicts()
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'reports' | 'optimization' | 'insights'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'operations' | 'insights'>('overview')
+  const [syncing, setSyncing] = useState(false)
+
+  const handleRefresh = async () => {
+    setSyncing(true)
+    try {
+      await syncFestStateFromSupabase(true)
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   const pendingRegs = registrations.filter((r) => r.status === 'pending').length
+  const pendingResets = passwordResetRequests.filter((r) => r.status === 'pending').length
   const publishedEvents = events.filter((e) => e.resultsPublished).length
+  const approvedColleges = colleges.filter((c) => c.status === 'approved').length
   const stageCount = events.filter((e) => e.stageType === 'stage').length
   const offStageCount = events.filter((e) => e.stageType === 'off_stage').length
 
-  const gw1 = colleges.filter((c) => c.district.includes('Gateway 1')).length
-  const gw2 = colleges.filter((c) => c.district.includes('Gateway 2')).length
-  const gw3 = colleges.filter((c) => c.district.includes('Gateway 3')).length
+  const gatewayStats = useMemo(() => {
+    const names = ['Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode']
+    const colors = ['#C9A7F5', '#6CD2F5', '#FCE08B']
+    return names.map((name, idx) => {
+      const gwColleges = colleges.filter((c) => collegeGateway(c) === name)
+      const gwCollegeIds = new Set(gwColleges.map((c) => c.id))
+      const gwEntries = registrations.filter((r) =>
+        r.gateway ? r.gateway === name : gwCollegeIds.has(r.collegeId)
+      ).length
+      const gwParticipants = participants.filter((p) => gwCollegeIds.has(p.collegeId)).length
+      return {
+        short: `GW ${idx + 1}`,
+        name,
+        shortName: name.split(' · ')[1] || name,
+        colleges: gwColleges.length,
+        entries: gwEntries,
+        participants: gwParticipants,
+        color: colors[idx],
+      }
+    })
+  }, [colleges, registrations, participants])
+
+  const maxGatewayEntries = Math.max(1, ...gatewayStats.map((g) => g.entries))
+
+  const lineChartData = useMemo(
+    () => [
+      { label: 'GW 1', entries: gatewayStats[0]?.entries ?? 0, colleges: gatewayStats[0]?.colleges ?? 0 },
+      { label: 'GW 2', entries: gatewayStats[1]?.entries ?? 0, colleges: gatewayStats[1]?.colleges ?? 0 },
+      { label: 'GW 3', entries: gatewayStats[2]?.entries ?? 0, colleges: gatewayStats[2]?.colleges ?? 0 },
+      { label: 'Total', entries: registrations.length, colleges: colleges.length },
+    ],
+    [gatewayStats, registrations.length, colleges.length]
+  )
 
   const juniorCount = events.filter((e) => e.ageCategories.includes('junior')).length
   const seniorCount = events.filter((e) => e.ageCategories.includes('senior')).length
   const generalCount = events.filter((e) => e.ageCategories.includes('general')).length
+  const totalCat = Math.max(1, juniorCount + seniorCount + generalCount)
+  const juniorPct = Math.round((juniorCount / totalCat) * 100)
+  const seniorPct = Math.round((seniorCount / totalCat) * 100)
+  const generalPct = Math.max(0, 100 - juniorPct - seniorPct)
+  const publishedPct = events.length > 0 ? Math.round((publishedEvents / events.length) * 100) : 0
 
-  const areaData = useMemo(
-    () => [
-      { label: 'GW 1', colleges: gw1, events: juniorCount },
-      { label: 'GW 2', colleges: gw2, events: seniorCount },
-      { label: 'GW 3', colleges: gw3, events: generalCount },
-      { label: 'Finale', colleges: Math.min(9, colleges.length), events: events.length },
-    ],
-    [gw1, gw2, gw3, juniorCount, seniorCount, generalCount, colleges.length, events.length]
-  )
+  // 7 capsule stacked bars for Stage vs Off-Stage across festival groups
+  const capsuleBars = useMemo(() => {
+    const labels = ['Jun', 'Sen', 'Gen', 'Stg', 'Off', 'Pub', 'All']
+    const topVals = [
+      events.filter((e) => e.ageCategories.includes('junior') && e.stageType === 'stage').length,
+      events.filter((e) => e.ageCategories.includes('senior') && e.stageType === 'stage').length,
+      events.filter((e) => e.ageCategories.includes('general') && e.stageType === 'stage').length,
+      stageCount,
+      0,
+      publishedEvents,
+      stageCount,
+    ]
+    const botVals = [
+      events.filter((e) => e.ageCategories.includes('junior') && e.stageType === 'off_stage').length,
+      events.filter((e) => e.ageCategories.includes('senior') && e.stageType === 'off_stage').length,
+      events.filter((e) => e.ageCategories.includes('general') && e.stageType === 'off_stage').length,
+      0,
+      offStageCount,
+      Math.max(0, events.length - publishedEvents),
+      offStageCount,
+    ]
+    const maxSum = Math.max(1, ...labels.map((_, i) => topVals[i] + botVals[i]))
+    return labels.map((label, i) => ({
+      label,
+      top: topVals[i],
+      bot: botVals[i],
+      topPct: Math.round((topVals[i] / maxSum) * 100),
+      botPct: Math.round((botVals[i] / maxSum) * 100),
+      highlight: i === 6 || i === 3,
+    }))
+  }, [events, stageCount, offStageCount, publishedEvents])
 
-  const pieData = useMemo(
-    () => [
-      { name: 'Junior (11)', value: juniorCount || 11, color: '#1D9FD8' },
-      { name: 'Senior (10)', value: seniorCount || 10, color: '#1E2A78' },
-      { name: 'General (7)', value: generalCount || 7, color: '#E85432' },
-    ],
-    [juniorCount, seniorCount, generalCount]
-  )
-
-  const readinessPct = Math.min(
-    100,
-    Math.round(
-      ((colleges.length > 0 ? 35 : 0) +
-        (events.length > 0 ? 35 : 0) +
-        (participants.length > 0 ? 15 : 0) +
-        (publishedEvents > 0 ? 15 : 0))
-    )
-  )
-  const filledArc = Math.round((readinessPct / 100) * 16)
+  // Compact December 2026 calendar highlighting live scheduled days
+  const scheduledDays = useMemo(() => {
+    const set = new Set<number>()
+    schedule.forEach((s) => {
+      if (s.date) {
+        const d = Number(s.date.split('-')[2])
+        if (d >= 1 && d <= 31) set.add(d)
+      }
+    })
+    return set
+  }, [schedule])
 
   const cardClass = cn(
-    'rounded-2xl border p-5 transition-all',
-    light ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0C101D] border-white/[0.08] shadow-xl'
+    'rounded-3xl p-5 min-w-0',
+    light ? 'tf-card-light' : 'tf-card-dark'
   )
+  const mutedText = light ? 'text-[#66636b]' : 'text-zinc-400'
+  const pillSurface = light
+    ? 'bg-[#e3e0d9] border-[#1c1b1f]/[0.08]'
+    : 'bg-[#1f1d24] border-white/[0.08]'
+
+  const quickModules = [
+    { label: 'Colleges', tag: 'Gateways', tagBg: '#C9A7F5', count: colleges.length, to: '/admin/colleges', icon: Building2 },
+    { label: 'Registrations', tag: pendingRegs > 0 ? `${pendingRegs} pending` : 'Live', tagBg: '#FCE08B', count: registrations.length, to: '/admin/registrations', icon: ClipboardList },
+    { label: 'Schedule', tag: conflicts.length > 0 ? `${conflicts.length} alert` : 'Clear', tagBg: '#7FE5A8', count: schedule.length, to: '/admin/schedule-manager', icon: Calendar },
+    { label: 'Password Vault', tag: pendingResets > 0 ? `${pendingResets} req` : 'Locked', tagBg: '#6CD2F5', count: pendingResets, to: '/admin/passwords', icon: KeyRound },
+  ]
 
   return (
-    <div className="space-y-5">
-      {/* Top Pill Tabs + Share Report (matching reference Bento UI) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-xl sm:text-2xl font-extrabold tracking-tight">
-            THANAFUS 7.0 Analytics Overview
-          </h1>
-          <p className="text-xs opacity-60">Co-ordination of Darussalam Islamic Colleges • 2026–27</p>
+    <div className="space-y-4 sm:space-y-5">
+      {/* Top Bar with Centered Fitonist Pill Tabs */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-heading text-2xl font-bold tracking-tight">Overview</h1>
+          <p className={cn('text-xs mt-0.5', mutedText)}>
+            THANAFUS 7.0 • Co-ordination of Darussalam Islamic Colleges
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 rounded-full bg-white/[0.05] border border-white/10 p-1">
-          {(['overview', 'reports', 'optimization', 'insights'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setActiveTab(t)}
-              className={cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-bold capitalize transition cursor-pointer',
-                activeTab === t ? 'bg-white text-[#090D1F] shadow' : 'text-slate-300 hover:text-white'
-              )}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => showToast('THANAFUS 7.0 live snapshot ready to share!')}
-          className="rounded-xl bg-gradient-to-r from-[#1E2A78] via-[#1D9FD8] to-[#E85432] text-white px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer"
+        {/* Centered Pill Switcher (horizontally scrollable on small phones) */}
+        <div
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full border p-1 overflow-x-auto no-scrollbar max-w-full self-start sm:self-center',
+            pillSurface
+          )}
         >
-          <Share2 className="w-3.5 h-3.5" /> Share Report
-        </button>
+          {([
+            { id: 'overview', label: 'Overview' },
+            { id: 'operations', label: 'Operations' },
+            { id: 'insights', label: 'Insights' },
+          ] as const).map((t) => {
+            const active = activeTab === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={cn(
+                  'relative px-4 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer',
+                  active
+                    ? light
+                      ? 'text-[#1c1b1f]'
+                      : 'text-[#131118]'
+                    : mutedText
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="adminFitonistTab"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className={cn(
+                      'absolute inset-0 rounded-full shadow-xs',
+                      light ? 'bg-[#f8f6f2] border border-[#1c1b1f]/12' : 'bg-[#f4f3f6]'
+                    )}
+                  />
+                )}
+                <span className="relative z-10">{t.label}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-center">
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            disabled={syncing}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-60',
+              pillSurface
+            )}
+            title="Pull latest shared database data"
+          >
+            <RefreshCw className={cn('w-3.5 h-3.5', syncing && 'animate-spin')} />
+            <span>{syncing ? 'Syncing' : 'Sync'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => showToast('THANAFUS 7.0 live snapshot ready!')}
+            className="inline-flex items-center gap-1.5 rounded-full tf-gradient-pill px-4 py-2 text-xs font-bold shadow-sm transition hover:brightness-105 cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Share</span>
+          </button>
+        </div>
       </div>
 
-      {conflicts.length > 0 && (
-        <div className="rounded-2xl border border-[#E85432]/50 bg-[#E85432]/15 p-3.5 flex items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-[#E85432] shrink-0" />
-            <span>{conflicts.length} schedule conflict(s) detected.</span>
-          </div>
-          <Link to="/admin/schedule-manager" className="font-bold underline shrink-0">
-            Resolve →
-          </Link>
+      {/* Actionable Alerts (only when real issues exist) */}
+      {(conflicts.length > 0 || pendingResets > 0) && (
+        <div className="flex flex-wrap gap-2.5">
+          {conflicts.length > 0 && (
+            <Link
+              to="/admin/schedule-manager"
+              className={cn(
+                'flex-1 min-w-[240px] rounded-2xl border px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-medium',
+                light
+                  ? 'border-rose-300/70 bg-rose-100/70 text-rose-900'
+                  : 'border-rose-400/25 bg-rose-500/12 text-rose-200'
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                {conflicts.length} schedule conflict{conflicts.length > 1 ? 's' : ''}
+              </span>
+              <span className="font-bold shrink-0">Resolve →</span>
+            </Link>
+          )}
+          {pendingResets > 0 && (
+            <Link
+              to="/admin/passwords"
+              className={cn(
+                'flex-1 min-w-[240px] rounded-2xl border px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-medium',
+                light
+                  ? 'border-amber-400/60 bg-amber-100/80 text-amber-900'
+                  : 'border-[#FCE08B]/30 bg-[#FCE08B]/10 text-[#FCE08B]'
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                {pendingResets} password reset request{pendingResets > 1 ? 's' : ''}
+              </span>
+              <span className="font-bold shrink-0">Review →</span>
+            </Link>
+          )}
         </div>
       )}
 
       {activeTab === 'overview' && (
-        <>
-      {/* BENTO GRID ROW 1 & 2 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left 8 cols: 3 KPIs + Area Line Chart + Segmented Comparison */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              { label: 'Affiliated Colleges', val: colleges.length, badge: 'CDIC', to: '/admin/colleges', positive: true },
-              { label: 'Official Programs', val: events.length, badge: '28 Rules', to: '/admin/events', positive: true },
-              { label: 'Active Entries', val: registrations.length, badge: `${pendingRegs} Pending`, to: '/admin/registrations', positive: pendingRegs === 0 },
-            ].map((kpi, idx) => (
-              <motion.div
-                key={kpi.label}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.05 }}
-                whileHover={{ y: -3 }}
-                className={cardClass}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-400 font-medium">{kpi.label}</span>
-                  <Link
-                    to={kpi.to}
-                    className="w-7 h-7 rounded-full border border-white/15 flex items-center justify-center text-slate-300 hover:bg-white/10"
-                  >
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-                <div className="flex items-center gap-3 mt-4">
-                  <span className="font-display text-3xl sm:text-4xl font-black">{kpi.val}</span>
-                  <span
-                    className={cn(
-                      'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold',
-                      kpi.positive ? 'bg-emerald-500/20 text-emerald-400' : 'bg-[#E85432]/20 text-[#E85432]'
-                    )}
-                  >
-                    {kpi.badge}
-                  </span>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            {/* Glowing Area Line Chart */}
-            <div className={cn(cardClass, 'md:col-span-7')}>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-bold">Gateway &amp; Program Distribution</h2>
-                <span className="text-[11px] text-[#38BDF8] font-semibold">Live</span>
+        <div className="space-y-4">
+          {/* ── ROW 1: Fitonist 3-Column Bento Grid ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Left (5 cols): Dual Big Metrics + Glowing Lavender & Gold Curves */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className={cn(cardClass, 'lg:col-span-5 flex flex-col justify-between gap-4')}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Live Participation</span>
+                <span className={cn('rounded-full border px-2.5 py-0.5 text-[10px] font-semibold', pillSurface)}>
+                  Real-time
+                </span>
               </div>
-              <div className="h-52">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={areaData}>
-                    <defs>
-                      <linearGradient id="tfAreaGlow" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#1D9FD8" stopOpacity={0.5} />
-                        <stop offset="95%" stopColor="#1E2A78" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                    <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
-                    <YAxis stroke="#64748b" fontSize={11} />
-                    <Tooltip contentStyle={{ backgroundColor: '#091229', borderColor: '#1D9FD8', borderRadius: 12 }} />
-                    <Area type="monotone" dataKey="colleges" stroke="#38BDF8" strokeWidth={2.5} fill="url(#tfAreaGlow)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
 
-            {/* Segmented Comparison Bars (like reference AI-derived Comparison) */}
-            <div className={cn(cardClass, 'md:col-span-5 flex flex-col justify-between gap-4')}>
-              <div className="text-xs font-bold text-slate-300">Stage vs Off-Stage Mix</div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <div className="text-3xl font-black text-white">{stageCount}</div>
-                  <div className="text-[11px] text-slate-400 mb-2">Stage Items</div>
-                  <div className="space-y-1.5">
-                    {Array.from({ length: 6 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className={cn(
-                          'h-2.5 rounded-sm',
-                          i < 5 ? 'bg-gradient-to-r from-[#1D9FD8] to-emerald-400' : 'bg-white/10'
-                        )}
-                      />
-                    ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
+                      <AnimatedNumber value={colleges.length} />
+                    </span>
+                    <span className="rounded-full bg-[#7FE5A8] text-[#112017] px-2 py-0.5 text-[10px] font-bold">
+                      {approvedColleges} ok
+                    </span>
                   </div>
+                  <p className={cn('text-[11px] mt-1', mutedText)}>Affiliated colleges</p>
                 </div>
                 <div>
-                  <div className="text-3xl font-black text-white">{offStageCount}</div>
-                  <div className="text-[11px] text-slate-400 mb-2">Off-Stage</div>
-                  <div className="space-y-1.5">
-                    {Array.from({ length: 6 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className={cn('h-2.5 rounded-sm', i < 3 ? 'bg-[#E85432]' : 'bg-white/10')}
-                      />
-                    ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
+                      <AnimatedNumber value={registrations.length} />
+                    </span>
+                    <span className="rounded-full bg-[#FCE08B] text-[#221b09] px-2 py-0.5 text-[10px] font-bold">
+                      {pendingRegs} pend
+                    </span>
+                  </div>
+                  <p className={cn('text-[11px] mt-1', mutedText)}>Active entries</p>
+                </div>
+              </div>
+
+              <div className="h-44 sm:h-48 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={lineChartData} margin={{ top: 10, right: 10, left: -24, bottom: 0 }}>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke={light ? 'rgba(28,27,31,0.08)' : 'rgba(255,255,255,0.06)'}
+                    />
+                    <XAxis
+                      dataKey="label"
+                      stroke={light ? '#78757c' : '#71717a'}
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      stroke={light ? '#78757c' : '#71717a'}
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      allowDecimals={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: light ? '#f3f1ec' : '#211f27',
+                        borderColor: light ? 'rgba(28,27,31,0.12)' : 'rgba(201,167,245,0.35)',
+                        borderRadius: 16,
+                        fontSize: 12,
+                        color: light ? '#1c1b1f' : '#f4f3f6',
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="entries"
+                      name="Entries"
+                      stroke="#C9A7F5"
+                      strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: '#C9A7F5', strokeWidth: 0 }}
+                      activeDot={{ r: 6, fill: '#C9A7F5', stroke: '#f4f3f6', strokeWidth: 2 }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="colleges"
+                      name="Colleges"
+                      stroke="#FCE08B"
+                      strokeWidth={2.2}
+                      dot={{ r: 3, fill: '#FCE08B', strokeWidth: 0 }}
+                      activeDot={{ r: 5.5, fill: '#FCE08B', stroke: '#f4f3f6', strokeWidth: 2 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </motion.div>
+
+            {/* Middle (3 cols): Compact Festival Calendar */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+              className={cn(cardClass, 'lg:col-span-3 flex flex-col justify-between gap-4')}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className={cn('rounded-full border px-3 py-1 text-[11px] font-semibold', pillSurface)}>
+                  Dec 2026
+                </span>
+                <Link
+                  to="/admin/schedule-manager"
+                  aria-label="Open Schedule Manager"
+                  className={cn(
+                    'w-8 h-8 rounded-full border flex items-center justify-center transition',
+                    pillSurface,
+                    'hover:border-[#C9A7F5]/60'
+                  )}
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
+                {Array.from({ length: 28 }, (_, i) => i + 1).map((day) => {
+                  const isFest = day >= 13 && day <= 19
+                  const hasSlot = scheduledDays.has(day)
+                  return (
+                    <div
+                      key={day}
+                      className={cn(
+                        'h-7 rounded-lg flex flex-col items-center justify-center font-medium tabular-nums transition',
+                        isFest
+                          ? 'bg-[#C9A7F5] text-[#171221] font-bold shadow-xs'
+                          : light
+                            ? 'text-[#555259] hover:bg-[#e3e0d9]'
+                            : 'text-zinc-400 hover:bg-white/[0.06]'
+                      )}
+                    >
+                      <span>{day}</span>
+                      {hasSlot && !isFest && (
+                        <span className="w-1 h-1 rounded-full bg-[#FCE08B] -mt-0.5" />
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div
+                className={cn(
+                  'rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-2',
+                  light ? 'bg-[#e5e2dc] border-[#1c1b1f]/[0.08]' : 'bg-[#0e0d12]/70 border-white/[0.06]'
+                )}
+              >
+                <div>
+                  <div className="font-display text-2xl font-bold tabular-nums leading-none">
+                    <AnimatedNumber value={participants.length} />
+                  </div>
+                  <p className={cn('text-[10px] mt-1', mutedText)}>Registered students</p>
+                </div>
+                <div className="w-9 h-9 rounded-full bg-[#C9A7F5]/18 flex items-center justify-center">
+                  <BarChart3 className={cn('w-4 h-4', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')} />
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Right (4 cols): Stacked Capsule Bars (Stage vs Off-Stage) */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className={cn(cardClass, 'lg:col-span-4 flex flex-col justify-between gap-4')}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Programs</span>
+                <Link
+                  to="/admin/events"
+                  className={cn('rounded-full border px-3 py-1 text-[10px] font-semibold', pillSurface)}
+                >
+                  All Items
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-display text-3xl sm:text-4xl font-bold tabular-nums">
+                    <AnimatedNumber value={events.length} />
+                  </div>
+                  <p className={cn('text-[11px]', mutedText)}>Official programs</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div
+                    className={cn(
+                      'rounded-2xl px-3 py-2 border text-center min-w-[72px]',
+                      light
+                        ? 'bg-[#C9A7F5]/30 border-[#8f6ef5]/25'
+                        : 'bg-gradient-to-br from-[#C9A7F5]/22 to-[#1f1d24] border-[#C9A7F5]/25'
+                    )}
+                  >
+                    <div className="font-display text-base font-bold tabular-nums">{stageCount}</div>
+                    <div className={cn('text-[10px]', mutedText)}>Stage</div>
+                  </div>
+                  <div
+                    className={cn(
+                      'rounded-2xl px-3 py-2 border text-center min-w-[72px]',
+                      light
+                        ? 'bg-[#FCE08B]/45 border-[#d9a62a]/30'
+                        : 'bg-gradient-to-br from-[#FCE08B]/20 to-[#1f1d24] border-[#FCE08B]/25'
+                    )}
+                  >
+                    <div className="font-display text-base font-bold tabular-nums">{offStageCount}</div>
+                    <div className={cn('text-[10px]', mutedText)}>Off-Stage</div>
                   </div>
                 </div>
               </div>
-              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 text-[11px] text-slate-300">
-                {publishedEvents} of {events.length} official events published.
+
+              {/* Hatched + Glowing Stacked Capsule Bars */}
+              <div className="grid grid-cols-7 gap-2 items-end h-36 pt-2">
+                {capsuleBars.map((bar, idx) => (
+                  <div key={bar.label} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                    <div className="w-full flex-1 flex flex-col justify-end gap-1">
+                      <motion.div
+                        initial={{ height: 0 }}
+                        animate={{ height: `${Math.max(18, bar.topPct)}%` }}
+                        transition={{ duration: 0.6, delay: 0.12 + idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                        title={`${bar.label}: ${bar.top}`}
+                        className={cn(
+                          'w-full rounded-xl flex items-start justify-center pt-1 text-[9px] font-bold tabular-nums',
+                          bar.highlight
+                            ? 'bg-gradient-to-b from-[#C9A7F5] to-[#A58DF5] text-[#15111f]'
+                            : light
+                              ? 'bg-[#dcd9d2] text-[#454349]'
+                              : 'bg-white/[0.1] text-zinc-300'
+                        )}
+                      >
+                        {bar.highlight && bar.top > 0 ? bar.top : ''}
+                      </motion.div>
+                      <motion.div
+                        initial={{ height: 0 }}
+                        animate={{ height: `${Math.max(16, bar.botPct)}%` }}
+                        transition={{ duration: 0.6, delay: 0.16 + idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                        title={`${bar.label}: ${bar.bot}`}
+                        className={cn(
+                          'w-full rounded-xl flex items-start justify-center pt-1 text-[9px] font-bold tabular-nums',
+                          bar.highlight
+                            ? 'bg-gradient-to-b from-[#FCE08B] to-[#F5C451] text-[#1f1907]'
+                            : light
+                              ? 'tf-hatched-light'
+                              : 'tf-hatched-dark'
+                        )}
+                      >
+                        {bar.highlight && bar.bot > 0 ? bar.bot : ''}
+                      </motion.div>
+                    </div>
+                    <span className={cn('text-[10px] font-medium', mutedText)}>{bar.label}</span>
+                  </div>
+                ))}
               </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right 4 cols: Gateway Activity Heatmap */}
-        <div className={cn(cardClass, 'lg:col-span-4 flex flex-col justify-between gap-4')}>
-          <div>
-            <h2 className="text-sm font-bold">Gateway Activity Heatmap</h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">Azhiyur · Athinhal · Alakkode</p>
+            </motion.div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: 42 }).map((_, idx) => {
-              const active = idx % 3 === 0 || idx % 5 === 0
-              const hot = idx % 7 === 2 || idx % 11 === 1
-              return (
-                <motion.div
-                  key={idx}
-                  whileHover={{ scale: 1.15 }}
-                  className={cn(
-                    'h-6 rounded-md transition-colors',
-                    hot ? 'bg-[#1D9FD8]' : active ? 'bg-[#1E2A78]' : 'bg-white/[0.06]'
-                  )}
-                />
-              )
-            })}
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-center">
-            <div>
-              <div className="text-base font-black text-[#38BDF8]">{gw1}</div>
-              <div className="text-[10px] text-slate-400">Gateway 1</div>
-            </div>
-            <div>
-              <div className="text-base font-black text-[#F5A623]">{gw2}</div>
-              <div className="text-[10px] text-slate-400">Gateway 2</div>
-            </div>
-            <div>
-              <div className="text-base font-black text-[#E85432]">{gw3}</div>
-              <div className="text-[10px] text-slate-400">Gateway 3</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* BENTO GRID ROW 3 */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-        {/* Vibrant Gradient Insights Card */}
-        <motion.div
-          whileHover={{ y: -3 }}
-          className="md:col-span-4 rounded-2xl p-6 bg-gradient-to-br from-[#1E2A78] via-[#1D9FD8] to-[#E85432] text-white shadow-2xl flex flex-col justify-between gap-5"
-        >
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold w-fit">
-            <Lightbulb className="w-3.5 h-3.5 text-[#F5A623]" /> 1G Insights
-          </div>
-          <p className="text-base sm:text-lg font-bold leading-snug">
-            {colleges.length} CDIC colleges and {events.length} official programs loaded with zero-latency judging ready.
-          </p>
-          <div className="flex gap-1.5">
-            {Array.from({ length: 10 }).map((_, i) => (
-              <span key={i} className={cn('h-3 flex-1 rounded-sm', i < 6 ? 'bg-white' : 'bg-white/25')} />
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Donut Chart Card */}
-        <div className={cn(cardClass, 'md:col-span-4 flex items-center gap-4')}>
-          <div className="w-32 h-32 shrink-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={pieData} dataKey="value" innerRadius={36} outerRadius={54} paddingAngle={4}>
-                  {pieData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="space-y-2 flex-1">
-            <div className="text-xs font-bold text-slate-300">Program Categories</div>
-            {pieData.map((d) => (
-              <div key={d.name} className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-2 text-slate-300">
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
-                  {d.name}
-                </span>
-                <span className="font-bold">{d.value}</span>
+          {/* ── ROW 2: Fitonist 3-Column Bento Grid ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Left (4 cols): Quick Modules List */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.16 }}
+              className={cn(cardClass, 'lg:col-span-4 space-y-3')}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Quick Access</h2>
+                <Link to="/admin/code-letters" className={cn('text-[11px] font-semibold', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')}>
+                  Code Letters →
+                </Link>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* 16-Segment Radial Arc Gauge (Quality / Readiness Score) */}
-        <div className={cn(cardClass, 'md:col-span-4 flex flex-col items-center justify-between')}>
-          <div className="w-full flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-300">Fest Readiness Score</span>
-            <Link to="/admin/id-cards" className="text-[11px] font-bold text-[#38BDF8] hover:underline flex items-center gap-1">
-              <Sparkles className="w-3 h-3" /> ID Studio
-            </Link>
-          </div>
-          <div className="relative flex flex-col items-center py-2">
-            <svg viewBox="0 0 200 110" className="w-48 h-28">
-              {Array.from({ length: 16 }).map((_, idx) => {
-                const angle = Math.PI + (idx / 15) * Math.PI
-                const x1 = 100 + Math.cos(angle) * 62
-                const y1 = 96 + Math.sin(angle) * 62
-                const x2 = 100 + Math.cos(angle) * 86
-                const y2 = 96 + Math.sin(angle) * 86
-                return (
-                  <line
-                    key={idx}
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke={idx < filledArc ? '#38BDF8' : 'rgba(255,255,255,0.12)'}
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                  />
-                )
-              })}
-            </svg>
-            <div className="-mt-10 text-center">
-              <div className="text-3xl font-black text-white">{readinessPct}%</div>
-              <div className="text-[11px] text-slate-400">System Readiness</div>
-            </div>
-          </div>
-        </div>
-      </div>
-        </>
-      )}
-
-      {activeTab === 'reports' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            {
-              title: 'College Standings & Points',
-              desc: `${colleges.length} affiliated colleges with earned points, penalties & ranks.`,
-              to: '/admin/reports',
-              action: 'Open Reports Center →',
-              accent: 'text-[#38BDF8]',
-            },
-            {
-              title: 'Published Results & Audit',
-              desc: `${publishedEvents} of ${events.length} official programs published.`,
-              to: '/admin/results',
-              action: 'Manage Results →',
-              accent: 'text-[#F4A629]',
-            },
-            {
-              title: 'Certificates & ID Studio',
-              desc: 'Generate verified merit certificates, QR passes & official ID cards.',
-              to: '/admin/certificates',
-              action: 'Open Certificates →',
-              accent: 'text-[#E85432]',
-            },
-          ].map((item) => (
-            <div key={item.title} className={cn(cardClass, 'flex flex-col justify-between gap-4')}>
               <div className="space-y-2">
-                <h3 className={cn('text-sm font-bold', item.accent)}>{item.title}</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
+                {quickModules.map((mod) => {
+                  const Icon = mod.icon
+                  return (
+                    <Link
+                      key={mod.to}
+                      to={mod.to}
+                      className={cn(
+                        'flex items-center justify-between gap-3 rounded-2xl border p-2.5 transition group',
+                        light
+                          ? 'bg-[#e7e4dc]/80 border-[#1c1b1f]/[0.07] hover:border-[#8f6ef5]/40'
+                          : 'bg-white/[0.03] border-white/[0.06] hover:border-[#C9A7F5]/35 hover:bg-white/[0.05]'
+                      )}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: `${mod.tagBg}2e` }}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold truncate">{mod.label}</p>
+                          <span
+                            className="inline-block mt-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold text-[#141219]"
+                            style={{ backgroundColor: mod.tagBg }}
+                          >
+                            {mod.tag}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className={cn(
+                          'rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums shrink-0',
+                          light ? 'bg-[#dedbd3] text-[#1c1b1f]' : 'bg-white/[0.06] text-zinc-100'
+                        )}
+                      >
+                        {mod.count}
+                      </span>
+                    </Link>
+                  )
+                })}
               </div>
-              <Link
-                to={item.to}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-white hover:text-[#38BDF8] transition"
-              >
-                <span>{item.action}</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          ))}
+            </motion.div>
+
+            {/* Middle (3 cols): Overlapping Pastel Bubbles (Category Mix) */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.2 }}
+              className={cn(cardClass, 'lg:col-span-3 flex flex-col justify-between gap-2')}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Categories</h2>
+                <Link
+                  to="/admin/results"
+                  className={cn('w-7 h-7 rounded-full border flex items-center justify-center', pillSurface)}
+                  aria-label="Open Results"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="relative mx-auto w-56 h-52 select-none">
+                {/* Junior — Large Lavender Circle */}
+                <motion.div
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.24, type: 'spring', stiffness: 260, damping: 20 }}
+                  className="absolute left-2 top-10 w-32 h-32 rounded-full bg-gradient-to-br from-[#C9A7F5] to-[#A78BFA] text-[#171221] flex flex-col items-center justify-center shadow-lg"
+                >
+                  <span className="font-display text-2xl font-extrabold tabular-nums">{juniorPct}%</span>
+                  <span className="text-[10px] font-bold opacity-80">Junior ({juniorCount})</span>
+                </motion.div>
+
+                {/* Senior — Sky Blue Circle */}
+                <motion.div
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.3, type: 'spring', stiffness: 260, damping: 20 }}
+                  className="absolute left-16 top-1 w-24 h-24 rounded-full bg-gradient-to-br from-[#6CD2F5] to-[#3BA8F0] text-[#091c26] flex flex-col items-center justify-center shadow-lg"
+                >
+                  <span className="font-display text-xl font-extrabold tabular-nums">{seniorPct}%</span>
+                  <span className="text-[10px] font-bold opacity-80">Senior ({seniorCount})</span>
+                </motion.div>
+
+                {/* General — Warm Butter-Gold Circle */}
+                <motion.div
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.36, type: 'spring', stiffness: 260, damping: 20 }}
+                  className="absolute right-2 bottom-2 w-28 h-28 rounded-full bg-gradient-to-br from-[#FCE08B] to-[#F5C451] text-[#211a08] flex flex-col items-center justify-center shadow-lg"
+                >
+                  <span className="font-display text-xl font-extrabold tabular-nums">{generalPct}%</span>
+                  <span className="text-[10px] font-bold opacity-80">General ({generalCount})</span>
+                </motion.div>
+
+                {/* Published — Small Mint Pill */}
+                <motion.div
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.42, type: 'spring', stiffness: 300, damping: 20 }}
+                  className="absolute right-1 top-10 w-12 h-12 rounded-full bg-[#7FE5A8] text-[#0e2016] flex flex-col items-center justify-center shadow-md"
+                >
+                  <span className="font-display text-[11px] font-extrabold tabular-nums">{publishedPct}%</span>
+                  <span className="text-[7px] font-bold uppercase">Pub</span>
+                </motion.div>
+              </div>
+            </motion.div>
+
+            {/* Right (5 cols): Gateway Breakdown with Large Headline */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.24 }}
+              className={cn(cardClass, 'lg:col-span-5 flex flex-col justify-between gap-4')}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
+                    <AnimatedNumber value={publishedEvents} />
+                    <span className={cn('text-lg font-medium', mutedText)}> / {events.length}</span>
+                  </div>
+                  <p className={cn('text-xs mt-0.5', mutedText)}>Published results across all 3 gateways</p>
+                </div>
+                <Link
+                  to="/leaderboard"
+                  className={cn('w-9 h-9 rounded-full border flex items-center justify-center shrink-0 transition hover:border-[#C9A7F5]/60', pillSurface)}
+                  aria-label="Open Leaderboard"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
+              </div>
+
+              <div className="space-y-3">
+                {gatewayStats.map((g, i) => {
+                  const pct = g.entries > 0 ? Math.max(6, Math.round((g.entries / maxGatewayEntries) * 100)) : 4
+                  return (
+                    <div key={g.name} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs gap-2">
+                        <span className="flex items-center gap-2 font-semibold min-w-0 truncate">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: g.color }} />
+                          <span className="truncate">{g.name}</span>
+                        </span>
+                        <span className={cn('text-[11px] tabular-nums shrink-0', mutedText)}>
+                          {g.colleges} col • <strong className={light ? 'text-[#1c1b1f]' : 'text-[#f4f3f6]'}>{g.entries}</strong> ent
+                        </span>
+                      </div>
+                      <div className={cn('h-2.5 rounded-full overflow-hidden', light ? 'bg-[#dedbd3]' : 'bg-white/[0.06]')}>
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${pct}%` }}
+                          transition={{ duration: 0.7, delay: 0.28 + i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                          className="h-full rounded-full"
+                          style={{ backgroundColor: g.color }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-current/10 text-[11px]">
+                <span className={mutedText}>
+                  <strong className={light ? 'text-[#1c1b1f]' : 'text-white'}>{appeals.length}</strong> appeals •{' '}
+                  <strong className={light ? 'text-[#1c1b1f]' : 'text-white'}>{conflicts.length}</strong> conflicts
+                </span>
+                <Link to="/admin/results" className={cn('font-semibold hover:underline', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')}>
+                  Manage Results →
+                </Link>
+              </div>
+            </motion.div>
+          </div>
         </div>
       )}
 
-      {activeTab === 'optimization' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className={cn(cardClass, 'space-y-3')}>
-            <h3 className="text-sm font-bold text-[#38BDF8]">Schedule &amp; Venue Optimization</h3>
-            <p className="text-xs text-slate-300">
-              {conflicts.length === 0
-                ? 'Zero stage or judge double-booking conflicts detected across all active slots.'
-                : `${conflicts.length} conflict(s) require resolution in the Schedule Builder.`}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Link
-                to="/admin/schedule-manager"
-                className="rounded-xl bg-[#1D9FD8] text-white px-4 py-2 text-xs font-bold hover:brightness-110 transition"
-              >
-                Open Schedule Manager →
+      {activeTab === 'operations' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[
+            { title: 'Manage Colleges', desc: `${colleges.length} campuses across 3 gateways`, to: '/admin/colleges', icon: Building2, color: '#C9A7F5' },
+            { title: 'Registrations', desc: `${registrations.length} total entries (${pendingRegs} pending)`, to: '/admin/registrations', icon: ClipboardList, color: '#FCE08B' },
+            { title: 'Schedule Manager', desc: `${schedule.length} slots • ${conflicts.length} conflicts`, to: '/admin/schedule-manager', icon: Calendar, color: '#7FE5A8' },
+            { title: 'Code Letters', desc: 'Shuffle & assign anonymous letters', to: '/admin/code-letters', icon: QrCode, color: '#6CD2F5' },
+            { title: 'Scoring & Results', desc: `${publishedEvents} of ${events.length} published`, to: '/admin/results', icon: Trophy, color: '#C9A7F5' },
+            { title: 'Password Vault', desc: `${pendingResets} reset requests waiting`, to: '/admin/passwords', icon: KeyRound, color: '#FCE08B' },
+          ].map((item) => {
+            const Icon = item.icon
+            return (
+              <Link key={item.to} to={item.to} className={cn(cardClass, 'flex flex-col justify-between gap-4 group')}>
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-2xl flex items-center justify-center" style={{ backgroundColor: `${item.color}2e` }}>
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 opacity-40 group-hover:opacity-100 transition" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold">{item.title}</h3>
+                  <p className={cn('text-xs mt-1', mutedText)}>{item.desc}</p>
+                </div>
               </Link>
-              <Link
-                to="/admin/judges"
-                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition"
-              >
-                Jury Assignments
-              </Link>
-            </div>
-          </div>
-
-          <div className={cn(cardClass, 'space-y-3')}>
-            <h3 className="text-sm font-bold text-[#F4A629]">Registration &amp; Queue Health</h3>
-            <p className="text-xs text-slate-300">
-              {registrations.length} total entries ({pendingRegs} pending approval) across {participants.length} registered participants.
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Link
-                to="/admin/registrations"
-                className="rounded-xl bg-[#E85432] text-white px-4 py-2 text-xs font-bold hover:brightness-110 transition"
-              >
-                Review Pending Entries →
-              </Link>
-              <Link
-                to="/admin/scanner"
-                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition"
-              >
-                AI Sheet Scanner
-              </Link>
-            </div>
-          </div>
+            )
+          })}
         </div>
       )}
 
       {activeTab === 'insights' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            { name: 'Gateway 1 · Azhiyur', colleges: gw1 },
-            { name: 'Gateway 2 · Athinhal', colleges: gw2 },
-            { name: 'Gateway 3 · Alakkode', colleges: gw3 },
-          ].map((g) => (
+          {gatewayStats.map((g) => (
             <div key={g.name} className={cn(cardClass, 'space-y-2')}>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
-                {g.name}
+              <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold text-[#141219]" style={{ backgroundColor: g.color }}>
+                {g.shortName}
               </span>
-              <div className="text-3xl font-black text-white">{g.colleges} Colleges</div>
-              <p className="text-xs text-slate-400">
-                Stage items: <strong className="text-white">{stageCount}</strong> • Off-stage: <strong className="text-white">{offStageCount}</strong>
+              <div className="font-display text-3xl font-bold tabular-nums">{g.colleges} Colleges</div>
+              <p className={cn('text-xs tabular-nums', mutedText)}>
+                {g.participants} participants • {g.entries} entries
               </p>
             </div>
           ))}
           <div className={cn(cardClass, 'md:col-span-3 flex flex-wrap items-center justify-between gap-4')}>
             <div>
-              <h3 className="text-sm font-bold text-white">Fest Intelligence &amp; Appeals</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {appeals.length} appeal(s) on record • System Readiness at {readinessPct}%
+              <h3 className="text-sm font-semibold">Deep Analytics &amp; Reports</h3>
+              <p className={cn('text-xs mt-0.5', mutedText)}>
+                View full charts, appeals ({appeals.length}), and export PDF/CSV reports.
               </p>
             </div>
-            <Link
-              to="/admin/intelligence"
-              className="rounded-xl bg-[#1D9FD8] text-white px-4 py-2 text-xs font-bold hover:brightness-110 transition"
-            >
-              Open Intelligence Hub →
+            <Link to="/admin/intelligence" className="rounded-full tf-gradient-pill px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" /> Open Intelligence Hub
             </Link>
           </div>
         </div>
@@ -665,7 +960,7 @@ export const AdminCollegesPage: React.FC = () => {
             setPassword('')
             setShowAdd((v) => !v)
           }}
-          className="rounded-xl bg-[#38BDF8] text-[#090D1F] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
+          className="rounded-xl bg-[#38BDF8] text-[#111015] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
         >
           {showAdd ? 'Close Form' : '+ Add College'}
         </button>
@@ -690,7 +985,7 @@ export const AdminCollegesPage: React.FC = () => {
                 key={req.id}
                 className={cn(
                   'rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3',
-                  light ? 'bg-white border-amber-200' : 'bg-[#0B1430] border-white/10'
+                  light ? 'bg-white border-amber-200' : 'bg-[#17161B] border-white/10'
                 )}
               >
                 <div className="text-xs space-y-0.5">
@@ -733,7 +1028,7 @@ export const AdminCollegesPage: React.FC = () => {
             className={cn(
               'px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition',
               activeGateway === gw
-                ? 'bg-[#38BDF8] text-[#090D1F]'
+                ? 'bg-[#38BDF8] text-[#111015]'
                 : light
                   ? 'border border-[#0D0D0D]/20 bg-white text-[#0D0D0D] hover:bg-slate-100'
                   : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
@@ -784,7 +1079,7 @@ export const AdminCollegesPage: React.FC = () => {
             setPassword('')
             setShowAdd(false)
           }}
-          className={cn('rounded-xl border-2 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}
+          className={cn('rounded-xl border-2 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#17161B] border-[#2E2E2B]')}
         >
           <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="College Full Name" className="sm:col-span-2 rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
           <input type="text" value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="Short Name" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
@@ -994,7 +1289,7 @@ export const AdminEventsPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-bold cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Add Program
           </button>
@@ -1012,7 +1307,7 @@ export const AdminEventsPage: React.FC = () => {
               className={cn(
                 'rounded-full px-4 py-2 text-xs font-bold cursor-pointer',
                 active
-                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  ? 'bg-[#38BDF8] text-[#111015]'
                   : light
                     ? 'border border-[#0D0D0D]/15'
                     : 'border border-[#38BDF8]/25',
@@ -1033,7 +1328,7 @@ export const AdminEventsPage: React.FC = () => {
             key={ev.id}
             className={cn(
               'rounded-2xl border p-5 space-y-3',
-              light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+              light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
             )}
           >
             <div className="flex items-center justify-between">
@@ -1130,7 +1425,7 @@ export const AdminEventsPage: React.FC = () => {
               </span>
             </div>
           </div>
-          <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#090D1F] py-2.5 text-xs font-bold cursor-pointer">
+          <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#111015] py-2.5 text-xs font-bold cursor-pointer">
             {editingId ? 'Save Changes' : 'Create Program'}
           </button>
         </form>
@@ -1160,7 +1455,17 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [printGateway, setPrintGateway] = useState<string>('all')
   const [printEventId, setPrintEventId] = useState<string>('all')
   const [printBusy, setPrintBusy] = useState(false)
-  const softCard = cn('rounded-2xl border', light ? 'bg-white border-[#0D0D0D]/10' : 'bg-[#070D1F] border-white/[0.08]')
+  const [syncingRegs, setSyncingRegs] = useState(false)
+  const softCard = cn('rounded-2xl border', light ? 'bg-white border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]')
+
+  const handleSyncRegistrations = async () => {
+    setSyncingRegs(true)
+    try {
+      await syncFestStateFromSupabase(true)
+    } finally {
+      setSyncingRegs(false)
+    }
+  }
 
   // Edit dialog state. Everything the entry holds can be corrected here: the
   // event, the artists on it, the captain, the team name and the code letter.
@@ -1590,17 +1895,28 @@ export const AdminRegistrationsPage: React.FC = () => {
             Every college, what it entered and who is on each entry. Entries are approved automatically when a college registers.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={toggleRegistrationOpen}
-          className={cn(
-            'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold cursor-pointer',
-            registrationOpen ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-          )}
-        >
-          {registrationOpen ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-          {registrationOpen ? 'Registration Window: OPEN' : 'Registration Window: CLOSED'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleSyncRegistrations()}
+            disabled={syncingRegs}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#6CD2F5]/35 bg-[#6CD2F5]/10 text-[#6CD2F5] hover:bg-[#6CD2F5]/20 px-3.5 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={cn('w-3.5 h-3.5', syncingRegs && 'animate-spin')} />
+            {syncingRegs ? 'Syncing...' : 'Sync Live'}
+          </button>
+          <button
+            type="button"
+            onClick={toggleRegistrationOpen}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold cursor-pointer',
+              registrationOpen ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+            )}
+          >
+            {registrationOpen ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+            {registrationOpen ? 'Registration Window: OPEN' : 'Registration Window: CLOSED'}
+          </button>
+        </div>
       </div>
 
       {/* Gateway Pills + View Mode */}
@@ -1665,7 +1981,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             placeholder="Search program (e.g. Qira'ath, TF-01), student name, chest no, or college..."
             className={cn(
               'w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs outline-none',
-              light ? 'bg-white border-[#0D0D0D]/15 text-[#0D0D0D]' : 'bg-[#070D1F] border-white/15 text-white'
+              light ? 'bg-white border-[#0D0D0D]/15 text-[#0D0D0D]' : 'bg-[#131216] border-white/15 text-white'
             )}
           />
         </div>
@@ -1936,7 +2252,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                 key={reg.id}
                 className={cn(
                   'rounded-2xl border p-5 flex flex-wrap items-start justify-between gap-4',
-                  light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#070D1F] border-white/[0.08]'
+                  light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#131216] border-white/[0.08]'
                 )}
               >
                 <div className="min-w-0 space-y-1.5">
@@ -2184,7 +2500,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={saveEdit}
-                className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Save changes
               </button>

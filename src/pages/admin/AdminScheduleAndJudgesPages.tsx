@@ -55,7 +55,7 @@ const SortableSlotRow: React.FC<{
       style={style}
       className={cn(
         'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4',
-        light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+        light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
       )}
     >
       <div className="flex items-center gap-3 min-w-0">
@@ -410,7 +410,7 @@ export const AdminSchedulePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-4 h-4" /> {showAdd ? 'Close form' : 'Add slot'}
           </button>
@@ -441,7 +441,7 @@ export const AdminSchedulePage: React.FC = () => {
               className={cn(
                 'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors cursor-pointer md:flex-none md:px-4',
                 selected
-                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  ? 'bg-[#38BDF8] text-[#111015]'
                   : light
                     ? 'text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
                     : 'text-[#F5F2EA]/70 hover:bg-white/5',
@@ -451,7 +451,7 @@ export const AdminSchedulePage: React.FC = () => {
               <span
                 className={cn(
                   'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                  selected ? 'bg-[#090D1F]/15' : 'border border-current/25',
+                  selected ? 'bg-[#111015]/15' : 'border border-current/25',
                 )}
               >
                 {tab.count}
@@ -465,7 +465,7 @@ export const AdminSchedulePage: React.FC = () => {
         <div
           className={cn(
             'rounded-2xl border p-4 space-y-3',
-            light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+            light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
           )}
         >
           <p className="text-xs opacity-70">
@@ -546,7 +546,7 @@ export const AdminSchedulePage: React.FC = () => {
             <button
               type="button"
               onClick={handleAddSlot}
-              className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+              className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               Add slot
             </button>
@@ -571,7 +571,7 @@ export const AdminSchedulePage: React.FC = () => {
             <div
               className={cn(
                 'rounded-2xl border p-6 text-center space-y-3',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
               )}
             >
               <CalendarClock className="w-9 h-9 mx-auto opacity-60" />
@@ -616,7 +616,7 @@ export const AdminSchedulePage: React.FC = () => {
         <div
           className={cn(
             'rounded-2xl border p-6 text-center space-y-3',
-            light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+            light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
           )}
         >
           <CalendarClock className="w-9 h-9 mx-auto opacity-60" />
@@ -638,7 +638,7 @@ export const AdminSchedulePage: React.FC = () => {
           <div
             className={cn(
               'rounded-2xl border p-4 space-y-3',
-              light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+              light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
             )}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -653,7 +653,7 @@ export const AdminSchedulePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleGenerate}
-                  className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+                  className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
                   {gatewaySlots.length > 0 ? 'Re-generate schedule' : 'Generate schedule'}
                 </button>
@@ -764,7 +764,7 @@ export const AdminSchedulePage: React.FC = () => {
             <div
               className={cn(
                 'rounded-2xl border p-5 text-center space-y-2',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
               )}
             >
               <CalendarClock className="w-8 h-8 mx-auto opacity-60" />
@@ -951,7 +951,7 @@ export const AdminSchedulePage: React.FC = () => {
               <button
                 type="button"
                 onClick={saveSlotEditor}
-                className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Save slot
               </button>
@@ -1064,7 +1064,7 @@ export const AdminJudgesPage: React.FC = () => {
         <div
           className={cn(
             'lg:col-span-4 rounded-2xl border p-5 sm:p-6 space-y-4',
-            light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/95 border-white/10'
+            light ? 'bg-white border-slate-200' : 'bg-[#17161B]/95 border-white/10'
           )}
         >
           <h2 className="font-heading text-base font-bold flex items-center gap-2">
@@ -1142,7 +1142,7 @@ export const AdminJudgesPage: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#F4A629] hover:brightness-110 text-[#091229] font-extrabold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
+              className="w-full rounded-xl bg-[#F4A629] hover:brightness-110 text-[#111015] font-extrabold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
             >
               <Plus className="w-4 h-4" />
               <span>{editingId ? 'Save Judge' : 'Create Judge'}</span>
@@ -1154,7 +1154,7 @@ export const AdminJudgesPage: React.FC = () => {
         <div
           className={cn(
             'lg:col-span-8 rounded-2xl border p-5 sm:p-6 space-y-4 overflow-x-auto',
-            light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/95 border-white/10'
+            light ? 'bg-white border-slate-200' : 'bg-[#17161B]/95 border-white/10'
           )}
         >
           <h2 className="font-heading text-base font-bold">Judge List ({judges.length})</h2>

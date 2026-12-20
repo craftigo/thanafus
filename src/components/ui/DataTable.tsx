@@ -82,36 +82,38 @@ export function DataTable<TData extends Record<string, any>>({
             }}
             placeholder={searchPlaceholder}
             className={cn(
-              'w-full rounded-xl border pl-9 pr-3 py-2 text-sm outline-none transition',
+              'w-full rounded-2xl border pl-9 pr-3 py-2 text-xs outline-none transition',
               light
-                ? 'bg-white border-[#0D0D0D] text-[#0D0D0D] focus:ring-2 focus:ring-[#0D0D0D]'
-                : 'bg-[#0D0D0D] border-[#2E2E2B] text-[#F5F2EA] focus:border-[#F4A629]'
+                ? 'bg-[#f3f1ec] border-[#1c1b1f]/12 text-[#1c1b1f] placeholder:text-[#78757c] focus:border-[#8f6ef5] focus:ring-2 focus:ring-[#8f6ef5]/20'
+                : 'bg-[#1a181f] border-white/[0.09] text-[#f4f3f6] placeholder:text-zinc-500 focus:border-[#C9A7F5]/70 focus:ring-2 focus:ring-[#C9A7F5]/15'
             )}
           />
         </div>
-        <div className="text-xs opacity-65">
+        <div className="text-[11px] tabular-nums opacity-60">
           Showing {pageRows.length} of {sorted.length} records
         </div>
       </div>
 
       <div
         className={cn(
-          'overflow-x-auto rounded-xl border-2',
-          light ? 'border-[#0D0D0D] bg-white shadow-[4px_4px_0px_#0D0D0D]' : 'border-[#2E2E2B] bg-[#161616]'
+          'overflow-x-auto rounded-3xl border',
+          light
+            ? 'border-[#1c1b1f]/10 bg-[#f3f1ec] shadow-[0_6px_20px_-10px_rgba(28,27,31,0.12)]'
+            : 'border-white/[0.075] bg-[#17151b]'
         )}
       >
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs">
           <thead
             className={cn(
-              'text-xs font-mono uppercase tracking-wider border-b-2',
+              'text-[11px] uppercase tracking-wider border-b',
               light
-                ? 'bg-[#F5F2EA] text-[#0D0D0D] border-[#0D0D0D]'
-                : 'bg-[#0D0D0D] text-[#F4A629] border-[#2E2E2B]'
+                ? 'bg-[#e7e4dc] text-[#5c5960] border-[#1c1b1f]/[0.08]'
+                : 'bg-white/[0.03] text-zinc-400 border-white/[0.06]'
             )}
           >
             <tr>
               {columns.map((col, idx) => (
-                <th key={col.id ?? String(col.accessorKey ?? idx)} className="px-4 py-3 font-medium whitespace-nowrap">
+                <th key={col.id ?? String(col.accessorKey ?? idx)} className="px-4 py-3 font-semibold whitespace-nowrap">
                   {col.accessorKey && col.sortable !== false ? (
                     <button
                       type="button"
@@ -128,10 +130,10 @@ export function DataTable<TData extends Record<string, any>>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-current/10">
+          <tbody className={cn('divide-y', light ? 'divide-[#1c1b1f]/[0.07]' : 'divide-white/[0.05]')}>
             {pageRows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-4 py-10 text-center text-sm opacity-60">
+                <td colSpan={columns.length} className="px-4 py-12 text-center text-xs opacity-60">
                   {emptyMessage}
                 </td>
               </tr>
@@ -141,7 +143,7 @@ export function DataTable<TData extends Record<string, any>>({
                   key={String(row.id ?? rIdx)}
                   className={cn(
                     'transition-colors',
-                    light ? 'hover:bg-[#F4A629]/30' : 'hover:bg-[#202020]'
+                    light ? 'hover:bg-[#e7e4dc]/70' : 'hover:bg-white/[0.035]'
                   )}
                 >
                   {columns.map((col, cIdx) => (

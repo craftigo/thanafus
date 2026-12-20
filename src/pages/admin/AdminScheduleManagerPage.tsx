@@ -225,11 +225,11 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const published = gatewayPrograms.filter((program) => program.status === 'Published')
   const unplaced = gatewayPrograms.filter((program) => program.placement === null)
 
-  const panel = light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18'
+  const panel = light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
   const muted = light ? 'text-[#5B5B54]' : 'text-[#8E8E86]'
   const field = light
     ? 'rounded-lg border border-[#0D0D0D]/15 bg-white px-3 py-2 text-sm'
-    : 'rounded-lg border border-[#38BDF8]/25 bg-[#070D1F] px-3 py-2 text-sm'
+    : 'rounded-lg border border-[#38BDF8]/25 bg-[#131216] px-3 py-2 text-sm'
 
   const openPlaceModal = (program: FestProgram) => {
     setPlacing(program)
@@ -491,7 +491,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         key={program.id}
         className={cn(
           'rounded-xl border p-3 space-y-1.5',
-          light ? 'bg-[#FBFAF6] border-[#0D0D0D]/12' : 'bg-[#070D1F] border-[#38BDF8]/15',
+          light ? 'bg-[#FBFAF6] border-[#0D0D0D]/12' : 'bg-[#131216] border-[#38BDF8]/15',
           clash && 'border-[#FF4D2E]/60',
         )}
       >
@@ -642,7 +642,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <button
             type="button"
             onClick={runAutoSchedule}
-            className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
           >
             <CalendarClock className="h-4 w-4" /> Auto-Schedule Day
           </button>
@@ -683,7 +683,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
               className={cn(
                 'rounded-full px-4 py-2 text-xs font-semibold cursor-pointer',
                 active
-                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  ? 'bg-[#38BDF8] text-[#111015]'
                   : light
                     ? 'border border-[#0D0D0D]/15 text-[#0D0D0D]/70'
                     : 'border border-[#38BDF8]/25 text-[#8E8E86]',
@@ -990,7 +990,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <button
               type="button"
               onClick={savePlacement}
-              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
             >
               Save placement
             </button>
@@ -1008,7 +1008,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   onClick={() => setPlaceVenue(venue.id)}
                   className={cn(
                     'rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer',
-                    placeVenue === venue.id ? 'bg-[#38BDF8] text-[#090D1F]' : 'border border-current/25',
+                    placeVenue === venue.id ? 'bg-[#38BDF8] text-[#111015]' : 'border border-current/25',
                   )}
                 >
                   {venue.name}
@@ -1068,7 +1068,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <button
               type="button"
               onClick={saveNewProgram}
-              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
             >
               {editingId ? 'Save changes' : 'Add program'}
             </button>
@@ -1210,7 +1210,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                     if (added > 0) setImportNote(`${added} items copied to ${gatewayShort(each)}. Place them with Auto-Schedule Day.`)
                   }}
                   disabled={missing === 0}
-                  className="rounded-lg bg-[#38BDF8] px-3 py-1.5 text-xs font-bold text-[#090D1F] cursor-pointer disabled:opacity-40"
+                  className="rounded-lg bg-[#38BDF8] px-3 py-1.5 text-xs font-bold text-[#111015] cursor-pointer disabled:opacity-40"
                 >
                   {missing === 0 ? 'Already complete' : `Add ${missing}`}
                 </button>
@@ -1240,7 +1240,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <button
               type="button"
               onClick={saveSettings}
-              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#090D1F] cursor-pointer"
+              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
             >
               Save settings
             </button>

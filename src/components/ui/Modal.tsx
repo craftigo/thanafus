@@ -55,14 +55,14 @@ export const Modal: React.FC<ModalProps> = ({
             role="dialog"
             aria-modal="true"
             className={cn(
-              'relative z-10 flex w-full flex-col border-2',
+              'relative z-10 flex w-full flex-col border backdrop-blur-xl',
               sheetOnMobile
-                ? 'h-[100dvh] max-h-[100dvh] rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:rounded-xl sm:p-6'
-                : 'max-h-[90vh] rounded-xl p-6',
+                ? 'h-[100dvh] max-h-[100dvh] rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:p-6'
+                : 'max-h-[90vh] rounded-2xl p-6',
               maxWidth,
               light
-                ? 'bg-[#F5F2EA] text-[#0D0D0D] border-[#0D0D0D] shadow-[6px_6px_0px_#0D0D0D]'
-                : 'bg-[#161616] text-[#F5F2EA] border-[#F4A629] shadow-[6px_6px_0px_#F4A629]',
+                ? 'bg-[#f3f1ec] text-[#1c1b1f] border-[#1c1b1f]/12 shadow-2xl'
+                : 'bg-[#18161d] text-[#f4f3f6] border-white/[0.1] shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85)]',
             )}
           >
             <div

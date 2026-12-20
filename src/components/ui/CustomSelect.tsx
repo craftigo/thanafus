@@ -98,14 +98,14 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
               width: coords.width,
               zIndex: 9999,
             }}
-            className="max-h-72 overflow-y-auto rounded-xl border border-[#1D9FD8]/35 bg-[#091229]/98 backdrop-blur-xl shadow-2xl p-1.5"
+            className="max-h-72 overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#1a181f]/98 backdrop-blur-xl shadow-2xl p-1.5"
           >
             {groups.map((grp) => {
               const items = options.filter((o) => (o.group || '') === grp)
               return (
                 <div key={grp || 'default'} className="mb-1 last:mb-0">
                   {grp && (
-                    <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-[#F5A623]">
+                    <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                       {grp}
                     </div>
                   )}
@@ -120,20 +120,20 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                           setOpen(false)
                         }}
                         className={cn(
-                          'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs text-left transition cursor-pointer',
+                          'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-left transition cursor-pointer',
                           active
-                            ? 'bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white font-bold'
-                            : 'text-slate-200 hover:bg-white/10'
+                            ? 'bg-[#C9A7F5]/20 text-[#f4f3f6] font-semibold'
+                            : 'text-zinc-300 hover:bg-white/[0.06]'
                         )}
                       >
                         <span className="truncate">{opt.label}</span>
                         <span className="flex items-center gap-1.5 shrink-0">
                           {opt.badge && (
-                            <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] text-[#38BDF8]">
+                            <span className="px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[10px] text-zinc-300">
                               {opt.badge}
                             </span>
                           )}
-                          {active && <Check className="w-3.5 h-3.5 text-[#F5A623]" />}
+                          {active && <Check className="w-3.5 h-3.5 text-[#C9A7F5]" />}
                         </span>
                       </button>
                     )
@@ -159,12 +159,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
           setOpen((v) => !v)
         }}
         className={cn(
-          'w-full flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#091229] px-3.5 py-2.5 text-xs font-semibold text-white outline-none transition hover:border-[#1D9FD8]/60 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
-          open && 'border-[#1D9FD8] ring-2 ring-[#1D9FD8]/25'
+          'w-full flex items-center justify-between gap-2 rounded-full border border-white/[0.1] bg-[#1a181f] px-3.5 py-2 text-xs font-medium text-[#f4f3f6] outline-none transition hover:border-[#C9A7F5]/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+          open && 'border-[#C9A7F5] ring-2 ring-[#C9A7F5]/20'
         )}
       >
         <span className="truncate text-left">{selected ? selected.label : placeholder}</span>
-        <ChevronDown className={cn('w-4 h-4 text-[#38BDF8] shrink-0 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cn('w-3.5 h-3.5 text-zinc-400 shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
       {menu}
     </div>

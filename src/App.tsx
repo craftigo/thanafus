@@ -13,6 +13,7 @@ const AboutPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ d
 const ThemePage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.ThemePage })))
 const RulesPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.RulesPage })))
 const CommitteePage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.CommitteePage })))
+const CommitteeProfilePage = lazy(() => import('@/pages/public/CommitteeProfilePage').then((m) => ({ default: m.CommitteeProfilePage })))
 const DownloadsPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.DownloadsPage })))
 const ContactPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.ContactPage })))
 const FaqPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.FaqPage })))
@@ -57,7 +58,7 @@ const AdminSettingsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvanc
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminUsersPage })))
 const AdminIntelligencePage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminIntelligencePage })))
 const AdminCertificatesPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminCertificatesPage })))
-const AdminCommitteesSupportPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminCommitteesSupportPage })))
+const AdminCommitteesSupportPage = lazy(() => import('@/pages/admin/AdminCommitteesPage').then((m) => ({ default: m.AdminCommitteesPage })))
 const AdminParticipationLimitsPage = lazy(() => import('@/pages/admin/AdminExtendedPages').then((m) => ({ default: m.AdminParticipationLimitsPage })))
 const AdminCodeLettersPage = lazy(() => import('@/pages/admin/AdminCodeLettersPage').then((m) => ({ default: m.AdminCodeLettersPage })))
 const AdminPasswordsPage = lazy(() => import('@/pages/admin/AdminPasswordsPage').then((m) => ({ default: m.AdminPasswordsPage })))
@@ -160,6 +161,7 @@ export function App() {
           </Route>
 
           {/* Standalone Display Routes */}
+          <Route path="/committee/:slug" element={<CommitteeProfilePage />} />
           <Route path="/tv" element={<TvDisplayPage />} />
           <Route path="/kiosk" element={<KioskModePage />} />
 

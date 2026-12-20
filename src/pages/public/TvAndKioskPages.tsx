@@ -51,7 +51,7 @@ export const TvDisplayPage: React.FC = () => {
             value={intervalSec}
             onChange={(e) => setIntervalSec(Number(e.target.value))}
             aria-label="Rotation interval"
-            className="rounded-full border border-[#38BDF8]/30 bg-[#0B1430] px-3 py-1.5"
+            className="rounded-full border border-[#38BDF8]/30 bg-[#17161B] px-3 py-1.5"
           >
             <option value={5}>5s</option>
             <option value={8}>8s</option>
@@ -63,7 +63,7 @@ export const TvDisplayPage: React.FC = () => {
                 key={i}
                 type="button"
                 onClick={() => setSlide(i)}
-                className={`px-3 py-1.5 rounded-full cursor-pointer ${slide === i ? 'bg-[#38BDF8] text-[#090D1F] font-semibold' : 'bg-[#0B1430] text-[#8E8E86]'}`}
+                className={`px-3 py-1.5 rounded-full cursor-pointer ${slide === i ? 'bg-[#38BDF8] text-[#111015] font-semibold' : 'bg-[#17161B] text-[#8E8E86]'}`}
               >
                 {i === 0 ? 'Leaderboard' : i === 1 ? 'Live Stages' : 'Results'}
               </button>
@@ -74,7 +74,7 @@ export const TvDisplayPage: React.FC = () => {
 
       {/* Main 16:9 Content */}
       <div className="my-auto py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 rounded-3xl border border-[#38BDF8]/25 bg-[#0B1430] p-6 sm:p-8">
+        <div className="lg:col-span-8 rounded-3xl border border-[#38BDF8]/25 bg-[#17161B] p-6 sm:p-8">
           {slide === 0 && (
             <div className="space-y-5">
               <h2 className="font-heading text-3xl font-bold flex items-center gap-3 text-[#38BDF8]">
@@ -82,7 +82,7 @@ export const TvDisplayPage: React.FC = () => {
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {colleges.slice(0, 8).map((c) => (
-                  <div key={c.id} className="rounded-2xl bg-[#070D1F] border border-[#38BDF8]/15 p-4 flex items-center justify-between">
+                  <div key={c.id} className="rounded-2xl bg-[#131216] border border-[#38BDF8]/15 p-4 flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <span className="font-display text-2xl font-bold text-[#38BDF8]">#{c.rank}</span>
                       <div>
@@ -120,7 +120,7 @@ export const TvDisplayPage: React.FC = () => {
                   const ev = events.find((e) => e.id === s.eventId)
                   const ven = venues.find((v) => v.id === s.venueId)
                   return (
-                    <div key={s.id} className="rounded-2xl bg-[#070D1F] border border-[#38BDF8]/15 p-4 flex items-center justify-between">
+                    <div key={s.id} className="rounded-2xl bg-[#131216] border border-[#38BDF8]/15 p-4 flex items-center justify-between">
                       <div>
                         <p className="text-xs text-[#38BDF8]">NEXT • Day {s.day} • {ven?.name}</p>
                         <p className="font-heading text-lg font-semibold">{ev?.title}</p>
@@ -137,7 +137,7 @@ export const TvDisplayPage: React.FC = () => {
               <h2 className="font-heading text-3xl font-bold text-[#38BDF8]">Latest Published Events</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {events.filter((e) => e.resultsPublished).map((e) => (
-                  <div key={e.id} className="rounded-2xl bg-[#070D1F] border border-[#38BDF8]/20 p-5">
+                  <div key={e.id} className="rounded-2xl bg-[#131216] border border-[#38BDF8]/20 p-5">
                     <span className="text-xs font-mono text-[#38BDF8]">{e.code}</span>
                     <h3 className="font-heading text-xl font-bold mt-1">{e.title}</h3>
                     <StatusBadge label="Results Declared" variant="green" className="mt-3" />
@@ -148,10 +148,10 @@ export const TvDisplayPage: React.FC = () => {
           )}
         </div>
 
-        <div className="lg:col-span-4 rounded-3xl border border-[#38BDF8]/20 bg-[#0B1430] p-6 space-y-4">
+        <div className="lg:col-span-4 rounded-3xl border border-[#38BDF8]/20 bg-[#17161B] p-6 space-y-4">
           <h3 className="font-heading text-xl font-bold text-[#38BDF8]">Stage Calls &amp; Notices</h3>
           {announcements.map((a) => (
-            <div key={a.id} className="rounded-2xl bg-[#070D1F] p-4 border border-[#38BDF8]/15">
+            <div key={a.id} className="rounded-2xl bg-[#131216] p-4 border border-[#38BDF8]/15">
               <p className="font-semibold text-sm">{a.title}</p>
               <p className="text-xs text-[#8E8E86] mt-1">{a.message}</p>
             </div>
@@ -182,7 +182,7 @@ export const KioskModePage: React.FC = () => {
   )
 
   return (
-    <div className="min-h-screen bg-[#070D1F] text-[#F5F2EA] p-4 sm:p-8">
+    <div className="min-h-screen bg-[#131216] text-[#F5F2EA] p-4 sm:p-8">
       <div className="mx-auto max-w-[1100px] space-y-8">
         <div className="flex items-center justify-between">
           <div>
@@ -209,8 +209,8 @@ export const KioskModePage: React.FC = () => {
               }}
               className={`rounded-2xl p-5 text-left border transition cursor-pointer ${
                 tab === t.id
-                  ? 'bg-[#38BDF8] text-[#090D1F] border-[#38BDF8]'
-                  : 'bg-[#0B1430] border-[#38BDF8]/20 text-[#F5F2EA]'
+                  ? 'bg-[#38BDF8] text-[#111015] border-[#38BDF8]'
+                  : 'bg-[#17161B] border-[#38BDF8]/20 text-[#F5F2EA]'
               }`}
             >
               <t.icon className="w-6 h-6 mb-2" />
@@ -232,12 +232,12 @@ export const KioskModePage: React.FC = () => {
                   ? 'Search event title or code...'
                   : 'Search college name...'
             }
-            className="w-full rounded-2xl border border-[#38BDF8]/30 bg-[#0B1430] pl-12 pr-4 py-4 text-lg outline-none focus:border-[#38BDF8]"
+            className="w-full rounded-2xl border border-[#38BDF8]/30 bg-[#17161B] pl-12 pr-4 py-4 text-lg outline-none focus:border-[#38BDF8]"
           />
         </div>
 
         {tab === 'chest' && (
-          <div className="rounded-3xl border border-[#38BDF8]/25 bg-[#0B1430] p-6 sm:p-8">
+          <div className="rounded-3xl border border-[#38BDF8]/25 bg-[#17161B] p-6 sm:p-8">
             {matchedParticipant ? (
               <div className="flex flex-wrap items-center justify-between gap-6">
                 <div className="space-y-1">
@@ -267,7 +267,7 @@ export const KioskModePage: React.FC = () => {
               .filter((e) => e.title.toLowerCase().includes(query.toLowerCase()) || e.code.toLowerCase().includes(query.toLowerCase()))
               .slice(0, 6)
               .map((ev) => (
-                <div key={ev.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-5">
+                <div key={ev.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] p-5">
                   <span className="text-xs font-mono text-[#38BDF8]">{ev.code}</span>
                   <h3 className="font-heading text-lg font-bold mt-1">{ev.title}</h3>
                   <p className="text-xs text-[#8E8E86] mt-1">Day {ev.day} • {ev.timeSlot}</p>
@@ -282,7 +282,7 @@ export const KioskModePage: React.FC = () => {
               .filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
               .slice(0, 8)
               .map((c) => (
-                <div key={c.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-5 flex items-center justify-between">
+                <div key={c.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] p-5 flex items-center justify-between">
                   <div>
                     <p className="font-heading font-bold">{c.name}</p>
                     <p className="text-xs text-[#8E8E86]">{c.city} · {gatewayShort(collegeGateway(c))}</p>

@@ -267,6 +267,49 @@ export interface Committee {
   description: string
 }
 
+export type CommitteeMemberCategory =
+  | 'Advisors'
+  | 'Executive Committee'
+  | 'Organizing Committee'
+  | 'Convenors'
+  | 'Media & Tech'
+  | 'Stage & Programme'
+  | 'Volunteers'
+
+export interface CommitteeSocialEntry {
+  value: string
+  isPublic: boolean
+}
+
+export interface CommitteeCustomField {
+  id: string
+  label: string
+  value: string
+  isPublic: boolean
+}
+
+export interface CommitteeMember {
+  id: string
+  slug: string
+  fullName: string
+  role: string
+  category: CommitteeMemberCategory
+  displayOrder: number
+  photoUrl?: string
+  accentColor: string
+  isPublic: boolean
+  socials: {
+    instagram: CommitteeSocialEntry
+    linkedin: CommitteeSocialEntry
+    whatsapp: CommitteeSocialEntry
+    email: CommitteeSocialEntry
+    phone: CommitteeSocialEntry
+    facebook: CommitteeSocialEntry
+  }
+  customFields: CommitteeCustomField[]
+  createdAt: string
+}
+
 export interface TaskItem {
   id: string
   title: string

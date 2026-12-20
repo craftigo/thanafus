@@ -54,11 +54,11 @@ export const PublicLayout: React.FC = () => {
 
   return (
     <LenisProvider>
-      <div className="min-h-screen flex flex-col bg-[#070D1F] text-[#F5F2EA]">
+      <div className="min-h-screen flex flex-col bg-[#131216] text-[#F5F2EA]">
         <ScrollProgressBar />
 
         {/* Sleek Dark-Navy THANAFUS 7.0 Navbar */}
-        <header className="sticky top-0 z-40 bg-[#091229]/95 backdrop-blur-xl border-b border-white/10 shadow-lg">
+        <header className="sticky top-0 z-40 bg-[#111015]/95 backdrop-blur-xl border-b border-white/10 shadow-lg">
           <nav
             aria-label="Primary Navigation"
             className="mx-auto max-w-[1400px] px-4 sm:px-6 h-16 flex items-center justify-between gap-3"
@@ -124,7 +124,7 @@ export const PublicLayout: React.FC = () => {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                className="xl:hidden px-4 pb-4 pt-2 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-2 bg-[#091229]"
+                className="xl:hidden px-4 pb-4 pt-2 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-2 bg-[#111015]"
               >
                 {navItems.map((item) => {
                   const Icon = item.icon
@@ -149,7 +149,7 @@ export const PublicLayout: React.FC = () => {
           <Outlet />
         </main>
 
-        <footer className="border-t border-white/10 bg-[#091229] py-8 px-4 sm:px-6 text-center text-xs text-slate-400">
+        <footer className="border-t border-white/10 bg-[#111015] py-8 px-4 sm:px-6 text-center text-xs text-slate-400">
           <div className="max-w-[1220px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             <span className="font-bold text-white">THANAFUS 7.0 — Inter-Collegiate Fest 2026–27</span>
             <span className="text-[#38BDF8] font-semibold">Unlimited Data : 1G Support</span>

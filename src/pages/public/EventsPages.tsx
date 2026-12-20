@@ -39,7 +39,7 @@ export const EventsListPage: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search event or code..."
-            className="w-full rounded-full border border-[#38BDF8]/25 bg-[#0B1430] pl-9 pr-4 py-2 text-sm outline-none focus:border-[#38BDF8]"
+            className="w-full rounded-full border border-[#38BDF8]/25 bg-[#17161B] pl-9 pr-4 py-2 text-sm outline-none focus:border-[#38BDF8]"
           />
         </div>
       </div>
@@ -50,7 +50,7 @@ export const EventsListPage: React.FC = () => {
           onClick={() => setCategory('all')}
           className={cn(
             'rounded-full px-4 py-1.5 text-xs font-medium cursor-pointer',
-            category === 'all' ? 'bg-[#38BDF8] text-[#090D1F]' : 'border border-[#38BDF8]/20 text-[#8E8E86]'
+            category === 'all' ? 'bg-[#38BDF8] text-[#111015]' : 'border border-[#38BDF8]/20 text-[#8E8E86]'
           )}
         >
           All Categories
@@ -62,7 +62,7 @@ export const EventsListPage: React.FC = () => {
             onClick={() => setCategory(c.id)}
             className={cn(
               'rounded-full px-4 py-1.5 text-xs font-medium cursor-pointer',
-              category === c.id ? 'bg-[#38BDF8] text-[#090D1F]' : 'border border-[#38BDF8]/20 text-[#8E8E86]'
+              category === c.id ? 'bg-[#38BDF8] text-[#111015]' : 'border border-[#38BDF8]/20 text-[#8E8E86]'
             )}
           >
             {c.name}
@@ -72,7 +72,7 @@ export const EventsListPage: React.FC = () => {
           value={stageFilter}
           onChange={(e) => setStageFilter(e.target.value as 'all' | 'stage' | 'off_stage')}
           aria-label="Filter stage type"
-          className="ml-auto rounded-full border border-[#38BDF8]/25 bg-[#0B1430] px-4 py-1.5 text-xs outline-none"
+          className="ml-auto rounded-full border border-[#38BDF8]/25 bg-[#17161B] px-4 py-1.5 text-xs outline-none"
         >
           <option value="all">Stage &amp; Off-Stage</option>
           <option value="stage">Stage Events</option>
@@ -87,7 +87,7 @@ export const EventsListPage: React.FC = () => {
             <Link
               key={ev.id}
               to={`/events/${ev.id}`}
-              className="rounded-2xl border border-[#38BDF8]/18 bg-[#0B1430] p-6 flex flex-col justify-between hover:border-[#38BDF8]/50 transition"
+              className="rounded-2xl border border-[#38BDF8]/18 bg-[#17161B] p-6 flex flex-col justify-between hover:border-[#38BDF8]/50 transition"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -133,26 +133,26 @@ export const EventDetailPage: React.FC = () => {
   return (
     <section className="mx-auto max-w-[1200px] px-4 sm:px-8 py-14 space-y-8">
       <Link to="/events" className="text-xs text-[#38BDF8] hover:underline">← Back to Events</Link>
-      <div className="rounded-3xl border border-[#38BDF8]/20 bg-[#0B1430] p-6 sm:p-10 space-y-6">
+      <div className="rounded-3xl border border-[#38BDF8]/20 bg-[#17161B] p-6 sm:p-10 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-mono uppercase tracking-widest text-[#38BDF8]">{event.code} • {event.category.replace('_', ' ')}</span>
           <StatusBadge label={event.status.replace('_', ' ')} variant={event.resultsPublished ? 'green' : 'gold'} />
         </div>
         <h1 className="font-heading text-3xl sm:text-5xl font-bold">{event.title}</h1>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
-          <div className="rounded-xl bg-[#070D1F] p-4">
+          <div className="rounded-xl bg-[#131216] p-4">
             <p className="text-xs text-[#8E8E86] flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-[#38BDF8]" /> Schedule</p>
             <p className="text-sm font-semibold mt-1">Day {event.day}, {event.timeSlot}</p>
           </div>
-          <div className="rounded-xl bg-[#070D1F] p-4">
+          <div className="rounded-xl bg-[#131216] p-4">
             <p className="text-xs text-[#8E8E86] flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-[#38BDF8]" /> Venue</p>
             <p className="text-sm font-semibold mt-1">{venue?.name}</p>
           </div>
-          <div className="rounded-xl bg-[#070D1F] p-4">
+          <div className="rounded-xl bg-[#131216] p-4">
             <p className="text-xs text-[#8E8E86] flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[#38BDF8]" /> Duration</p>
             <p className="text-sm font-semibold mt-1">{event.durationMinutes} Minutes</p>
           </div>
-          <div className="rounded-xl bg-[#070D1F] p-4">
+          <div className="rounded-xl bg-[#131216] p-4">
             <p className="text-xs text-[#8E8E86] flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-[#38BDF8]" /> Entries</p>
             <p className="text-sm font-semibold mt-1">{regCount} Registered (Demo)</p>
           </div>
@@ -169,14 +169,14 @@ export const EventDetailPage: React.FC = () => {
             <h2 className="font-heading text-lg font-semibold text-[#38BDF8]">Judging Criteria &amp; Points</h2>
             <div className="space-y-2">
               {event.criteria.map((c) => (
-                <div key={c.id} className="flex justify-between text-sm rounded-lg bg-[#070D1F] px-3 py-2">
+                <div key={c.id} className="flex justify-between text-sm rounded-lg bg-[#131216] px-3 py-2">
                   <span>{c.name}</span>
                   <span className="text-[#38BDF8] font-semibold">{c.maxScore} pts</span>
                 </div>
               ))}
             </div>
             {event.resultsPublished && (
-              <Link to={`/results/${event.id}`} className="inline-block mt-2 rounded-full bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold">
+              <Link to={`/results/${event.id}`} className="inline-block mt-2 rounded-full bg-[#38BDF8] text-[#111015] px-5 py-2 text-xs font-semibold">
                 View Published Results →
               </Link>
             )}
@@ -203,7 +203,7 @@ export const LiveCenterPage: React.FC = () => {
           </p>
           <h1 className="font-heading text-3xl sm:text-5xl font-bold mt-1">Happening Now</h1>
         </div>
-        <Link to="/tv" className="rounded-full bg-[#38BDF8] text-[#090D1F] px-5 py-2.5 text-xs font-semibold">
+        <Link to="/tv" className="rounded-full bg-[#38BDF8] text-[#111015] px-5 py-2.5 text-xs font-semibold">
           Launch 16:9 TV Display →
         </Link>
       </div>
@@ -213,7 +213,7 @@ export const LiveCenterPage: React.FC = () => {
           const ev = events.find((e) => e.id === slot.eventId)
           const ven = venues.find((v) => v.id === slot.venueId)
           return (
-            <div key={slot.id} className="rounded-3xl border border-[#FF4D2E]/50 bg-[#0B1430] p-6 space-y-3">
+            <div key={slot.id} className="rounded-3xl border border-[#FF4D2E]/50 bg-[#17161B] p-6 space-y-3">
               <StatusBadge label="Live on Stage" variant="terracotta" />
               <h2 className="font-heading text-2xl font-bold">{ev?.title}</h2>
               <p className="text-sm text-[#8E8E86]">{ven?.name} • {slot.startTime} – {slot.endTime}</p>
@@ -230,7 +230,7 @@ export const LiveCenterPage: React.FC = () => {
       <div className="space-y-3">
         <h2 className="font-heading text-2xl font-bold">Live Announcements</h2>
         {announcements.map((a) => (
-          <div key={a.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-5 flex items-center justify-between gap-4">
+          <div key={a.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] p-5 flex items-center justify-between gap-4">
             <div>
               <p className="font-semibold text-[#38BDF8]">{a.title}</p>
               <p className="text-sm text-[#8E8E86] mt-1">{a.message}</p>

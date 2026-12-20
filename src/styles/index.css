@@ -131,6 +131,94 @@
   animation-play-state: paused;
 }
 
+/* 2026 Fitonist-Inspired Pastel-Gradient Dark & Soft Warm-Stone Light Tokens */
+.tf-dash-dark {
+  background-color: #0d0c0f;
+  background-image:
+    radial-gradient(680px circle at 14% 0%, rgba(201, 167, 245, 0.10), transparent 60%),
+    radial-gradient(560px circle at 88% 6%, rgba(252, 224, 139, 0.075), transparent 58%),
+    radial-gradient(540px circle at 60% 100%, rgba(108, 210, 245, 0.06), transparent 60%);
+  color: #f4f3f6;
+}
+
+/* Soft muted warm-stone light mode — zero harsh #FFFFFF glare */
+.tf-dash-light {
+  background-color: #e6e4df;
+  background-image:
+    radial-gradient(680px circle at 12% 0%, rgba(167, 139, 250, 0.13), transparent 60%),
+    radial-gradient(520px circle at 90% 8%, rgba(245, 196, 81, 0.12), transparent 58%),
+    radial-gradient(480px circle at 50% 100%, rgba(99, 210, 243, 0.10), transparent 60%);
+  color: #1c1b1f;
+}
+
+.tf-card-dark {
+  background: linear-gradient(155deg, rgba(33, 31, 38, 0.96) 0%, rgba(21, 20, 24, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.045) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.tf-card-dark:hover {
+  border-color: rgba(201, 167, 245, 0.24);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 16px 38px -18px rgba(201, 167, 245, 0.2);
+}
+
+.tf-card-light {
+  background: linear-gradient(160deg, #f3f1ec 0%, #ece9e3 100%);
+  border: 1px solid rgba(28, 27, 31, 0.1);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 8px 24px -12px rgba(28, 27, 31, 0.12);
+  transition: border-color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.tf-card-light:hover {
+  border-color: rgba(124, 92, 230, 0.28);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 14px 30px -14px rgba(124, 92, 230, 0.16);
+}
+
+.tf-gradient-pill {
+  background: linear-gradient(135deg, #c9a7f5 0%, #a58df5 55%, #84d6f5 100%);
+  color: #131118;
+}
+
+.tf-gradient-gold {
+  background: linear-gradient(135deg, #fce08b 0%, #f5c451 100%);
+  color: #1a160c;
+}
+
+.tf-hatched-dark {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.085),
+    rgba(255, 255, 255, 0.085) 3px,
+    rgba(255, 255, 255, 0.02) 3px,
+    rgba(255, 255, 255, 0.02) 7px
+  );
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tf-hatched-light {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(28, 27, 31, 0.1),
+    rgba(28, 27, 31, 0.1) 3px,
+    rgba(28, 27, 31, 0.025) 3px,
+    rgba(28, 27, 31, 0.025) 7px
+  );
+  border: 1px solid rgba(28, 27, 31, 0.08);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Sleek dark translucent scrollbar across all pages and scrollable panels */
 *,
 .sidebar-scroll {

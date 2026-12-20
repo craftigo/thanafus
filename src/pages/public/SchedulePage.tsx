@@ -81,7 +81,7 @@ export const SchedulePage: React.FC = () => {
             {gatewayVenues.length === 1 ? '' : 's'}. Each stage runs its own order through the day.
           </p>
         </div>
-        <div className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] px-4 py-3 text-right">
+        <div className="rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] px-4 py-3 text-right">
           <p className="text-[10px] uppercase tracking-[0.2em] text-[#8E8E86]">Published programs</p>
           <p className="font-heading text-2xl font-bold">{forGateway.length}</p>
         </div>
@@ -102,7 +102,7 @@ export const SchedulePage: React.FC = () => {
               className={cn(
                 'rounded-full px-4 py-2 text-xs font-semibold cursor-pointer',
                 active
-                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  ? 'bg-[#38BDF8] text-[#111015]'
                   : 'border border-[#38BDF8]/25 text-[#8E8E86]',
               )}
             >
@@ -147,7 +147,7 @@ export const SchedulePage: React.FC = () => {
           value={venueId}
           onChange={(event) => setVenueId(event.target.value)}
           aria-label="Filter by stage"
-          className="rounded-full border border-[#38BDF8]/25 bg-[#0B1430] px-4 py-2 text-xs outline-none"
+          className="rounded-full border border-[#38BDF8]/25 bg-[#17161B] px-4 py-2 text-xs outline-none"
         >
           <option value="all">All stages</option>
           {gatewayVenues.map((venue) => (
@@ -163,13 +163,13 @@ export const SchedulePage: React.FC = () => {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search your college or program"
-            className="w-full rounded-full border border-[#38BDF8]/25 bg-[#0B1430] py-2 pl-9 pr-4 text-sm outline-none focus:border-[#38BDF8]"
+            className="w-full rounded-full border border-[#38BDF8]/25 bg-[#17161B] py-2 pl-9 pr-4 text-sm outline-none focus:border-[#38BDF8]"
           />
         </div>
       </div>
 
       {forGateway.length === 0 ? (
-        <div className="rounded-3xl border border-[#38BDF8]/20 bg-[#0B1430] p-10 text-center">
+        <div className="rounded-3xl border border-[#38BDF8]/20 bg-[#17161B] p-10 text-center">
           <Clock className="mx-auto h-6 w-6 text-[#38BDF8]" />
           <p className="mt-3 font-heading text-lg font-bold">Not published yet</p>
           <p className="mt-1 text-sm text-[#8E8E86]">
@@ -177,7 +177,7 @@ export const SchedulePage: React.FC = () => {
           </p>
         </div>
       ) : stages.length === 0 ? (
-        <div className="rounded-3xl border border-[#38BDF8]/20 bg-[#0B1430] p-10 text-center">
+        <div className="rounded-3xl border border-[#38BDF8]/20 bg-[#17161B] p-10 text-center">
           <Clock className="mx-auto h-6 w-6 text-[#38BDF8]" />
           <p className="mt-3 font-heading text-lg font-bold">Nothing on this stage yet</p>
           <p className="mt-1 text-sm text-[#8E8E86]">Clear the filters to see the whole day.</p>
@@ -198,7 +198,7 @@ export const SchedulePage: React.FC = () => {
             return (
               <div
                 key={venue.id}
-                className="rounded-2xl border border-[#38BDF8]/18 bg-[#0B1430] p-4 space-y-3"
+                className="rounded-2xl border border-[#38BDF8]/18 bg-[#17161B] p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#38BDF8]/15 pb-2">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#38BDF8]">
@@ -223,7 +223,7 @@ export const SchedulePage: React.FC = () => {
                         <div
                           key={program.id}
                           className={cn(
-                            'rounded-xl border border-[#38BDF8]/15 bg-[#070D1F] p-3 space-y-1.5 transition',
+                            'rounded-xl border border-[#38BDF8]/15 bg-[#131216] p-3 space-y-1.5 transition',
                             needle.length > 0 && !highlighted && 'opacity-45',
                             highlighted && 'border-[#F4A629] ring-1 ring-[#F4A629]/60',
                             live && 'border-[#FF4D2E]/60',

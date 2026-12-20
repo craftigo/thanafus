@@ -33,7 +33,7 @@ export const AboutPage: React.FC = () => (
         { title: 'Anonymous Code-Letter Judging', desc: 'Every stage and off-stage entry is judged strictly by anonymous Code Letter, ensuring 100% impartiality.' },
         { title: '28 Official Programs', desc: '11 Junior (under 12), 10 Senior (under 15), and 7 General competitions spanning Qiraath, Hifz, Oratory, Songs, Calligraphy & Quiz.' },
       ].map((card) => (
-        <div key={card.title} className="rounded-2xl border border-white/10 bg-[#0B1430] p-6 space-y-2">
+        <div key={card.title} className="rounded-2xl border border-white/10 bg-[#17161B] p-6 space-y-2">
           <h3 className="font-heading text-xl font-semibold text-[#38BDF8]">{card.title}</h3>
           <p className="text-sm text-slate-300 leading-relaxed">{card.desc}</p>
         </div>
@@ -54,12 +54,12 @@ export const ThemePage: React.FC = () => (
         { name: 'Coral Orange (1G Wave)', hex: '#E85432' },
         { name: 'Sky Cyan (Data Book)', hex: '#1D9FD8' },
         { name: 'Golden Star (Accent)', hex: '#F5A623' },
-        { name: 'Deep Space Canvas', hex: '#070D1F' },
-        { name: 'Elevated Navy Surface', hex: '#0B1430' },
+        { name: 'Deep Space Canvas', hex: '#131216' },
+        { name: 'Elevated Navy Surface', hex: '#17161B' },
         { name: 'Charcoal Ink', hex: '#18181B' },
         { name: 'Crisp White', hex: '#FFFFFF' },
       ].map((swatch) => (
-        <div key={swatch.hex} className="rounded-xl border border-white/15 overflow-hidden bg-[#0B1430]">
+        <div key={swatch.hex} className="rounded-xl border border-white/15 overflow-hidden bg-[#17161B]">
           <div className="h-24 border-b border-white/10" style={{ backgroundColor: swatch.hex }} />
           <div className="p-4">
             <p className="text-sm font-bold">{swatch.name}</p>
@@ -86,7 +86,7 @@ export const RulesPage: React.FC = () => (
         'Grading & Points: Grade A (80%+) = 5 pts, Grade B (65–79%) = 3 pts, Grade C (50–64%) = 1 pt. Individual positions: 5, 3, 1; Group positions: 10, 5, 3.',
         'Overtime penalty: 1 mark deducted per 10 seconds over allotted time. Written appeals require ₹500 fee within 30 minutes of result announcement.',
       ].map((rule, i) => (
-        <div key={i} className="rounded-2xl border border-white/10 bg-[#0B1430] p-5 flex gap-4 items-start">
+        <div key={i} className="rounded-2xl border border-white/10 bg-[#17161B] p-5 flex gap-4 items-start">
           <span className="font-display font-bold text-[#F5A623]">0{i + 1}</span>
           <p className="text-sm text-slate-200 leading-relaxed">{rule}</p>
         </div>
@@ -105,7 +105,7 @@ export const CommitteePage: React.FC = () => {
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {committees.map((c) => (
-          <div key={c.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-6 space-y-3">
+          <div key={c.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] p-6 space-y-3">
             <div className="flex items-center justify-between">
               <Users className="w-5 h-5 text-[#38BDF8]" />
               <StatusBadge label={`${c.memberCount} Volunteers`} variant="gold" />
@@ -144,7 +144,7 @@ export const DownloadsPage: React.FC = () => {
         {DEMO_RESOURCES.map((res) => {
           const isCsv = res.format.includes('CSV')
           return (
-            <div key={res.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-6 flex items-center justify-between gap-4">
+            <div key={res.id} className="rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] p-6 flex items-center justify-between gap-4">
               <div>
                 <StatusBadge label={res.format} variant={isCsv ? 'green' : 'muted'} />
                 <h3 className="mt-2 font-heading text-lg font-semibold">{res.title}</h3>
@@ -153,7 +153,7 @@ export const DownloadsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => (isCsv ? handleCsvTemplate() : showToast(`Simulated PDF preview for "${res.title}"`))}
-                className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Download className="w-4 h-4" />
                 {isCsv ? 'Download CSV' : 'Preview (Demo)'}
@@ -192,7 +192,7 @@ export const ContactPage: React.FC = () => {
             { icon: Mail, label: 'Demo Email', val: 'secretariat@demo.thanafus.edu' },
             { icon: Phone, label: 'Demo Helpline', val: '+91 98000 12345 (Fictional)' },
           ].map((item) => (
-            <div key={item.label} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-5 flex items-center gap-4">
+            <div key={item.label} className="rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] p-5 flex items-center gap-4">
               <item.icon className="w-5 h-5 text-[#38BDF8] shrink-0" />
               <div>
                 <p className="text-xs text-[#8E8E86]">{item.label}</p>
@@ -201,7 +201,7 @@ export const ContactPage: React.FC = () => {
             </div>
           ))}
         </div>
-        <form onSubmit={handleSubmit} className="lg:col-span-7 rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="lg:col-span-7 rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] p-6 space-y-4">
           <h3 className="font-heading text-xl font-semibold">Send a Demo Message</h3>
           <input
             type="text"
@@ -209,7 +209,7 @@ export const ContactPage: React.FC = () => {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Your Name / College"
-            className="w-full rounded-xl border border-[#38BDF8]/20 bg-[#070D1F] px-4 py-2.5 text-sm outline-none focus:border-[#38BDF8]"
+            className="w-full rounded-xl border border-[#38BDF8]/20 bg-[#131216] px-4 py-2.5 text-sm outline-none focus:border-[#38BDF8]"
           />
           <textarea
             required
@@ -217,9 +217,9 @@ export const ContactPage: React.FC = () => {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Inquiry or feedback..."
-            className="w-full rounded-xl border border-[#38BDF8]/20 bg-[#070D1F] px-4 py-2.5 text-sm outline-none focus:border-[#38BDF8]"
+            className="w-full rounded-xl border border-[#38BDF8]/20 bg-[#131216] px-4 py-2.5 text-sm outline-none focus:border-[#38BDF8]"
           />
-          <button type="submit" className="rounded-full bg-[#38BDF8] text-[#090D1F] px-6 py-2.5 text-sm font-semibold cursor-pointer">
+          <button type="submit" className="rounded-full bg-[#38BDF8] text-[#111015] px-6 py-2.5 text-sm font-semibold cursor-pointer">
             Submit Demo Inquiry
           </button>
         </form>
@@ -242,12 +242,12 @@ export const FaqPage: React.FC = () => {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter questions..."
-          className="w-full rounded-full border border-[#38BDF8]/25 bg-[#0B1430] pl-10 pr-4 py-2.5 text-sm outline-none focus:border-[#38BDF8]"
+          className="w-full rounded-full border border-[#38BDF8]/25 bg-[#17161B] pl-10 pr-4 py-2.5 text-sm outline-none focus:border-[#38BDF8]"
         />
       </div>
       <div className="space-y-4">
         {filtered.map((item) => (
-          <div key={item.q} className="rounded-2xl border border-[#38BDF8]/20 bg-[#0B1430] p-6 space-y-2">
+          <div key={item.q} className="rounded-2xl border border-[#38BDF8]/20 bg-[#17161B] p-6 space-y-2">
             <h3 className="font-heading text-lg font-semibold text-[#38BDF8] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0" /> {item.q}
             </h3>

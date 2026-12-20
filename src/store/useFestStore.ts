@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, pushRemoteFestState, type SyncableFestData } from '@/lib/supabaseSync'
+import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
@@ -45,6 +45,7 @@ import type {
   CertificateRecord,
   College,
   Committee,
+  CommitteeMember,
   DemoRole,
   DemoUserAccount,
   EventItem,
@@ -165,6 +166,7 @@ interface FestState {
   appeals: Appeal[]
   replacements: ReplacementRequest[]
   committees: Committee[]
+  committeeMembers: CommitteeMember[]
   tasks: TaskItem[]
   albums: MediaAlbum[]
   news: NewsUpdate[]
@@ -299,6 +301,9 @@ interface FestState {
   // Coordination, Media & Announcements
   moveTask: (taskId: string, status: TaskItem['status']) => void
   addTask: (task: Omit<TaskItem, 'id' | 'commentsCount'>) => void
+  addCommitteeMember: (member: Omit<CommitteeMember, 'id' | 'createdAt' | 'slug'> & { slug?: string }) => CommitteeMember
+  updateCommitteeMember: (id: string, patch: Partial<CommitteeMember>) => void
+  deleteCommitteeMember: (id: string) => void
   addNewsUpdate: (item: Omit<NewsUpdate, 'id' | 'date'>) => void
   addAnnouncement: (ann: Omit<Announcement, 'id' | 'createdAt'>) => void
   issueCertificate: (cert: Omit<CertificateRecord, 'id' | 'verificationCode' | 'issuedDate'>) => void
@@ -388,6 +393,7 @@ const getInitialState = () => ({
   appeals: INITIAL_APPEALS,
   replacements: INITIAL_REPLACEMENTS,
   committees: INITIAL_COMMITTEES,
+  committeeMembers: [],
   tasks: INITIAL_TASKS,
   albums: INITIAL_ALBUMS,
   news: INITIAL_NEWS,
@@ -1444,6 +1450,45 @@ export const useFestStore = create<FestState>()(
           toastMessage: `Task "${task.title}" added`,
         })),
 
+      addCommitteeMember: (member) => {
+        const rawSlug = (member.slug || member.fullName || 'member')
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'member'
+        const existing = useFestStore.getState().committeeMembers
+        let uniqueSlug = rawSlug
+        let suffix = 2
+        while (existing.some((m) => m.slug === uniqueSlug)) {
+          uniqueSlug = `${rawSlug}-${suffix++}`
+        }
+        const created: CommitteeMember = {
+          ...member,
+          id: `cm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          slug: uniqueSlug,
+          createdAt: new Date().toISOString(),
+        }
+        set((state) => ({
+          committeeMembers: [...state.committeeMembers, created],
+          toastMessage: `Committee member "${created.fullName}" added`,
+        }))
+        return created
+      },
+
+      updateCommitteeMember: (id, patch) =>
+        set((state) => ({
+          committeeMembers: state.committeeMembers.map((m) =>
+            m.id === id ? { ...m, ...patch } : m
+          ),
+          toastMessage: 'Committee member updated',
+        })),
+
+      deleteCommitteeMember: (id) =>
+        set((state) => ({
+          committeeMembers: state.committeeMembers.filter((m) => m.id !== id),
+          toastMessage: 'Committee member removed',
+        })),
+
       addNewsUpdate: (item) =>
         set((state) => ({
           news: [
@@ -1750,6 +1795,7 @@ export const useFestStore = create<FestState>()(
         appeals: state.appeals,
         replacements: state.replacements,
         tasks: state.tasks,
+        committeeMembers: state.committeeMembers,
         news: state.news,
         certificates: state.certificates,
         announcements: state.announcements,
@@ -1850,6 +1896,7 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     appeals: state.appeals,
     replacements: state.replacements,
     tasks: state.tasks,
+    committeeMembers: state.committeeMembers,
     news: state.news,
     certificates: state.certificates,
     announcements: state.announcements,
@@ -1862,14 +1909,46 @@ function extractSyncPayload(state: FestState): SyncableFestData {
   }
 }
 
-export async function syncFestStateFromSupabase(): Promise<void> {
+function mergeCollegesWithSeeds(list: College[]): College[] {
+  return rankCollegesInGateways(
+    list.map((col) => {
+      const canonical = INITIAL_COLLEGES.find((ic) => ic.id === col.id)
+      if (!canonical) return col
+      return {
+        ...canonical,
+        ...col,
+        code: canonical.code,
+        username: canonical.username,
+        status: col.status || canonical.status || 'approved',
+        entryLimit: col.entryLimit ?? canonical.entryLimit ?? 45,
+      }
+    }),
+  )
+}
+
+let syncGeneration = 0
+
+export async function syncFestStateFromSupabase(force = false): Promise<void> {
   if (!isSupabaseConfigured) return
-  if (isSyncingFromRemote || isPushingToRemote || syncTimer !== null) return
+  if (force) {
+    resetRemoteSyncError()
+    if (syncTimer) {
+      clearTimeout(syncTimer)
+      syncTimer = null
+    }
+    lastRemoteUpdatedAt = 0
+  }
+  if (!force && (isSyncingFromRemote || isPushingToRemote || syncTimer !== null)) return
+  const myGen = ++syncGeneration
   isSyncingFromRemote = true
   try {
     // Signed out: read the public view only, and never write.
     if (!(await hasSupabaseSession())) {
       const snapshot = await fetchPublicSnapshot()
+      if (myGen !== syncGeneration) return
+      if (force) {
+        useFestStore.getState().showToast('Not signed in to Supabase on this browser — please sign in at /login to load live registrations.')
+      }
       // The public view carries published programs only. A staff member who is
       // signed into the dashboard but not into Supabase keeps their own working
       // list, so drafts never vanish from the schedule manager.
@@ -1894,7 +1973,9 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...(Array.isArray(snapshot.resultVersions) ? { resultVersions: snapshot.resultVersions as ResultVersion[] } : {}),
             ...(Array.isArray(snapshot.news) ? { news: snapshot.news as NewsUpdate[] } : {}),
             ...(Array.isArray(snapshot.announcements) ? { announcements: snapshot.announcements as Announcement[] } : {}),
-            ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
+            ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0
+              ? { colleges: mergeCollegesWithSeeds(snapshot.colleges as College[]) }
+              : {}),
             ...(Array.isArray(snapshot.participants) && snapshot.participants.length > 0
               ? {
                   participants: refileCategories(
@@ -1934,7 +2015,9 @@ export async function syncFestStateFromSupabase(): Promise<void> {
             ...(snapshot.scheduleSettings
               ? { scheduleSettings: normaliseSettings(snapshot.scheduleSettings as ScheduleSettings) }
               : {}),
-            ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0 ? { colleges: snapshot.colleges as College[] } : {}),
+            ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0
+              ? { colleges: mergeCollegesWithSeeds(snapshot.colleges as College[]) }
+              : {}),
             ...(Array.isArray(snapshot.participants)
               ? { participants: withoutDeleted(snapshot.participants as Participant[], 'participants') }
               : {}),
@@ -1954,7 +2037,16 @@ export async function syncFestStateFromSupabase(): Promise<void> {
     }
 
     const remote = await fetchRemoteFestState()
+    if (myGen !== syncGeneration) return
     if (syncTimer !== null || isPushingToRemote) return
+
+    const fetchErr = getLastRemoteSyncError()
+    if (!remote && fetchErr) {
+      if (force) {
+        useFestStore.getState().showToast(`Database sync failed: ${fetchErr}`)
+      }
+      return
+    }
 
     const local = useFestStore.getState()
     const localHasData =
@@ -1974,7 +2066,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
       if (ok) lastRemoteUpdatedAt = ts
       return
     }
-    if (remote.updatedAt && remote.updatedAt <= lastRemoteUpdatedAt) return
+    if (!force && remote.updatedAt && remote.updatedAt <= lastRemoteUpdatedAt && (remoteHasData === localHasData)) return
     lastRemoteUpdatedAt = remote.updatedAt || Date.now()
 
     // Keep entries this browser has that the shared row is missing, then publish them.
@@ -2004,12 +2096,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
     try {
       useFestStore.setState((prev) => {
         const remoteColleges = Array.isArray(remote.colleges) && remote.colleges.length > 0
-          ? (remote.colleges as College[]).map((col) => {
-              const canonical = INITIAL_COLLEGES.find((ic) => ic.id === col.id)
-              return canonical
-                ? { ...col, code: canonical.code, username: canonical.username }
-                : col
-            })
+          ? mergeCollegesWithSeeds(remote.colleges as College[])
           : prev.colleges
 
         return {
@@ -2042,6 +2129,7 @@ export async function syncFestStateFromSupabase(): Promise<void> {
           ...(Array.isArray(remote.appeals) ? { appeals: remote.appeals as Appeal[] } : {}),
           ...(Array.isArray(remote.replacements) ? { replacements: remote.replacements as ReplacementRequest[] } : {}),
           ...(Array.isArray(remote.tasks) ? { tasks: remote.tasks as TaskItem[] } : {}),
+          ...(Array.isArray(remote.committeeMembers) ? { committeeMembers: remote.committeeMembers as CommitteeMember[] } : {}),
           ...(Array.isArray(remote.news) ? { news: remote.news as NewsUpdate[] } : {}),
           ...(Array.isArray(remote.certificates) ? { certificates: remote.certificates as CertificateRecord[] } : {}),
           ...(Array.isArray(remote.announcements) ? { announcements: remote.announcements as Announcement[] } : {}),
@@ -2070,6 +2158,12 @@ export async function syncFestStateFromSupabase(): Promise<void> {
       saveSeenIds('registrations', registrationMerge.merged.map((item) => item.id))
       saveSeenIds('scores', scoreMerge.merged.map((item) => item.id))
     }
+    if (force) {
+      const after = useFestStore.getState()
+      after.showToast(
+        `Synced live: ${after.registrations.length} entries • ${after.participants.length} students • ${after.scores.length} scores`
+      )
+    }
   } finally {
     isSyncingFromRemote = false
   }
@@ -2087,6 +2181,8 @@ useFestStore.subscribe((state, prevState) => {
     state.scheduleSettings !== prevState.scheduleSettings ||
     state.events !== prevState.events ||
     state.colleges !== prevState.colleges ||
+    state.tasks !== prevState.tasks ||
+    state.committeeMembers !== prevState.committeeMembers ||
     state.penalties !== prevState.penalties ||
     state.appeals !== prevState.appeals ||
     state.replacements !== prevState.replacements ||

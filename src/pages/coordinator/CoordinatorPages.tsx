@@ -13,37 +13,51 @@ export const CoordinatorDashboardPage: React.FC = () => {
   const participants = useFestStore((s) => s.participants)
 
   const checkedInCount = participants.filter((p) => p.checkedIn).length
-  const card = cn('rounded-2xl border p-5 transition-all', light ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0C101D] border-white/[0.08] shadow-xl')
+  const card = cn('rounded-3xl p-5', light ? 'tf-card-light' : 'tf-card-dark')
+  const mutedText = light ? 'text-zinc-500' : 'text-zinc-400'
 
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#38BDF8]">THANAFUS 7.0 Ground Ops</p>
-        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">Coordinator Operations Center</h1>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">Operations</h1>
+        <p className={cn('text-xs mt-0.5', mutedText)}>THANAFUS 7.0 • Ground operations &amp; stage duties</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: 'Active Tasks', val: tasks.length, to: '/coordinator/tasks', color: '#38BDF8' },
-          { label: 'Checked-In Artists', val: `${checkedInCount}/${participants.length}`, to: '/coordinator/checkin', color: '#FFFFFF' },
-          { label: 'Gateway Committees', val: committees.length, to: '/coordinator/stages', color: '#F5A623' },
+          { label: 'Active Tasks', val: tasks.length, to: '/coordinator/tasks' },
+          { label: 'Checked-In Artists', val: `${checkedInCount}/${participants.length}`, to: '/coordinator/checkin' },
+          { label: 'Committees', val: committees.length, to: '/coordinator/stages' },
         ].map((kpi, idx) => (
-          <motion.div key={kpi.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }} whileHover={{ y: -3 }} className={card}>
+          <motion.div
+            key={kpi.label}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: idx * 0.05 }}
+            whileHover={{ y: -2 }}
+            className={card}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-400">{kpi.label}</span>
-              <Link to={kpi.to} className="w-7 h-7 rounded-full border border-white/15 flex items-center justify-center hover:bg-white/10">
+              <span className={cn('text-xs font-medium', mutedText)}>{kpi.label}</span>
+              <Link
+                to={kpi.to}
+                className={cn(
+                  'w-7 h-7 rounded-lg border flex items-center justify-center transition',
+                  light ? 'border-zinc-200 text-zinc-500 hover:bg-zinc-50' : 'border-white/[0.08] text-zinc-400 hover:bg-white/[0.06]'
+                )}
+              >
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-            <p className="font-display text-3xl font-black mt-3" style={{ color: kpi.color }}>{kpi.val}</p>
+            <p className="font-display text-3xl font-semibold tabular-nums mt-3">{kpi.val}</p>
           </motion.div>
         ))}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {committees.map((c) => (
           <div key={c.id} className={card}>
-            <Users className="w-4 h-4 text-[#38BDF8] mb-2" />
-            <p className="font-heading font-bold text-sm">{c.name}</p>
-            <p className="text-xs text-slate-400 mt-1">{c.leadName} • {c.shift}</p>
+            <Users className="w-4 h-4 text-[#4F6BFF] mb-2" />
+            <p className="font-heading font-semibold text-sm">{c.name}</p>
+            <p className={cn('text-xs mt-1', mutedText)}>{c.leadName} • {c.shift}</p>
           </div>
         ))}
       </div>
@@ -77,13 +91,13 @@ export const CoordinatorKanbanPage: React.FC = () => {
         <h1 className="font-heading text-2xl font-bold">Kanban Task Board</h1>
         <form onSubmit={handleAdd} className="flex gap-2">
           <input type="text" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="New task..." className="rounded-xl border border-current/20 bg-transparent px-3 py-1.5 text-xs" />
-          <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-3 py-1.5 text-xs font-semibold cursor-pointer">Add</button>
+          <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#111015] px-3 py-1.5 text-xs font-semibold cursor-pointer">Add</button>
         </form>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {columns.map((col) => (
-          <div key={col.id} className={cn('rounded-2xl border p-4 space-y-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+          <div key={col.id} className={cn('rounded-2xl border p-4 space-y-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
             <div className="flex items-center justify-between">
               <h2 className="font-heading font-bold text-sm uppercase tracking-wider text-[#38BDF8]">{col.label}</h2>
               <span className="text-xs opacity-65">{tasks.filter((t) => t.status === col.id).length}</span>
@@ -139,7 +153,7 @@ export const CoordinatorCheckInPage: React.FC = () => {
         <StatusBadge label="Simulated QR Mode — Local Demo Data" variant="gold" />
         <h1 className="font-heading text-2xl font-bold mt-2">Participant QR Check-In Scanner</h1>
       </div>
-      <form onSubmit={handleSimulateScan} className={cn('rounded-2xl border p-6 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+      <form onSubmit={handleSimulateScan} className={cn('rounded-2xl border p-6 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
         <div className="rounded-2xl border border-dashed border-[#38BDF8]/40 p-8 text-center space-y-2">
           <QrCode className="w-10 h-10 text-[#38BDF8] mx-auto" />
           <p className="text-sm font-medium">Simulated Camera Viewfinder</p>
@@ -147,7 +161,7 @@ export const CoordinatorCheckInPage: React.FC = () => {
         </div>
         <div className="flex gap-2">
           <input type="text" value={chestInput} onChange={(e) => setChestInput(e.target.value)} className="flex-1 rounded-xl border border-current/20 bg-transparent px-4 py-2.5 text-sm font-mono" />
-          <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2.5 text-xs font-semibold cursor-pointer">Simulate Scan</button>
+          <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#111015] px-5 py-2.5 text-xs font-semibold cursor-pointer">Simulate Scan</button>
         </div>
         {lastScanned && (
           <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/30 p-3 text-xs flex items-center gap-2 text-emerald-400">
@@ -158,7 +172,7 @@ export const CoordinatorCheckInPage: React.FC = () => {
       <div className="space-y-2">
         <h2 className="font-heading font-semibold text-sm">Recent Roster Check-In Status</h2>
         {participants.slice(0, 6).map((p) => (
-          <div key={p.id} className={cn('rounded-xl border p-3 flex items-center justify-between text-xs', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+          <div key={p.id} className={cn('rounded-xl border p-3 flex items-center justify-between text-xs', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
             <span><strong>{p.chestNumber}</strong> — {p.fullName}</span>
             <StatusBadge label={p.checkedIn ? 'Checked In' : 'Pending'} variant={p.checkedIn ? 'green' : 'muted'} />
           </div>
@@ -187,7 +201,7 @@ export const CoordinatorStagesPage: React.FC = () => {
     <div className="space-y-8">
       <h1 className="font-heading text-2xl font-bold">Stage Duty Roster, Calls &amp; Incident Reporting</h1>
 
-      <div className={cn('rounded-2xl border p-5 space-y-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}>
+      <div className={cn('rounded-2xl border p-5 space-y-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#17161B] border-[#2E2E2B]')}>
         <h2 className="font-heading font-semibold text-sm">Broadcast Live Stage Call</h2>
         <div className="flex flex-wrap gap-2">
           <select value={callSlotId} onChange={(e) => setCallSlotId(e.target.value)} className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs">
@@ -204,7 +218,7 @@ export const CoordinatorStagesPage: React.FC = () => {
               updateStageCall(callSlotId, callMsg)
               setCallMsg('')
             }}
-            className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-bold cursor-pointer"
+            className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-bold cursor-pointer"
           >
             Update Stage Call
           </button>
@@ -216,7 +230,7 @@ export const CoordinatorStagesPage: React.FC = () => {
           const ev = events.find((e) => e.id === s.eventId)
           const ven = venues.find((v) => v.id === s.venueId)
           return (
-            <div key={s.id} className={cn('rounded-2xl border p-4 flex justify-between items-center', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}>
+            <div key={s.id} className={cn('rounded-2xl border p-4 flex justify-between items-center', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#17161B] border-[#2E2E2B]')}>
               <div>
                 <p className="font-semibold text-sm">{ev?.title}</p>
                 <p className="text-xs opacity-70">Day {s.day} • {s.startTime}–{s.endTime} • {ven?.name}</p>
@@ -228,7 +242,7 @@ export const CoordinatorStagesPage: React.FC = () => {
         })}
       </div>
 
-      <div className={cn('rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#0B1430] border-[#2E2E2B]')}>
+      <div className={cn('rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#17161B] border-[#2E2E2B]')}>
         <h2 className="font-heading font-semibold text-sm">Stage Incident Reporting</h2>
         <div className="flex flex-wrap gap-2">
           <select value={incVenue} onChange={(e) => setIncVenue(e.target.value)} className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs">

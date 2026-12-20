@@ -65,19 +65,20 @@ export const LeaderDashboardPage: React.FC = () => {
   const myGateway = collegeGateway(college)
   const gatewayPool = colleges.filter((c) => collegeGateway(c) === myGateway)
 
-  const card = cn(
-    'rounded-2xl border p-5 transition-all',
-    light ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0C101D] border-white/[0.08] shadow-xl'
-  )
+  const card = cn('rounded-3xl p-5', light ? 'tf-card-light' : 'tf-card-dark')
+  const mutedText = light ? 'text-zinc-500' : 'text-zinc-400'
+  const quotaPct = entryQuota > 0 ? Math.min(100, Math.round((myRegs.length / entryQuota) * 100)) : 0
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#38BDF8]">THANAFUS 7.0 Leader Command</p>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">{college.name}</h1>
+          <p className={cn('text-xs font-medium', mutedText)}>
+            {college.code} • {gatewayShort(myGateway)}
+          </p>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight mt-0.5">{college.name}</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -89,20 +90,20 @@ export const LeaderDashboardPage: React.FC = () => {
               setShowPasswordModal(true)
             }}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer transition',
+              'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer transition',
               light
-                ? 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
-                : 'border-white/15 bg-white/5 text-white hover:bg-white/10'
+                ? 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'
+                : 'border-white/[0.1] bg-white/[0.04] text-zinc-100 hover:bg-white/[0.08]'
             )}
           >
-            <KeyRound className="w-3.5 h-3.5 text-[#38BDF8]" /> Change Password
+            <KeyRound className="w-3.5 h-3.5 text-[#C9A7F5]" /> Change Password
           </button>
           {!lockedCollegeSession && (
             <CustomSelect
               value={college.id}
               onChange={setCurrentCollege}
               ariaLabel="Switch college"
-              className="w-60"
+              className="w-56"
               options={colleges.map((c) => ({
                 value: c.id,
                 label: `${c.shortName} (${c.code})`,
@@ -116,35 +117,47 @@ export const LeaderDashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
-            label: 'Current Rank',
+            label: 'Gateway Rank',
             val: `#${college.rank}`,
-            badge: `of ${gatewayPool.length} in ${gatewayShort(myGateway)}`,
+            badge: `of ${gatewayPool.length}`,
             to: '/leaderboard',
-            color: '#38BDF8',
           },
-          { label: 'Total Points', val: college.totalPoints, badge: 'Net Score', to: '/leaderboard', color: '#F5A623' },
-          { label: 'Participants', val: myParticipants.length, badge: 'Roster', to: '/leader/participants', color: '#FFFFFF' },
-          { label: 'Event Entries', val: `${myRegs.length}/${entryQuota}`, badge: 'Quota', to: '/leader/register', color: '#E85432' },
+          { label: 'Total Points', val: college.totalPoints, badge: 'Net Score', to: '/leaderboard' },
+          { label: 'Participants', val: myParticipants.length, badge: 'Roster', to: '/leader/participants' },
+          { label: 'Event Entries', val: `${myRegs.length}/${entryQuota}`, badge: `${quotaPct}% used`, to: '/leader/register' },
         ].map((kpi, idx) => (
           <motion.div
             key={kpi.label}
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.05 }}
-            whileHover={{ y: -3 }}
-            className={card}
+            transition={{ delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+            whileHover={{ y: -2 }}
+            className={cn(card, 'flex flex-col justify-between gap-3')}
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-400">{kpi.label}</span>
-              <Link to={kpi.to} className="w-7 h-7 rounded-full border border-white/15 flex items-center justify-center hover:bg-white/10">
+              <span className={cn('text-xs font-medium', mutedText)}>{kpi.label}</span>
+              <Link
+                to={kpi.to}
+                className={cn(
+                  'w-7 h-7 rounded-lg border flex items-center justify-center transition',
+                  light
+                    ? 'border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50'
+                    : 'border-white/[0.08] text-zinc-400 hover:text-white hover:bg-white/[0.06]'
+                )}
+              >
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-            <div className="flex items-center gap-2.5 mt-3">
-              <span className="font-display text-3xl font-black" style={{ color: kpi.color }}>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-display text-3xl font-semibold tracking-tight tabular-nums">
                 {kpi.val}
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-[10px] font-bold text-slate-300">
+              <span
+                className={cn(
+                  'px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums',
+                  light ? 'bg-zinc-100 text-zinc-600' : 'bg-white/[0.06] text-zinc-300'
+                )}
+              >
                 {kpi.badge}
               </span>
             </div>
@@ -153,42 +166,60 @@ export const LeaderDashboardPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 rounded-2xl p-6 bg-gradient-to-br from-[#1E2A78] via-[#1D9FD8] to-[#E85432] text-white shadow-xl space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold">
-            <Sparkles className="w-3.5 h-3.5 text-[#F5A623]" /> Contingent Actions
-          </span>
-          <p className="text-lg font-extrabold leading-snug">
-            Manage your college roster, register for the 28 official programs, and download participant ID cards.
-          </p>
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            <Link to="/leader/participants" className="rounded-xl bg-white text-[#090D1F] px-4 py-2 text-xs font-extrabold">
+        <div className={cn(card, 'lg:col-span-5 flex flex-col justify-between gap-5')}>
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C9A7F5]">
+              <Sparkles className="w-3.5 h-3.5" /> Contingent Actions
+            </span>
+            <p className="text-base font-semibold leading-snug">
+              Manage your college roster, register for official programs, and download participant ID cards.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/leader/participants"
+              className="rounded-full tf-gradient-pill px-4 py-2 text-xs font-bold transition hover:brightness-105"
+            >
               Manage Roster
             </Link>
-            <Link to="/leader/register" className="rounded-xl bg-white/15 hover:bg-white/25 text-white px-4 py-2 text-xs font-bold">
+            <Link
+              to="/leader/register"
+              className={cn(
+                'rounded-xl border px-4 py-2 text-xs font-semibold transition',
+                light ? 'border-zinc-200 hover:bg-zinc-50' : 'border-white/[0.1] hover:bg-white/[0.05]'
+              )}
+            >
               Register Event →
             </Link>
           </div>
         </div>
 
-        <div className={cn(card, 'lg:col-span-7 space-y-3')}>
+        <div className={cn(card, 'lg:col-span-7 flex flex-col justify-between gap-4')}>
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold">Entry Quota Progress</h2>
-            <span className="text-xs text-[#38BDF8] font-bold">{myRegs.length} / {entryQuota} Used</span>
+            <div>
+              <h2 className="text-sm font-semibold">Entry Quota Progress</h2>
+              <p className={cn('text-[11px] mt-0.5', mutedText)}>
+                Max 4 individual &amp; 3 group items per student • 1 entry per college in Hifz
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-[#C9A7F5] tabular-nums">
+              {myRegs.length} / {entryQuota}
+            </span>
           </div>
-          <div className="grid grid-cols-12 gap-1.5 pt-2">
-            {Array.from({ length: 12 }).map((_, i) => {
-              const pct = entryQuota > 0 ? Math.min(12, (myRegs.length / entryQuota) * 12) : 0
-              return (
-                <div
-                  key={i}
-                  className={cn('h-4 rounded', i < pct ? 'bg-gradient-to-t from-[#1D9FD8] to-[#F5A623]' : 'bg-white/[0.08]')}
-                />
-              )
-            })}
+          <div className="space-y-2">
+            <div className={cn('h-2.5 rounded-full overflow-hidden', light ? 'bg-zinc-100' : 'bg-white/[0.06]')}>
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${quotaPct}%` }}
+                transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                className="h-full rounded-full bg-gradient-to-r from-[#C9A7F5] via-[#6CD2F5] to-[#FCE08B]"
+              />
+            </div>
+            <div className={cn('flex items-center justify-between text-[11px] tabular-nums', mutedText)}>
+              <span>{quotaPct}% utilized</span>
+              <span>{Math.max(0, entryQuota - myRegs.length)} slots remaining</span>
+            </div>
           </div>
-          <p className="text-xs text-slate-400 pt-1">
-            Official CDIC Rule: Max 4 individual &amp; 3 group items per participant; 1 entry per college per item in Hifz.
-          </p>
         </div>
       </div>
 
@@ -292,7 +323,7 @@ export const LeaderDashboardPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-extrabold cursor-pointer"
+              className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-extrabold cursor-pointer"
             >
               Update Password
             </button>
@@ -351,7 +382,7 @@ export const LeaderParticipantsPage: React.FC = () => {
   const derivedCategory = categoryFromDob(dob)
   const derivedLabel = derivedCategory ? AGE_CATEGORY_LABELS[derivedCategory] : null
 
-  const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#070D1F] border-white/[0.08]')
+  const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]')
   const secondaryButton = cn(
     'inline-flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition cursor-pointer',
     light ? 'border-[#0D0D0D]/15 text-[#0D0D0D] hover:bg-[#0D0D0D]/5' : 'border-white/15 text-[#F5F2EA] hover:bg-white/5',
@@ -1068,9 +1099,9 @@ export const LeaderRegisterEventPage: React.FC = () => {
 
   const panel = cn(
     'rounded-3xl border p-5 sm:p-6',
-    light ? 'bg-white border-[#0D0D0D]/10 shadow-sm' : 'bg-[#0B1430] border-white/[0.08] shadow-xl',
+    light ? 'bg-white border-[#0D0D0D]/10 shadow-sm' : 'bg-[#17161B] border-white/[0.08] shadow-xl',
   )
-  const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#070D1F] border-white/[0.08]')
+  const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]')
   const primaryButton = cn(
     'w-full rounded-2xl px-5 py-3 text-sm font-extrabold inline-flex items-center justify-center gap-2 transition',
     'bg-[#F4A629] text-[#0D0D0D] hover:brightness-105 cursor-pointer',
@@ -1605,7 +1636,7 @@ export const LeaderEntriesPage: React.FC = () => {
           <button
             type="button"
             onClick={() => exportEntriesPdf('all')}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#38BDF8] text-[#090D1F] px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <FileDown className="w-4 h-4" /> Export all (PDF)
           </button>
@@ -1642,7 +1673,7 @@ export const LeaderEntriesPage: React.FC = () => {
               className={cn(
                 'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors cursor-pointer md:flex-none md:px-5',
                 selected
-                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  ? 'bg-[#38BDF8] text-[#111015]'
                   : light
                     ? 'text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
                     : 'text-[#F5F2EA]/70 hover:bg-white/5',
@@ -1652,7 +1683,7 @@ export const LeaderEntriesPage: React.FC = () => {
               <span
                 className={cn(
                   'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                  selected ? 'bg-[#090D1F]/15' : 'border border-current/25',
+                  selected ? 'bg-[#111015]/15' : 'border border-current/25',
                 )}
               >
                 {tab.count}
@@ -1678,7 +1709,7 @@ export const LeaderEntriesPage: React.FC = () => {
                   key={r.id}
                   className={cn(
                     'rounded-2xl border p-4 space-y-3',
-                    light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18',
+                    light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18',
                   )}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -1747,17 +1778,17 @@ export const LeaderAppealsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <h1 className="font-heading text-2xl font-bold">Appeals &amp; Support</h1>
-      <form onSubmit={handleSubmit} className={cn('rounded-2xl border p-5 space-y-3 max-w-2xl', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+      <form onSubmit={handleSubmit} className={cn('rounded-2xl border p-5 space-y-3 max-w-2xl', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
         <select value={eventId} onChange={(e) => setEventId(e.target.value)} className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm">
           {events.map((ev) => <option key={ev.id} value={ev.id} className="text-black">{ev.code} — {ev.title}</option>)}
         </select>
         <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Appeal subject" className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
         <textarea required rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe the issue..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-5 py-2 text-xs font-semibold cursor-pointer">Submit Appeal</button>
+        <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#111015] px-5 py-2 text-xs font-semibold cursor-pointer">Submit Appeal</button>
       </form>
       <div className="space-y-2">
         {appeals.map((a) => (
-          <div key={a.id} className={cn('rounded-2xl border p-4 flex justify-between', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#0B1430] border-[#38BDF8]/18')}>
+          <div key={a.id} className={cn('rounded-2xl border p-4 flex justify-between', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
             <div>
               <p className="font-semibold text-sm">{a.title}</p>
               <p className="text-xs opacity-70">{a.description}</p>
@@ -1778,13 +1809,13 @@ export const LeaderCertificatesPage: React.FC = () => {
       <h1 className="font-heading text-2xl font-bold">College ID Cards &amp; Certificates</h1>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {certificates.map((c) => (
-          <div key={c.id} className="rounded-2xl border border-[#38BDF8]/25 bg-[#0B1430] text-[#F5F2EA] p-5 flex items-center justify-between">
+          <div key={c.id} className="rounded-2xl border border-[#38BDF8]/25 bg-[#17161B] text-[#F5F2EA] p-5 flex items-center justify-between">
             <div>
               <span className="text-[11px] font-mono text-[#38BDF8]">{c.verificationCode}</span>
               <h3 className="font-heading font-bold text-base mt-1">{c.recipientName}</h3>
               <p className="text-xs text-[#8E8E86]">{c.eventTitle} • {c.positionOrRole}</p>
             </div>
-            <button type="button" onClick={() => showToast(`Simulated certificate download: ${c.verificationCode}`)} className="rounded-xl bg-[#38BDF8] text-[#090D1F] px-3 py-2 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={() => showToast(`Simulated certificate download: ${c.verificationCode}`)} className="rounded-xl bg-[#38BDF8] text-[#111015] px-3 py-2 text-xs font-semibold cursor-pointer">
               Preview
             </button>
           </div>

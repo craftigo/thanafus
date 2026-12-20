@@ -127,7 +127,7 @@ const JudgeCommandCenter: React.FC = () => {
       <aside
         className={cn(
           'lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 rounded-2xl border overflow-hidden flex flex-col max-h-[82vh]',
-          light ? 'bg-white border-slate-200' : 'bg-[#091229] border-white/10 shadow-2xl'
+          light ? 'tf-card-light' : 'tf-card-dark'
         )}
       >
         <div className="p-4 border-b border-white/10 space-y-3">
@@ -219,8 +219,10 @@ const JudgeCommandCenter: React.FC = () => {
                 className={cn(
                   'w-full text-left px-4 py-3 transition-all cursor-pointer',
                   active
-                    ? 'bg-[#1D9FD8]/20 border-l-4 border-[#1D9FD8]'
-                    : 'hover:bg-white/[0.04]'
+                    ? 'bg-[#C9A7F5]/14 border-l-2 border-[#C9A7F5]'
+                    : light
+                      ? 'hover:bg-[#e5e2dc]/80'
+                      : 'hover:bg-white/[0.03]'
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -255,7 +257,7 @@ const JudgeCommandCenter: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           className={cn(
             'rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4',
-            light ? 'bg-white border-slate-200' : 'bg-[#0C101D] border-white/10 shadow-xl'
+            light ? 'tf-card-light' : 'tf-card-dark'
           )}
         >
           <div className="space-y-1.5">
@@ -316,7 +318,7 @@ const JudgeCommandCenter: React.FC = () => {
         <div
           className={cn(
             'rounded-2xl border p-4 grid grid-cols-1 sm:grid-cols-2 gap-3',
-            light ? 'bg-white border-slate-200' : 'bg-[#091229] border-[#F4A629]/25'
+            light ? 'bg-white border-slate-200' : 'bg-[#111015] border-[#F4A629]/25'
           )}
         >
           <div className="space-y-1">
@@ -369,7 +371,7 @@ const JudgeCommandCenter: React.FC = () => {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#091229] text-[10px] uppercase tracking-wider text-slate-400 border-b border-white/10">
+              <thead className="bg-[#111015] text-[10px] uppercase tracking-wider text-slate-400 border-b border-white/10">
                 <tr>
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">Code Letter</th>
@@ -433,7 +435,7 @@ const JudgeCommandCenter: React.FC = () => {
                         />
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <span className="inline-flex items-center justify-center min-w-[44px] px-3 py-1 rounded-lg bg-[#091229] border border-[#1D9FD8]/30 font-display font-black text-sm text-[#F5A623]">
+                        <span className="inline-flex items-center justify-center min-w-[44px] px-3 py-1 rounded-lg bg-[#111015] border border-[#1D9FD8]/30 font-display font-black text-sm text-[#F5A623]">
                           {calc}
                         </span>
                       </td>
@@ -479,7 +481,7 @@ const JudgeCommandCenter: React.FC = () => {
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}
             placeholder="Provide constructive feedback, notes on tajweed, rhythm, expression, or evaluation remarks..."
-            className="w-full rounded-xl bg-[#091229] border border-white/10 p-3 text-xs text-white placeholder:text-slate-500 outline-none focus:border-[#1D9FD8]"
+            className="w-full rounded-xl bg-[#111015] border border-white/10 p-3 text-xs text-white placeholder:text-slate-500 outline-none focus:border-[#1D9FD8]"
           />
         </div>
       </div>

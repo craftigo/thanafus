@@ -18,6 +18,7 @@ export interface SyncableFestData {
   appeals?: unknown[]
   replacements?: unknown[]
   tasks?: unknown[]
+  committeeMembers?: unknown[]
   news?: unknown[]
   certificates?: unknown[]
   announcements?: unknown[]
@@ -32,6 +33,16 @@ export interface SyncableFestData {
 }
 
 let tableMissing = false
+let lastRemoteError: string | null = null
+
+export function getLastRemoteSyncError(): string | null {
+  return lastRemoteError
+}
+
+export function resetRemoteSyncError(): void {
+  lastRemoteError = null
+  tableMissing = false
+}
 
 async function hasSession(): Promise<boolean> {
   if (!supabase) return false
@@ -71,7 +82,10 @@ export async function fetchPublicSnapshot(): Promise<SyncableFestData | null> {
 
 export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
   if (!supabase || tableMissing) return null
-  if (!(await hasSession())) return null
+  if (!(await hasSession())) {
+    lastRemoteError = 'No active Supabase login session'
+    return null
+  }
   try {
     const { data, error } = await supabase
       .from('fest_state')
@@ -80,17 +94,22 @@ export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
       .maybeSingle()
 
     if (error) {
-      if (error.code === '42P01' || error.message?.includes('fest_state')) {
+      lastRemoteError = error.message || error.code || 'Database read failed'
+      if (error.code === '42P01') {
         tableMissing = true
       }
+      console.warn('[Supabase] fetchRemoteFestState failed:', error)
       return null
     }
+    lastRemoteError = null
     if (!data || !data.data || typeof data.data !== 'object') return null
     const payload = data.data as SyncableFestData
     if (Object.keys(payload).length === 0) return null
     const clearedAt = (data as { cleared_at?: string | null }).cleared_at
     return { ...payload, clearedAt: clearedAt ? Date.parse(clearedAt) : undefined }
-  } catch {
+  } catch (err) {
+    lastRemoteError = err instanceof Error ? err.message : 'Network error reading database'
+    console.warn('[Supabase] fetchRemoteFestState exception:', err)
     return null
   }
 }
@@ -107,16 +126,18 @@ export async function pushRemoteFestState(
       p_client_last_push: new Date(readStoredTime(LAST_PUSH_KEY)).toISOString(),
     })
     if (error) {
-      if (error.code === '42P01' || error.message?.includes('fest_state')) {
+      if (error.code === '42P01') {
         tableMissing = true
       }
+      console.warn('[Supabase] pushRemoteFestState failed:', error)
       return false
     }
     const result = data as { ok?: boolean; reason?: string } | null
     if (!result?.ok) return false
     writeStoredTime(LAST_PUSH_KEY, updatedAt)
     return true
-  } catch {
+  } catch (err) {
+    console.warn('[Supabase] pushRemoteFestState exception:', err)
     return false
   }
 }

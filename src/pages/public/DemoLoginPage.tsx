@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react'
-import { useFestStore } from '@/store/useFestStore'
+import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { hasSupabaseSession, signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
@@ -166,6 +166,7 @@ export const DemoLoginPage: React.FC = () => {
       if (await signInAdmin(cleanPass)) {
         setLoginError(null)
         loginAdminSession(ADMIN_USERNAME)
+        await syncFestStateFromSupabase(true)
         showToast('Signed in as Super Admin')
         navigate('/admin')
         return
@@ -185,6 +186,7 @@ export const DemoLoginPage: React.FC = () => {
       const identity = leader.identity
       setLoginError(null)
       loginCollegeSession(identity.id)
+      await syncFestStateFromSupabase(true)
       const college = colleges.find((c) => c.id === identity.id)
       showToast(`Signed in as ${college?.shortName ?? identity.name ?? identity.username} (${identity.username})`)
       navigate('/leader')
@@ -200,6 +202,7 @@ export const DemoLoginPage: React.FC = () => {
     if (judge.status === 'ok') {
       setLoginError(null)
       loginJudgeSession(judge.identity.id, judge.identity.name ?? 'Judge')
+      await syncFestStateFromSupabase(true)
       showToast(`Signed in as Judge ${judge.identity.name ?? ''}`.trim())
       navigate('/judge')
       return
@@ -263,7 +266,7 @@ export const DemoLoginPage: React.FC = () => {
   const localOnly = Boolean(authenticatedRole) && isSupabaseConfigured && sharedSession === false
 
   return (
-    <section className="relative min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-[#070D1F]">
+    <section className="relative min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-[#131216]">
       <div
         className="pointer-events-none absolute inset-0 opacity-20"
         style={{
@@ -273,7 +276,7 @@ export const DemoLoginPage: React.FC = () => {
       />
 
       {authenticatedRole && !localOnly ? (
-        <div className="relative w-full max-w-md rounded-3xl border border-[#1D9FD8]/30 bg-[#0B1430]/95 p-7 sm:p-8 shadow-2xl space-y-5 text-center">
+        <div className="relative w-full max-w-md rounded-3xl border border-[#1D9FD8]/30 bg-[#17161B]/95 p-7 sm:p-8 shadow-2xl space-y-5 text-center">
           <div className="mx-auto w-14 h-14 rounded-full bg-[#1D9FD8]/15 border border-[#1D9FD8]/30 flex items-center justify-center text-[#38BDF8]">
             <ShieldCheck className="w-6 h-6" />
           </div>
@@ -312,7 +315,7 @@ export const DemoLoginPage: React.FC = () => {
           </div>
         </div>
       ) : forgotMode ? (
-        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#0B1430]/95 p-7 sm:p-9 shadow-2xl space-y-6">
+        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#17161B]/95 p-7 sm:p-9 shadow-2xl space-y-6">
           <button
             type="button"
             onClick={() => {
@@ -411,7 +414,7 @@ export const DemoLoginPage: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-gradient-to-r from-[#F5A623] to-[#E45231] hover:brightness-110 text-[#090D1F] font-extrabold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
+              className="w-full rounded-xl bg-gradient-to-r from-[#F5A623] to-[#E45231] hover:brightness-110 text-[#111015] font-extrabold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
             >
               <KeyRound className="w-4 h-4" />
               <span>Send Password Reset Request</span>
@@ -419,7 +422,7 @@ export const DemoLoginPage: React.FC = () => {
           </form>
         </div>
       ) : (
-        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#0B1430]/95 p-7 sm:p-9 shadow-2xl space-y-6">
+        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#17161B]/95 p-7 sm:p-9 shadow-2xl space-y-6">
           {localOnly && (
             <div className="rounded-2xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3.5 text-[11px] font-semibold leading-relaxed text-[#F4A629] space-y-1.5">
               <p>
@@ -507,7 +510,7 @@ export const DemoLoginPage: React.FC = () => {
                     setIdentifier(deviceNotification.username)
                     setDismissedNotifIds((prev) => [...prev, deviceNotification.id])
                   }}
-                  className="rounded-lg bg-emerald-500 text-[#090D1F] px-3 py-1 text-[11px] font-extrabold cursor-pointer"
+                  className="rounded-lg bg-emerald-500 text-[#111015] px-3 py-1 text-[11px] font-extrabold cursor-pointer"
                 >
                   Fill Username ({deviceNotification.username})
                 </button>

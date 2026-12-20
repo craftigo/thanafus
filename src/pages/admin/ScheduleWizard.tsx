@@ -496,15 +496,15 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
   const panel = cn(
     'rounded-2xl border p-4 sm:p-5',
-    light ? 'bg-white border-[#0D0D0D]/10' : 'bg-[#0B1430] border-white/[0.08]',
+    light ? 'bg-white border-[#0D0D0D]/10' : 'bg-[#17161B] border-white/[0.08]',
   )
   const softCard = cn(
     'rounded-xl border',
-    light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#070D1F] border-white/[0.08]',
+    light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]',
   )
   const field = cn(
     'rounded-lg border px-3 py-2 text-sm',
-    light ? 'border-[#0D0D0D]/15 bg-white' : 'border-white/15 bg-[#070D1F]',
+    light ? 'border-[#0D0D0D]/15 bg-white' : 'border-white/15 bg-[#131216]',
   )
   const stepTitle = (n: number, title: string, help: string) => (
     <div className="space-y-1">
@@ -712,7 +712,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         ? 'border-[#F4A629] bg-[#F4A629]/10'
                         : light
                           ? 'border-[#0D0D0D]/10 bg-white'
-                          : 'border-white/10 bg-[#070D1F]',
+                          : 'border-white/10 bg-[#131216]',
                     )}
                   >
                     <button
@@ -907,7 +907,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                           className={cn(
                             'rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer',
                             pick.venueId === venue.id
-                              ? 'bg-[#38BDF8] text-[#090D1F]'
+                              ? 'bg-[#38BDF8] text-[#111015]'
                               : light
                                 ? 'border border-[#0D0D0D]/15'
                                 : 'border border-white/15',
@@ -1058,7 +1058,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         className={cn(
                           'rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer',
                           row.venueId === venue.id
-                            ? 'bg-[#38BDF8] text-[#090D1F]'
+                            ? 'bg-[#38BDF8] text-[#111015]'
                             : light
                               ? 'border border-[#0D0D0D]/15'
                               : 'border border-white/15',
@@ -1132,7 +1132,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       className={cn(
                         'rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer',
                         active
-                          ? 'bg-[#38BDF8] text-[#090D1F]'
+                          ? 'bg-[#38BDF8] text-[#111015]'
                           : light
                             ? 'border border-[#0D0D0D]/15'
                             : 'border border-white/15',

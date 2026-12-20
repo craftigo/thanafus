@@ -18,7 +18,13 @@ function createSupabaseClient(): SupabaseClient | null {
   try {
     // Reject placeholder or malformed values instead of throwing at module load.
     new URL(supabaseUrl)
-    return createClient(supabaseUrl, supabaseKey)
+    return createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    })
   } catch (error) {
     if (import.meta.env.DEV) {
       console.warn('[Supabase] Config is not a usable URL. Running local-only.', error)

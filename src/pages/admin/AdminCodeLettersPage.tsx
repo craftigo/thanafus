@@ -333,7 +333,7 @@ export const AdminCodeLettersPage: React.FC = () => {
 
   const cardSurface = cn(
     'rounded-2xl border p-5 transition',
-    light ? 'bg-white border-slate-200' : 'bg-[#0B1430]/95 border-white/10'
+    light ? 'bg-white border-slate-200' : 'bg-[#17161B]/95 border-white/10'
   )
 
   return (
@@ -361,7 +361,7 @@ export const AdminCodeLettersPage: React.FC = () => {
             className={cn(
               'rounded-xl px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition',
               viewMode === 'sheets'
-                ? 'bg-[#F4A629] text-[#091229] shadow'
+                ? 'bg-[#F4A629] text-[#111015] shadow'
                 : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
             )}
           >
@@ -374,7 +374,7 @@ export const AdminCodeLettersPage: React.FC = () => {
             className={cn(
               'rounded-xl px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition',
               viewMode === 'scanner'
-                ? 'bg-[#F4A629] text-[#091229] shadow'
+                ? 'bg-[#F4A629] text-[#111015] shadow'
                 : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
             )}
           >
@@ -448,7 +448,7 @@ export const AdminCodeLettersPage: React.FC = () => {
             className={cn(
               'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
               gatewayFilter === gw
-                ? 'bg-[#38BDF8] text-[#090D1F]'
+                ? 'bg-[#38BDF8] text-[#111015]'
                 : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
             )}
           >
@@ -584,7 +584,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               {/* Custom Code Letter & Member ID */}
               <form
                 onSubmit={handleSetCustomLetter}
-                className="rounded-2xl border border-[#F4A629]/30 bg-gradient-to-r from-[#1A1612] via-[#13172B] to-[#0B1430] p-5 space-y-3.5"
+                className="rounded-2xl border border-[#F4A629]/30 bg-gradient-to-r from-[#1A1612] via-[#13172B] to-[#17161B] p-5 space-y-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -630,7 +630,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                   <div className="md:col-span-3">
                     <button
                       type="submit"
-                      className="w-full rounded-xl bg-[#A17419] hover:bg-[#F4A629] hover:text-[#091229] text-white font-bold text-xs py-2.5 px-4 flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      className="w-full rounded-xl bg-[#A17419] hover:bg-[#F4A629] hover:text-[#111015] text-white font-bold text-xs py-2.5 px-4 flex items-center justify-center gap-1.5 cursor-pointer transition"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>Set Custom Letter</span>
@@ -666,7 +666,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleApplyShuffle}
-                className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#091229] px-5 py-2.5 text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition"
+                className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#111015] px-5 py-2.5 text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition"
               >
                 <Save className="w-4 h-4" />
                 <span>Save &amp; Apply Code Letters</span>
@@ -718,7 +718,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                             ? 'border-emerald-400/50 bg-emerald-950/20'
                             : slot.revealed
                               ? 'border-violet-400/50 bg-[#0D1636]'
-                              : 'border-white/10 bg-[#091229] hover:border-violet-400/40'
+                              : 'border-white/10 bg-[#111015] hover:border-violet-400/40'
                       )}
                     >
                       <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
@@ -794,7 +794,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                             />
                             <button
                               type="submit"
-                              className="w-full rounded-lg bg-[#38BDF8] hover:brightness-110 text-[#091229] py-1 text-[10px] font-extrabold cursor-pointer transition"
+                              className="w-full rounded-lg bg-[#38BDF8] hover:brightness-110 text-[#111015] py-1 text-[10px] font-extrabold cursor-pointer transition"
                             >
                               Assign CDIC →
                             </button>
@@ -889,7 +889,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                                 { registrationId: reg.id, codeLetter: val },
                               ])
                             }
-                            className="rounded-lg bg-[#F4A629] text-[#091229] px-3 py-1.5 text-xs font-bold cursor-pointer"
+                            className="rounded-lg bg-[#F4A629] text-[#111015] px-3 py-1.5 text-xs font-bold cursor-pointer"
                           >
                             Save
                           </button>
@@ -928,7 +928,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                     className={cn(
                       'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
                       catFilter === tab.id
-                        ? 'bg-[#F4A629] text-[#091229]'
+                        ? 'bg-[#F4A629] text-[#111015]'
                         : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
                     )}
                   >
@@ -1072,7 +1072,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSaveSheet}
-                className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#091229] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#111015] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>Save &amp; Send to Judge</span>

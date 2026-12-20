@@ -46,7 +46,7 @@ export const ResultsListPage: React.FC = () => {
               onClick={() => setGatewayFilter(gw)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
                 gatewayFilter === gw
-                  ? 'bg-[#38BDF8] text-[#090D1F]'
+                  ? 'bg-[#38BDF8] text-[#111015]'
                   : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
               }`}
             >
@@ -57,7 +57,7 @@ export const ResultsListPage: React.FC = () => {
       </div>
 
       {published.length === 0 ? (
-        <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-10 text-center space-y-2">
+        <div className="rounded-3xl border border-white/10 bg-[#17161B]/90 p-10 text-center space-y-2">
           <Trophy className="w-10 h-10 mx-auto text-[#F5A623]" />
           <h2 className="font-heading text-xl font-bold">No Results Published Yet</h2>
           <p className="text-xs text-slate-400">
@@ -80,7 +80,7 @@ export const ResultsListPage: React.FC = () => {
             >
               <Link
                 to={`/results/${ev.id}`}
-                className="block rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6 space-y-4 hover:border-[#F5A623] transition shadow-lg"
+                className="block rounded-3xl border border-white/10 bg-[#17161B]/90 p-6 space-y-4 hover:border-[#F5A623] transition shadow-lg"
               >
                 <div className="flex items-center justify-between">
                   <span className="px-2.5 py-0.5 rounded-lg bg-[#1E2A78] text-[#F5A623] text-xs font-mono font-bold">
@@ -93,7 +93,7 @@ export const ResultsListPage: React.FC = () => {
                   {evScores.slice(0, 3).map((s) => {
                     const col = colleges.find((c) => c.id === s.collegeId)
                     return (
-                      <div key={s.id} className="flex items-center justify-between rounded-xl bg-[#070D1F] px-4 py-2.5 text-sm">
+                      <div key={s.id} className="flex items-center justify-between rounded-xl bg-[#131216] px-4 py-2.5 text-sm">
                         <span className="flex items-center gap-2">
                           <span className="font-display font-black text-[#F5A623]">#{s.position ?? '-'}</span>
                           <span className="font-semibold">{col?.shortName ?? s.collegeId}</span>
@@ -135,7 +135,7 @@ export const EventResultDetailPage: React.FC = () => {
       <Link to="/results" className="text-xs font-bold text-[#38BDF8] hover:underline">
         ← Back to Results
       </Link>
-      <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6 sm:p-10 space-y-6 shadow-2xl">
+      <div className="rounded-3xl border border-white/10 bg-[#17161B]/90 p-6 sm:p-10 space-y-6 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="px-3 py-1 rounded-lg bg-[#1E2A78] text-[#F5A623] text-xs font-mono font-bold">{event.code}</span>
           <StatusBadge label={event.resultsPublished ? 'Official Result' : 'Pending Publication'} variant={event.resultsPublished ? 'green' : 'gold'} />
@@ -145,7 +145,7 @@ export const EventResultDetailPage: React.FC = () => {
           {evScores.map((s) => {
             const col = colleges.find((c) => c.id === s.collegeId)
             return (
-              <div key={s.id} className="rounded-2xl bg-[#070D1F] border border-white/10 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div key={s.id} className="rounded-2xl bg-[#131216] border border-white/10 p-5 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="w-10 h-10 rounded-full bg-[#1E2A78] text-[#F5A623] flex items-center justify-center font-display font-black">
                     {s.position ? `#${s.position}` : <Award className="w-4 h-4" />}
@@ -265,7 +265,7 @@ export const LeaderboardPage: React.FC = () => {
           </button>
           <Link
             to="/leaderboard/analytics"
-            className="rounded-xl bg-[#F5A623] text-[#090D1F] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5"
+            className="rounded-xl bg-[#F5A623] text-[#111015] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5"
           >
             <Trophy className="w-3.5 h-3.5" /> Deep Analytics
           </Link>
@@ -281,7 +281,7 @@ export const LeaderboardPage: React.FC = () => {
             onClick={() => setZone(z)}
             className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition ${
               activeZone === z
-                ? 'bg-[#38BDF8] text-[#090D1F]'
+                ? 'bg-[#38BDF8] text-[#111015]'
                 : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
             }`}
           >
@@ -297,7 +297,7 @@ export const LeaderboardPage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {podium.map(({ college: c, label }, idx) => {
           const accents = [
-            { border: 'border-[#F5A623]', badge: 'bg-[#F5A623] text-[#090D1F]', icon: Crown, label },
+            { border: 'border-[#F5A623]', badge: 'bg-[#F5A623] text-[#111015]', icon: Crown, label },
             { border: 'border-[#1D9FD8]', badge: 'bg-[#1D9FD8] text-white', icon: Medal, label },
             { border: 'border-[#E85432]', badge: 'bg-[#E85432] text-white', icon: Star, label },
           ][idx]
@@ -309,7 +309,7 @@ export const LeaderboardPage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.08 }}
               whileHover={{ y: -6 }}
-              className={`rounded-3xl bg-[#0B1430]/90 border-2 ${accents.border} p-6 space-y-4 shadow-xl`}
+              className={`rounded-3xl bg-[#17161B]/90 border-2 ${accents.border} p-6 space-y-4 shadow-xl`}
             >
               <div className="flex items-center justify-between">
                 <span className={`px-3 py-1 rounded-full text-xs font-black inline-flex items-center gap-1.5 ${accents.badge}`}>
@@ -341,7 +341,7 @@ export const LeaderboardPage: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search college or city..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0B1430] border border-white/15 text-xs text-white outline-none"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#17161B] border border-white/15 text-xs text-white outline-none"
           />
         </div>
         <CustomSelect
@@ -357,7 +357,7 @@ export const LeaderboardPage: React.FC = () => {
       </div>
 
       {viewMode === 'chart' ? (
-        <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6">
+        <div className="rounded-3xl border border-white/10 bg-[#17161B]/90 p-6">
           <h2 className="font-heading text-lg font-bold mb-4 flex items-center gap-2 text-[#38BDF8]">
             <Zap className="w-4 h-4 text-[#F5A623]" /> Top 10 Colleges — Live Points Comparison
           </h2>
@@ -367,7 +367,7 @@ export const LeaderboardPage: React.FC = () => {
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
                 <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
                 <YAxis stroke="#94a3b8" fontSize={11} />
-                <Tooltip contentStyle={{ backgroundColor: '#091229', borderColor: '#1D9FD8', borderRadius: 12 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#111015', borderColor: '#1D9FD8', borderRadius: 12 }} />
                 <Bar dataKey="earned" name="Earned" fill="#1D9FD8" radius={[6, 6, 0, 0]} />
                 <Bar dataKey="total" name="Net Total" fill="#F5A623" radius={[6, 6, 0, 0]} />
               </BarChart>
@@ -375,9 +375,9 @@ export const LeaderboardPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-[#0B1430]/90 overflow-x-auto shadow-xl">
+        <div className="rounded-2xl border border-white/10 bg-[#17161B]/90 overflow-x-auto shadow-xl">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#091229] text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
+            <thead className="bg-[#111015] text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
               <tr>
                 <th className="px-4 py-3.5 cursor-pointer" onClick={() => toggleSort('rank')}>
                   <span className="inline-flex items-center gap-1">Rank <ArrowUpDown className="w-3 h-3" /></span>
@@ -482,7 +482,7 @@ export const LeaderboardAnalyticsPage: React.FC = () => {
         </Link>
       </div>
 
-      <div className="rounded-3xl border border-white/10 bg-[#0B1430]/90 p-6 sm:p-8 shadow-xl">
+      <div className="rounded-3xl border border-white/10 bg-[#17161B]/90 p-6 sm:p-8 shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h2 className="font-heading text-xl font-bold flex items-center gap-2">
             <Trophy className="w-5 h-5 text-[#F5A623]" /> Top 10{' '}
@@ -497,7 +497,7 @@ export const LeaderboardAnalyticsPage: React.FC = () => {
                   onClick={() => setZone(tab.key)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
                     zone === tab.key
-                      ? 'bg-[#38BDF8] text-[#090D1F]'
+                      ? 'bg-[#38BDF8] text-[#111015]'
                       : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
                   }`}
                 >
@@ -516,7 +516,7 @@ export const LeaderboardAnalyticsPage: React.FC = () => {
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
               <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} />
               <YAxis stroke="#94a3b8" fontSize={12} />
-              <Tooltip contentStyle={{ backgroundColor: '#091229', borderColor: '#1D9FD8', borderRadius: 12 }} />
+              <Tooltip contentStyle={{ backgroundColor: '#111015', borderColor: '#1D9FD8', borderRadius: 12 }} />
               <Bar dataKey="earned" name="Earned Points" fill="#1D9FD8" radius={[6, 6, 0, 0]} />
               <Bar dataKey="total" name="Net Points" fill="#F5A623" radius={[6, 6, 0, 0]} />
             </BarChart>

@@ -24,7 +24,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   QrCode,
-  RotateCcw,
   Scale,
   ScanLine,
   Search,
@@ -49,61 +48,63 @@ interface NavItem {
   label: string
   to: string
   icon: React.FC<{ className?: string }>
+  section?: string
 }
 
 const ROLE_NAV: Record<DemoRole, NavItem[]> = {
   super_admin: [
-    { label: 'Command Dashboard', to: '/admin', icon: LayoutDashboard },
-    { label: 'Colleges', to: '/admin/colleges', icon: Building2 },
-    { label: 'Users & Roles', to: '/admin/users', icon: Users },
-    { label: 'Password Vault', to: '/admin/passwords', icon: KeyRound },
-    { label: 'Events & Rules', to: '/admin/events', icon: Trophy },
-    { label: 'Participation Limits', to: '/admin/limits', icon: ShieldAlert },
-    { label: 'Registrations', to: '/admin/registrations', icon: ClipboardList },
-    { label: 'Schedule Manager', to: '/admin/schedule-manager', icon: Calendar },
-    { label: 'Code Letters', to: '/admin/code-letters', icon: QrCode },
-    { label: 'Judges', to: '/admin/judges', icon: Gavel },
-    { label: 'Scoring & Results', to: '/admin/results', icon: Award },
-    { label: 'Result Intelligence', to: '/admin/intelligence', icon: BarChart3 },
-    { label: 'AI Result Scanner', to: '/admin/scanner', icon: ScanLine },
-    { label: 'Versions & Rollback', to: '/admin/versions', icon: RotateCcw },
-    { label: 'Penalties & Points', to: '/admin/penalties', icon: ShieldAlert },
-    { label: 'ID Card Designer', to: '/admin/id-cards', icon: CreditCard },
-    { label: 'Certificates', to: '/admin/certificates', icon: Award },
-    { label: 'Appeals & Replacements', to: '/admin/appeals', icon: Scale },
-    { label: 'Reports & Exports', to: '/admin/reports', icon: FileText },
-    { label: 'Committees & Support', to: '/admin/support', icon: Users },
-    { label: 'Audit & Settings', to: '/admin/settings', icon: Settings },
+    { label: 'Overview', to: '/admin', icon: LayoutDashboard, section: 'Workspace' },
+
+    { label: 'Colleges', to: '/admin/colleges', icon: Building2, section: 'Operations' },
+    { label: 'Registrations', to: '/admin/registrations', icon: ClipboardList, section: 'Operations' },
+    { label: 'Events & Rules', to: '/admin/events', icon: Trophy, section: 'Operations' },
+    { label: 'Schedule', to: '/admin/schedule-manager', icon: Calendar, section: 'Operations' },
+    { label: 'Limits', to: '/admin/limits', icon: ShieldAlert, section: 'Operations' },
+
+    { label: 'Judges', to: '/admin/judges', icon: Gavel, section: 'Judging & Results' },
+    { label: 'Code Letters', to: '/admin/code-letters', icon: QrCode, section: 'Judging & Results' },
+    { label: 'Results', to: '/admin/results', icon: Award, section: 'Judging & Results' },
+    { label: 'Intelligence', to: '/admin/intelligence', icon: BarChart3, section: 'Judging & Results' },
+    { label: 'AI Scanner', to: '/admin/scanner', icon: ScanLine, section: 'Judging & Results' },
+    { label: 'Penalties', to: '/admin/penalties', icon: ShieldAlert, section: 'Judging & Results' },
+
+    { label: 'Vault', to: '/admin/passwords', icon: KeyRound, section: 'System' },
+    { label: 'ID Cards', to: '/admin/id-cards', icon: CreditCard, section: 'System' },
+    { label: 'Certificates', to: '/admin/certificates', icon: Award, section: 'System' },
+    { label: 'Appeals', to: '/admin/appeals', icon: Scale, section: 'System' },
+    { label: 'Reports', to: '/admin/reports', icon: FileText, section: 'System' },
+    { label: 'Committees', to: '/admin/support', icon: Users, section: 'System' },
+    { label: 'Settings', to: '/admin/settings', icon: Settings, section: 'System' },
   ],
   college_leader: [
-    { label: 'Leader Dashboard', to: '/leader', icon: LayoutDashboard },
-    { label: 'Participants Roster', to: '/leader/participants', icon: Users },
-    { label: 'Event Registration', to: '/leader/register', icon: ClipboardList },
-    { label: 'My Entries & Docs', to: '/leader/entries', icon: FileText },
-    { label: 'Appeals & Replacements', to: '/leader/appeals', icon: Scale },
-    { label: 'ID Cards & Certificates', to: '/leader/certificates', icon: CreditCard },
+    { label: 'Home', to: '/leader', icon: LayoutDashboard, section: 'Contingent' },
+    { label: 'Roster', to: '/leader/participants', icon: Users, section: 'Contingent' },
+    { label: 'Register', to: '/leader/register', icon: ClipboardList, section: 'Contingent' },
+    { label: 'Entries', to: '/leader/entries', icon: FileText, section: 'Contingent' },
+    { label: 'Appeals', to: '/leader/appeals', icon: Scale, section: 'Support' },
+    { label: 'ID & Certs', to: '/leader/certificates', icon: CreditCard, section: 'Support' },
   ],
   judge: [
-    { label: 'Assigned Events', to: '/judge', icon: LayoutDashboard },
-    { label: 'Anonymous Scoring', to: '/judge/scoring', icon: Gavel },
-    { label: 'Scoring History', to: '/judge/history', icon: FileText },
+    { label: 'Events', to: '/judge', icon: LayoutDashboard },
+    { label: 'Scoring', to: '/judge/scoring', icon: Gavel },
+    { label: 'History', to: '/judge/history', icon: FileText },
   ],
   media_team: [
-    { label: 'Media Dashboard', to: '/media', icon: LayoutDashboard },
-    { label: 'Gallery & Albums', to: '/media/gallery', icon: Camera },
-    { label: 'News & Press Releases', to: '/media/news', icon: FileText },
-    { label: 'Posters & Coverage', to: '/media/coverage', icon: BarChart3 },
+    { label: 'Home', to: '/media', icon: LayoutDashboard, section: 'Studio' },
+    { label: 'Gallery', to: '/media/gallery', icon: Camera, section: 'Studio' },
+    { label: 'News', to: '/media/news', icon: FileText, section: 'Studio' },
+    { label: 'Coverage', to: '/media/coverage', icon: BarChart3, section: 'Studio' },
   ],
   coordinator: [
-    { label: 'Ops Dashboard', to: '/coordinator', icon: LayoutDashboard },
-    { label: 'Kanban Task Board', to: '/coordinator/tasks', icon: CheckSquare },
-    { label: 'QR Check-In Scanner', to: '/coordinator/checkin', icon: QrCode },
-    { label: 'Stage Duty & Incidents', to: '/coordinator/stages', icon: Calendar },
+    { label: 'Home', to: '/coordinator', icon: LayoutDashboard, section: 'Ground Ops' },
+    { label: 'Tasks', to: '/coordinator/tasks', icon: CheckSquare, section: 'Ground Ops' },
+    { label: 'Check-In', to: '/coordinator/checkin', icon: QrCode, section: 'Ground Ops' },
+    { label: 'Stages', to: '/coordinator/stages', icon: Calendar, section: 'Ground Ops' },
   ],
   participant: [
-    { label: 'My Festival Card', to: '/participant', icon: UserCheck },
-    { label: 'Schedule & Results', to: '/participant/schedule', icon: Calendar },
-    { label: 'My Certificates', to: '/participant/certificates', icon: Award },
+    { label: 'My Card', to: '/participant', icon: UserCheck, section: 'Portal' },
+    { label: 'Schedule', to: '/participant/schedule', icon: Calendar, section: 'Portal' },
+    { label: 'Certificates', to: '/participant/certificates', icon: Award, section: 'Portal' },
   ],
 }
 
@@ -114,6 +115,54 @@ const ROLE_LABELS: Record<DemoRole, { title: string; home: string }> = {
   media_team: { title: 'Media Team', home: '/media' },
   coordinator: { title: 'Coordinator', home: '/coordinator' },
   participant: { title: 'Participant', home: '/participant' },
+}
+
+const MOBILE_BOTTOM_TABS: Record<DemoRole, NavItem[]> = {
+  super_admin: [
+    { label: 'Overview', to: '/admin', icon: LayoutDashboard },
+    { label: 'Colleges', to: '/admin/colleges', icon: Building2 },
+    { label: 'Entries', to: '/admin/registrations', icon: ClipboardList },
+    { label: 'Results', to: '/admin/results', icon: Award },
+  ],
+  college_leader: [
+    { label: 'Home', to: '/leader', icon: LayoutDashboard },
+    { label: 'Roster', to: '/leader/participants', icon: Users },
+    { label: 'Register', to: '/leader/register', icon: ClipboardList },
+    { label: 'Entries', to: '/leader/entries', icon: FileText },
+  ],
+  judge: [
+    { label: 'Events', to: '/judge', icon: LayoutDashboard },
+    { label: 'Scoring', to: '/judge/scoring', icon: Gavel },
+    { label: 'History', to: '/judge/history', icon: FileText },
+  ],
+  media_team: [
+    { label: 'Home', to: '/media', icon: LayoutDashboard },
+    { label: 'Gallery', to: '/media/gallery', icon: Camera },
+    { label: 'News', to: '/media/news', icon: FileText },
+    { label: 'Coverage', to: '/media/coverage', icon: BarChart3 },
+  ],
+  coordinator: [
+    { label: 'Home', to: '/coordinator', icon: LayoutDashboard },
+    { label: 'Tasks', to: '/coordinator/tasks', icon: CheckSquare },
+    { label: 'Check-In', to: '/coordinator/checkin', icon: QrCode },
+    { label: 'Stages', to: '/coordinator/stages', icon: Calendar },
+  ],
+  participant: [
+    { label: 'Card', to: '/participant', icon: UserCheck },
+    { label: 'Schedule', to: '/participant/schedule', icon: Calendar },
+    { label: 'Certs', to: '/participant/certificates', icon: Award },
+  ],
+}
+
+function groupNavItems(items: NavItem[]): Array<{ section: string; items: NavItem[] }> {
+  const groups: Array<{ section: string; items: NavItem[] }> = []
+  for (const item of items) {
+    const sec = item.section || ''
+    const existing = groups.find((g) => g.section === sec)
+    if (existing) existing.items.push(item)
+    else groups.push({ section: sec, items: [item] })
+  }
+  return groups
 }
 
 export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
@@ -138,7 +187,10 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const light = dashboardTheme === 'light'
   const isLocal = isLocalHostEnvironment()
   const navItems = ROLE_NAV[role]
+  const navGroups = groupNavItems(navItems)
+  const bottomTabs = MOBILE_BOTTOM_TABS[role]
   const hideSidebar = role === 'judge'
+  const currentNav = navItems.find((item) => item.to === pathname)
 
   useEffect(() => {
     if (!authenticatedRole) {
@@ -166,134 +218,218 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
         e.preventDefault()
         setCmdOpen((v) => !v)
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b' && !hideSidebar) {
+        e.preventDefault()
+        setCollapsed((v) => !v)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [hideSidebar])
 
   const filteredCmd = navItems.filter((n) => n.label.toLowerCase().includes(cmdQuery.toLowerCase()))
 
   return (
     <div
       className={cn(
-        'min-h-screen flex transition-colors',
-        light ? 'bg-[#F4F7FC] text-[#0F172A]' : 'bg-[#070D1F] text-[#F1F5F9]'
+        'min-h-screen flex overflow-x-clip transition-colors duration-200',
+        light ? 'tf-dash-light' : 'tf-dash-dark'
       )}
     >
-      {/* Desktop Sidebar — sticky full-height */}
+      {/* Desktop Sidebar — Fixed full-height, never scrolls with page */}
       {!hideSidebar && (
         <aside
           className={cn(
-            'hidden lg:flex flex-col border-r shrink-0 sticky top-0 h-screen overflow-hidden transition-all duration-300',
-            collapsed ? 'w-[76px]' : 'w-64',
-            light ? 'bg-white border-slate-200' : 'bg-[#091229]/95 border-white/10 backdrop-blur-xl'
+            'hidden lg:flex flex-col border-r shrink-0 fixed inset-y-0 left-0 z-40 h-screen overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+            collapsed ? 'w-[74px]' : 'w-[244px]',
+            light
+              ? 'bg-[#efede8]/92 border-[#1c1b1f]/[0.09] backdrop-blur-xl'
+              : 'bg-[#121116]/90 border-white/[0.065] backdrop-blur-xl'
           )}
         >
-        <div className="p-4 flex items-center justify-between border-b border-current/10">
-          {!collapsed && (
-            <Link to={isLocal ? '/' : ROLE_LABELS[role].home} className="flex items-center gap-2.5">
-              <ThanafusLogo size="sm" />
+          <div
+            className={cn(
+              'h-16 px-4 flex items-center justify-between border-b shrink-0',
+              light ? 'border-[#1c1b1f]/[0.08]' : 'border-white/[0.06]'
+            )}
+          >
+            {!collapsed && (
+              <Link to={isLocal ? '/' : ROLE_LABELS[role].home} className="flex items-center gap-2.5 min-w-0">
+                <ThanafusLogo size="sm" />
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setCollapsed((v) => !v)}
+              className={cn(
+                'rounded-xl p-1.5 cursor-pointer transition',
+                collapsed && 'mx-auto',
+                light
+                  ? 'text-[#5a585e] hover:bg-[#e1ded7] hover:text-[#1c1b1f]'
+                  : 'text-zinc-400 hover:bg-white/[0.07] hover:text-white'
+              )}
+              aria-label="Toggle sidebar"
+              title="Toggle sidebar (Ctrl+B)"
+            >
+              {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
+          </div>
+
+          <nav className="flex-1 px-3 py-3 space-y-5 overflow-y-auto sidebar-scroll">
+            {navGroups.map((group) => (
+              <div key={group.section || 'default'} className="space-y-0.5">
+                {!collapsed && group.section && (
+                  <p
+                    className={cn(
+                      'px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em]',
+                      light ? 'text-[#7c797f]' : 'text-zinc-500'
+                    )}
+                  >
+                    {group.section}
+                  </p>
+                )}
+                {group.items.map((item) => {
+                  const active = pathname === item.to
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      title={collapsed ? item.label : undefined}
+                      className={cn(
+                        'relative flex items-center gap-2.5 rounded-2xl px-3 py-2 text-[13px] font-medium transition-colors',
+                        collapsed && 'justify-center px-0',
+                        active
+                          ? 'text-[#131118] font-semibold'
+                          : light
+                            ? 'text-[#525057] hover:text-[#1c1b1f] hover:bg-[#e3e0d9]/80'
+                            : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]'
+                      )}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="dashNavPill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 rounded-2xl tf-gradient-pill shadow-sm"
+                        />
+                      )}
+                      <item.icon
+                        className={cn(
+                          'w-[16px] h-[16px] shrink-0 relative z-10',
+                          active ? 'text-[#131118]' : ''
+                        )}
+                      />
+                      {!collapsed && <span className="truncate relative z-10">{item.label}</span>}
+                    </Link>
+                  )
+                })}
+              </div>
+            ))}
+          </nav>
+
+          <div
+            className={cn(
+              'p-3 border-t space-y-1 shrink-0',
+              light ? 'border-[#1c1b1f]/[0.08]' : 'border-white/[0.06]'
+            )}
+          >
+            <Link
+              to={isLocal ? '/' : '/candidate'}
+              className={cn(
+                'flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors',
+                collapsed && 'justify-center px-0',
+                light
+                  ? 'text-[#525057] hover:bg-[#e3e0d9]'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
+              )}
+            >
+              <Home className="w-4 h-4 shrink-0" />
+              {!collapsed && <span>{isLocal ? 'Public Website' : 'Candidate Portal'}</span>}
             </Link>
-          )}
-          <button
-            type="button"
-            onClick={() => setCollapsed((v) => !v)}
-            className="rounded-xl p-1.5 hover:bg-[#1D9FD8]/15 text-[#38BDF8] cursor-pointer transition"
-            aria-label="Toggle sidebar"
-          >
-            {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-          </button>
-        </div>
-
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto sidebar-scroll">
-          {navItems.map((item) => {
-            const active = pathname === item.to
-            return (
-              <motion.div key={item.to} whileHover={{ x: 3 }} transition={{ duration: 0.15 }}>
-                <Link
-                  to={item.to}
-                  className={cn(
-                    'relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all',
-                    active
-                      ? 'text-white shadow-[0_8px_20px_-6px_rgba(29,159,216,0.5)]'
-                      : light
-                        ? 'text-slate-600 hover:bg-slate-100 hover:text-[#1E2A78]'
-                        : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                  )}
-                  title={collapsed ? item.label : undefined}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="dashNavPill"
-                      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#1E2A78] via-[#1D9FD8] to-[#1E2A78]"
-                    />
-                  )}
-                  <item.icon className={cn('w-4 h-4 shrink-0 relative z-10', active ? 'text-[#F5A623]' : '')} />
-                  {!collapsed && <span className="truncate relative z-10">{item.label}</span>}
-                </Link>
-              </motion.div>
-            )
-          })}
-        </nav>
-
-        <div className="p-3 border-t border-current/10 space-y-1.5">
-          <Link
-            to={isLocal ? '/' : '/candidate'}
-            className="flex items-center gap-3 rounded-xl px-3 py-2 text-xs opacity-75 hover:opacity-100 hover:bg-current/5"
-          >
-            <Home className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>{isLocal ? 'Public Website' : 'Candidate Portal'}</span>}
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              logoutSession()
-              navigate('/login')
-            }}
-            className="w-full flex items-center gap-3 rounded-xl px-3 py-2 text-xs text-[#FF6B4A] hover:bg-[#E45231]/10 cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Sign Out</span>}
-          </button>
-        </div>
-      </aside>
+            <button
+              type="button"
+              onClick={() => {
+                logoutSession()
+                navigate('/login')
+              }}
+              className={cn(
+                'w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-rose-500 hover:bg-rose-500/10 cursor-pointer transition-colors',
+                collapsed && 'justify-center px-0'
+              )}
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              {!collapsed && <span>Sign Out</span>}
+            </button>
+          </div>
+        </aside>
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar */}
+      <div
+        className={cn(
+          'flex-1 flex flex-col min-w-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          !hideSidebar && (collapsed ? 'lg:pl-[74px]' : 'lg:pl-[244px]')
+        )}
+      >
+        {/* Clean Minimal Top Bar */}
         <header
           className={cn(
-            'sticky top-0 z-30 border-b px-4 sm:px-6 py-3 flex items-center justify-between gap-3 backdrop-blur-xl',
-            light ? 'bg-white/90 border-slate-200' : 'bg-[#091229]/90 border-white/10'
+            'sticky top-0 z-30 h-14 sm:h-16 border-b px-3.5 sm:px-6 flex items-center justify-between gap-2.5 backdrop-blur-xl',
+            light
+              ? 'bg-[#e9e7e2]/88 border-[#1c1b1f]/[0.08]'
+              : 'bg-[#0d0c0f]/82 border-white/[0.06]'
           )}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenu(true)}
-              className="lg:hidden rounded-lg p-2 border border-current/15 cursor-pointer"
+              className={cn(
+                'lg:hidden rounded-xl p-2 border cursor-pointer shrink-0',
+                light ? 'border-[#1c1b1f]/15 bg-[#f3f1ec] text-[#1c1b1f]' : 'border-white/[0.1] bg-white/[0.04] text-zinc-200'
+              )}
               aria-label="Open navigation"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="hidden sm:flex items-center gap-2 text-xs">
-              <span className="px-2 py-0.5 rounded-full bg-[#E85432]/15 text-[#E85432] font-bold">THANAFUS 7.0</span>
-              <span className="opacity-50">/</span>
-              <span className="font-semibold text-[#1D9FD8]">{ROLE_LABELS[role].title}</span>
+            <div className="flex items-center gap-2 text-xs min-w-0">
+              <span
+                className={cn(
+                  'hidden sm:inline font-medium',
+                  light ? 'text-[#6c6970]' : 'text-zinc-400'
+                )}
+              >
+                {ROLE_LABELS[role].title}
+              </span>
+              {currentNav && (
+                <>
+                  <span className={cn('hidden sm:inline opacity-40')}>/</span>
+                  <span className={cn('font-semibold truncate text-sm sm:text-xs', light ? 'text-[#1c1b1f]' : 'text-[#f4f3f6]')}>
+                    {currentNav.label}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="hidden md:inline-flex items-center gap-2 rounded-xl border border-current/15 px-3 py-1.5 text-xs opacity-75 hover:opacity-100 cursor-pointer"
+              className={cn(
+                'hidden md:inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition cursor-pointer',
+                light
+                  ? 'border-[#1c1b1f]/12 bg-[#f3f1ec] text-[#5a585e] hover:text-[#1c1b1f]'
+                  : 'border-white/[0.09] bg-white/[0.04] text-zinc-400 hover:text-zinc-100'
+              )}
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Quick Jump</span>
-              <kbd className="inline-flex items-center gap-0.5 rounded bg-current/10 px-1.5 py-0.5 text-[10px]">
+              <span>Search...</span>
+              <kbd
+                className={cn(
+                  'ml-1 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px]',
+                  light ? 'bg-[#e3e0d9] text-[#5a585e]' : 'bg-white/[0.08] text-zinc-400'
+                )}
+              >
                 <Command className="w-2.5 h-2.5" />K
               </kbd>
             </button>
@@ -307,10 +443,10 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
                   navigate(ROLE_LABELS[next].home)
                 }}
                 ariaLabel="Switch Role"
-                className="w-44"
+                className="w-32 sm:w-40"
                 options={Object.entries(ROLE_LABELS).map(([k, v]) => ({
                   value: k,
-                  label: `Role: ${v.title}`,
+                  label: v.title,
                 }))}
               />
             ) : (
@@ -320,7 +456,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
                   logoutSession()
                   navigate('/login')
                 }}
-                className="rounded-xl border border-[#E45231]/40 bg-[#E45231]/10 hover:bg-[#E45231]/20 px-3 py-1.5 text-xs font-bold text-[#FF6B4A] cursor-pointer transition"
+                className="rounded-full border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-500 cursor-pointer transition"
               >
                 Sign Out
               </button>
@@ -329,34 +465,46 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
             <button
               type="button"
               onClick={() => setNotifOpen(true)}
-              className="relative rounded-xl border border-current/15 p-2 hover:bg-current/5 cursor-pointer"
+              className={cn(
+                'relative rounded-full border p-2 cursor-pointer transition',
+                light
+                  ? 'border-[#1c1b1f]/12 bg-[#f3f1ec] text-[#454349] hover:bg-[#e7e4dc]'
+                  : 'border-white/[0.09] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]'
+              )}
               aria-label="Notifications"
             >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#AD6246]" />
+              <Bell className="w-3.5 h-3.5" />
+              {announcements.length > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#C9A7F5]" />
+              )}
             </button>
 
             <button
               type="button"
               onClick={() => setDashboardTheme(light ? 'dark' : 'light')}
-              className="rounded-xl border border-current/15 p-2 hover:bg-current/5 cursor-pointer"
+              className={cn(
+                'rounded-full border p-2 cursor-pointer transition',
+                light
+                  ? 'border-[#1c1b1f]/12 bg-[#f3f1ec] text-[#454349] hover:bg-[#e7e4dc]'
+                  : 'border-white/[0.09] bg-white/[0.04] text-[#FCE08B] hover:bg-white/[0.08]'
+              )}
               aria-label="Toggle dashboard theme"
-              title="Toggle Light / Dark Dashboard"
+              title="Toggle Soft Light / Dark"
             >
-              {light ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-[#D3AE72]" />}
+              {light ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-w-0">
           <SyncNotice light={light} />
           <AnimatePresence mode="wait">
             <motion.div
               key={pathname}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             >
               <Outlet context={{ light }} />
             </motion.div>
@@ -364,49 +512,147 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
         </main>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenu && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/60" onClick={() => setMobileMenu(false)} />
-          <div className={cn('relative z-10 w-72 p-4 flex flex-col h-full', light ? 'bg-[#FAF7F0]' : 'bg-[#162622]')}>
-            <div className="flex items-center justify-between pb-4 border-b border-current/10">
-              <span className="font-display font-bold tracking-widest">THANAFUS</span>
-              <button type="button" onClick={() => setMobileMenu(false)} className="p-1.5 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex-1 py-4 space-y-1 overflow-y-auto sidebar-scroll">
-              {navItems.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileMenu(false)}
-                  className={cn(
-                    'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm',
-                    pathname === item.to ? 'bg-[#D3AE72] text-[#101C19] font-semibold' : 'hover:bg-current/5'
-                  )}
-                >
-                  <item.icon className="w-4 h-4" />
-                  <span>{item.label}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
+      {/* Thumb-Friendly Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className={cn(
+          'lg:hidden fixed bottom-0 inset-x-0 z-30 border-t px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl',
+          light
+            ? 'bg-[#efede8]/95 border-[#1c1b1f]/[0.1]'
+            : 'bg-[#121116]/95 border-white/[0.08]'
+        )}
+      >
+        <div className="flex items-center justify-around gap-1">
+          {bottomTabs.map((tab) => {
+            const active = pathname === tab.to
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                className={cn(
+                  'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-semibold transition',
+                  active
+                    ? 'tf-gradient-pill shadow-xs'
+                    : light
+                      ? 'text-[#626066]'
+                      : 'text-zinc-400'
+                )}
+              >
+                <tab.icon className="w-4 h-4" />
+                <span className="truncate max-w-[68px]">{tab.label}</span>
+              </Link>
+            )
+          })}
+          {!hideSidebar && (
+            <button
+              type="button"
+              onClick={() => setMobileMenu(true)}
+              className={cn(
+                'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-semibold cursor-pointer',
+                light ? 'text-[#626066]' : 'text-zinc-400'
+              )}
+            >
+              <Menu className="w-4 h-4" />
+              <span>More</span>
+            </button>
+          )}
         </div>
-      )}
+      </nav>
+
+      {/* Mobile Full Drawer */}
+      <AnimatePresence>
+        {mobileMenu && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+              onClick={() => setMobileMenu(false)}
+            />
+            <motion.div
+              initial={{ x: -290 }}
+              animate={{ x: 0 }}
+              exit={{ x: -290 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+              className={cn(
+                'relative z-10 w-72 max-w-[85vw] p-4 flex flex-col h-full border-r',
+                light ? 'bg-[#efede8] border-[#1c1b1f]/10 text-[#1c1b1f]' : 'bg-[#121116] border-white/[0.08] text-[#f4f3f6]'
+              )}
+            >
+              <div className={cn('flex items-center justify-between pb-3 border-b', light ? 'border-[#1c1b1f]/10' : 'border-white/[0.08]')}>
+                <ThanafusLogo size="sm" />
+                <button type="button" onClick={() => setMobileMenu(false)} className="p-1.5 rounded-lg hover:bg-current/10 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 py-4 space-y-4 overflow-y-auto sidebar-scroll">
+                {navGroups.map((group) => (
+                  <div key={group.section || 'default'} className="space-y-0.5">
+                    {group.section && (
+                      <p className={cn('px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider', light ? 'text-[#7c797f]' : 'text-zinc-500')}>
+                        {group.section}
+                      </p>
+                    )}
+                    {group.items.map((item) => {
+                      const active = pathname === item.to
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setMobileMenu(false)}
+                          className={cn(
+                            'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13px] font-medium transition',
+                            active
+                              ? 'tf-gradient-pill font-semibold'
+                              : light
+                                ? 'text-[#525057] hover:bg-[#e3e0d9]'
+                                : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'
+                          )}
+                        >
+                          <item.icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenu(false)
+                  logoutSession()
+                  navigate('/login')
+                }}
+                className="mt-2 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Command Palette */}
-      <Modal open={cmdOpen} onClose={() => setCmdOpen(false)} title="Command Palette" subtitle="Quickly jump to any module in this role" light={light}>
+      <Modal open={cmdOpen} onClose={() => setCmdOpen(false)} title="Quick Jump" subtitle="Navigate to any dashboard page" light={light}>
         <div className="space-y-3">
-          <input
-            type="text"
-            autoFocus
-            value={cmdQuery}
-            onChange={(e) => setCmdQuery(e.target.value)}
-            placeholder="Type a module name..."
-            className="w-full rounded-xl border border-current/20 bg-transparent px-4 py-2.5 text-sm outline-none"
-          />
-          <div className="space-y-1 max-h-64 overflow-y-auto">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+            <input
+              type="text"
+              autoFocus
+              value={cmdQuery}
+              onChange={(e) => setCmdQuery(e.target.value)}
+              placeholder="Search pages..."
+              className={cn(
+                'w-full rounded-xl border pl-9 pr-4 py-2.5 text-sm outline-none',
+                light ? 'border-[#1c1b1f]/15 bg-[#e6e4df]' : 'border-white/[0.1] bg-white/[0.04]'
+              )}
+            />
+          </div>
+          <div className="space-y-0.5 max-h-64 overflow-y-auto">
             {filteredCmd.map((item) => (
               <button
                 key={item.to}
@@ -416,10 +662,16 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
                   setCmdOpen(false)
                   setCmdQuery('')
                 }}
-                className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-[#D3AE72]/15 text-left cursor-pointer"
+                className={cn(
+                  'w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm text-left cursor-pointer transition',
+                  light ? 'hover:bg-[#e3e0d9]' : 'hover:bg-white/[0.06]'
+                )}
               >
-                <item.icon className="w-4 h-4 text-[#D3AE72]" />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-2.5">
+                  <item.icon className="w-4 h-4 text-[#A58DF5]" />
+                  <span>{item.label}</span>
+                </span>
+                {item.section && <span className="text-[11px] opacity-50">{item.section}</span>}
               </button>
             ))}
           </div>
@@ -427,56 +679,65 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
       </Modal>
 
       {/* Notification Center */}
-      <Modal open={notifOpen} onClose={() => setNotifOpen(false)} title="Notification Center" subtitle="Demo festival broadcasts & alerts" light={light}>
-        <div className="space-y-3">
-          {announcements.map((a) => (
-            <div key={a.id} className="rounded-xl border border-current/15 p-4">
-              <div className="flex items-center justify-between text-xs opacity-65">
-                <span>Audience: {a.audience}</span>
-                <span>{a.createdAt}</span>
+      <Modal open={notifOpen} onClose={() => setNotifOpen(false)} title="Announcements" subtitle="Festival broadcasts and alerts" light={light}>
+        <div className="space-y-2.5">
+          {announcements.length === 0 ? (
+            <p className="text-xs opacity-60 py-6 text-center">No announcements right now.</p>
+          ) : (
+            announcements.map((a) => (
+              <div
+                key={a.id}
+                className={cn(
+                  'rounded-2xl border p-4',
+                  light ? 'border-[#1c1b1f]/10 bg-[#e9e7e2]' : 'border-white/[0.07] bg-white/[0.03]'
+                )}
+              >
+                <div className="flex items-center justify-between text-[11px] opacity-60">
+                  <span className="capitalize">{a.audience}</span>
+                  <span>{a.createdAt}</span>
+                </div>
+                <p className="font-semibold text-sm mt-1">{a.title}</p>
+                <p className="text-xs opacity-75 mt-1">{a.message}</p>
               </div>
-              <p className="font-semibold text-sm mt-1">{a.title}</p>
-              <p className="text-xs opacity-80 mt-1">{a.message}</p>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </Modal>
 
-      {/* Floating WhatsApp Support Popup (Bottom-Right on all dashboards) */}
-      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
+      {/* Floating WhatsApp Support Popup (lifts above bottom nav on phones!) */}
+      <div className="fixed bottom-20 right-3.5 lg:bottom-5 lg:right-5 z-40 flex flex-col items-end gap-2">
         <AnimatePresence>
           {supportOpen && (
             <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.96 }}
+              initial={{ opacity: 0, y: 8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.96 }}
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               className={cn(
-                'w-72 rounded-2xl border p-4 shadow-2xl space-y-3',
+                'w-72 max-w-[calc(100vw-2rem)] rounded-3xl border p-4 shadow-2xl space-y-3',
                 light
-                  ? 'bg-white border-slate-200 text-slate-900'
-                  : 'bg-[#0B1430]/95 border-[#38BDF8]/30 text-white backdrop-blur-xl'
+                  ? 'bg-[#f3f1ec]/98 border-[#1c1b1f]/15 text-[#1c1b1f] backdrop-blur-xl'
+                  : 'bg-[#1a181f]/98 border-white/[0.12] text-[#f4f3f6] backdrop-blur-xl'
               )}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#38BDF8]">
+                  <p className={cn('text-xs font-semibold', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')}>
                     WhatsApp Support
                   </p>
-                  <p className="text-[11px] opacity-80 mt-0.5">
-                    Please contact via WhatsApp only.
-                  </p>
+                  <p className="text-[11px] opacity-70 mt-0.5">Please contact via WhatsApp only.</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSupportOpen(false)}
-                  className="rounded-lg p-1 opacity-60 hover:opacity-100 cursor-pointer"
+                  className="rounded-lg p-1 opacity-55 hover:opacity-100 cursor-pointer"
                   aria-label="Close support"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {[
                   { label: '+91 86067 06078', href: 'https://wa.me/918606706078' },
                   { label: '+91 94462 95324', href: 'https://wa.me/919446295324' },
@@ -487,18 +748,18 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(
-                      'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold transition',
+                      'flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs font-semibold transition',
                       light
-                        ? 'border-[#25A6CD]/40 bg-[#25A6CD]/10 text-[#090D1F] hover:bg-[#25A6CD]/20'
-                        : 'border-[#38BDF8]/30 bg-[#33359B]/25 text-white hover:bg-[#33359B]/45'
+                        ? 'border-[#1c1b1f]/10 bg-[#e9e7e2] text-[#1c1b1f] hover:border-[#8f6ef5]/50'
+                        : 'border-white/[0.08] bg-white/[0.04] text-[#f4f3f6] hover:border-[#C9A7F5]/40'
                     )}
                   >
                     <span className="inline-flex items-center gap-2 font-mono">
-                      <MessageCircle className="w-4 h-4 text-[#F4A629]" />
+                      <MessageCircle className={cn('w-3.5 h-3.5', light ? 'text-[#6c4ed9]' : 'text-[#FCE08B]')} />
                       {item.label}
                     </span>
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#38BDF8]">
-                      WhatsApp →
+                    <span className={cn('text-[10px] font-semibold', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')}>
+                      Chat →
                     </span>
                   </a>
                 ))}
@@ -507,15 +768,17 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
           )}
         </AnimatePresence>
 
-        <button
+        <motion.button
           type="button"
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.96 }}
           onClick={() => setSupportOpen((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#33359B] via-[#25A6CD] to-[#F4A629] hover:brightness-110 text-white px-4 py-2.5 text-xs font-extrabold shadow-xl border border-white/15 cursor-pointer transition"
+          className="inline-flex items-center gap-2 rounded-full tf-gradient-pill px-3.5 py-2 text-xs font-bold shadow-lg cursor-pointer transition"
           aria-label="Open WhatsApp Support"
         >
-          <MessageCircle className="w-4 h-4" />
-          <span>Support</span>
-        </button>
+          <MessageCircle className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Support</span>
+        </motion.button>
       </div>
     </div>
   )
