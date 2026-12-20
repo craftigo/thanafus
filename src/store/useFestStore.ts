@@ -80,8 +80,10 @@ function pushCollegeRoster(
 ): void {
   if (session.authenticatedRole !== 'college_leader') return
   const roster = participants.filter((p) => p.collegeId === session.currentCollegeId)
-  if (roster.length === 0) return
-  void syncCollegeParticipants(roster, [...loadDeletedIds('participants')])
+  const removed = [...loadDeletedIds('participants')]
+  // An empty roster is still worth sending when the college deleted its last student.
+  if (roster.length === 0 && removed.length === 0) return
+  void syncCollegeParticipants(roster, removed)
 }
 
 export interface ScheduleConflict {
