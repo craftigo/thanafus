@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { entryQuotaOf } from '@/utils/entryQuota'
 import { RosterRescue } from '@/components/leader/RosterRescue'
+import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
@@ -355,6 +356,7 @@ export const LeaderParticipantsPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
   const addParticipant = useFestStore((s) => s.addParticipant)
   const deleteParticipant = useFestStore((s) => s.deleteParticipant)
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null)
   const showToast = useFestStore((s) => s.showToast)
 
   const [openAdd, setOpenAdd] = useState(false)
@@ -656,6 +658,11 @@ export const LeaderParticipantsPage: React.FC = () => {
                   <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
                     {p.chestNumber}
                   </span>
+                  {p.codeLetter ? (
+                    <span className="rounded-lg border border-[#F4A629]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                      Code {p.codeLetter}
+                    </span>
+                  ) : null}
                   <span className="text-[11px] opacity-60">
                     {categoryLabelFor(p.ageCategory)}
                     {p.dob ? ` (born ${p.dob})` : ''} • {p.gender}
@@ -675,7 +682,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => deleteParticipant(p.id)}
+                  onClick={() => setPendingDelete({ id: p.id, name: p.fullName })}
                   className="rounded-xl p-1.5 text-[#FF6B4A] transition hover:bg-[#FF6B4A]/10 cursor-pointer"
                   aria-label={`Delete ${p.fullName}`}
                 >
@@ -686,6 +693,20 @@ export const LeaderParticipantsPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <ConfirmDelete
+        open={Boolean(pendingDelete)}
+        title="Delete this student?"
+        what={pendingDelete ? `${pendingDelete.name} will be removed from the roster.` : ''}
+        detail="Their entries stay as they are; only this student record goes."
+        confirmLabel="Delete student"
+        light={light}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deleteParticipant(pendingDelete.id)
+          setPendingDelete(null)
+        }}
+      />
 
       <Modal
         open={openAdd}

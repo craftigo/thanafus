@@ -81,8 +81,10 @@ function pushCollegeRoster(
 ): void {
   if (session.authenticatedRole !== 'college_leader') return
   const roster = participants.filter((p) => p.collegeId === session.currentCollegeId)
-  if (roster.length === 0) return
-  void syncCollegeParticipants(roster, [...loadDeletedIds('participants')])
+  const removed = [...loadDeletedIds('participants')]
+  // An empty roster is still worth sending when the college deleted its last student.
+  if (roster.length === 0 && removed.length === 0) return
+  void syncCollegeParticipants(roster, removed)
 }
 
 export interface ScheduleConflict {
@@ -551,6 +553,21 @@ export const useFestStore = create<FestState>()(
 
       addParticipant: (input) => {
         const state = get()
+        // One code per student, unique inside the college, so two people never share one.
+        const collegeCodes = new Set([
+          ...state.participants
+            .filter((p) => p.collegeId === input.collegeId)
+            .map((p) => (p.codeLetter || '').trim().toUpperCase())
+            .filter(Boolean),
+          // Codes already on this college's entries are never handed to a new student.
+          ...state.registrations
+            .filter((r) => r.collegeId === input.collegeId)
+            .map((r) => (r.codeLetter || '').trim().toUpperCase())
+            .filter(Boolean),
+        ])
+        let studentCodeNumber = 11
+        while (collegeCodes.has(`T${String(studentCodeNumber).padStart(2, '0')}`)) studentCodeNumber += 1
+        const studentCode = `T${String(studentCodeNumber).padStart(2, '0')}`
         const nextNum = 101 + state.participants.length
         const parts = input.fullName.trim().split(/\s+/)
         const avatarSeed = `${parts[0]?.[0] ?? 'T'}${parts[1]?.[0] ?? 'H'}`.toUpperCase()
@@ -561,6 +578,7 @@ export const useFestStore = create<FestState>()(
           chestNumber: customChest || `TF-${nextNum}`,
           avatarSeed,
           individualPoints: 0,
+          codeLetter: input.codeLetter || studentCode,
         }
         const nextParticipants = [created, ...state.participants]
         set({
@@ -723,8 +741,20 @@ export const useFestStore = create<FestState>()(
           state.participants,
           state.registrations,
         )
-        const codeLetter =
-          reusedCode ?? `${event.code.slice(0, 1)}${String(state.registrations.length + 11).padStart(2, '0')}`
+        // The code belongs to the student. Their first entry takes the code the
+        // student already holds, so every later entry by that student carries it too;
+        // a student added before codes existed falls back to the next free code.
+        const captain = state.participants.find((p) => p.id === (reg.captainId ?? reg.participantIds[0]))
+        const ownCode = captain?.codeLetter?.trim().toUpperCase() || null
+        const initial = event.code.slice(0, 1)
+        const takenCodes = new Set(
+          state.registrations
+            .filter((r) => r.collegeId === reg.collegeId)
+            .map((r) => (r.codeLetter || '').trim().toUpperCase()),
+        )
+        let codeNumber = 11
+        while (takenCodes.has(`${initial}${String(codeNumber).padStart(2, '0')}`)) codeNumber += 1
+        const codeLetter = reusedCode ?? ownCode ?? `${initial}${String(codeNumber).padStart(2, '0')}`
         // The names travel with the entry itself, so the admin can read who it is
         // even on a device that has never held this college's roster.
         const participantsOnEntry = reg.participantIds

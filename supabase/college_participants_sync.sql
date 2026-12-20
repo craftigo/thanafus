@@ -63,6 +63,7 @@ begin
            'bonafideUploaded', coalesce((p ->> 'bonafideUploaded')::boolean, false),
            'checkedIn', coalesce((p ->> 'checkedIn')::boolean, false),
            'avatarSeed', p ->> 'avatarSeed',
+           'codeLetter', p ->> 'codeLetter',
            'individualPoints', coalesce((p ->> 'individualPoints')::numeric, 0)
          )), '[]'::jsonb)
     into v_incoming

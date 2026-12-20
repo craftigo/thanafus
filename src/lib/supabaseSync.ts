@@ -116,7 +116,8 @@ export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
 
 export async function pushRemoteFestState(
   payload: SyncableFestData,
-  updatedAt = Date.now()
+  updatedAt = Date.now(),
+  allowRetry = true,
 ): Promise<boolean> {
   if (!supabase || tableMissing) return false
   if (!(await hasSession())) return false
@@ -132,8 +133,20 @@ export async function pushRemoteFestState(
       console.warn('[Supabase] pushRemoteFestState failed:', error)
       return false
     }
-    const result = data as { ok?: boolean; reason?: string } | null
-    if (!result?.ok) return false
+    const result = data as { ok?: boolean; reason?: string; clearedAt?: string } | null
+    if (!result?.ok) {
+      // A clear made in the database (not from this browser) refuses every push from a
+      // browser whose last push is older than it, and that browser could never catch up.
+      // Take the clear's own stamp, then try once more with the copy it already holds.
+      if (allowRetry && result?.reason === 'stale' && result.clearedAt) {
+        const cleared = Date.parse(result.clearedAt)
+        if (!Number.isNaN(cleared)) {
+          writeStoredTime(LAST_PUSH_KEY, cleared + 1000)
+          return pushRemoteFestState(payload, updatedAt, false)
+        }
+      }
+      return false
+    }
     writeStoredTime(LAST_PUSH_KEY, updatedAt)
     return true
   } catch (err) {

@@ -133,7 +133,8 @@ export async function syncCollegeParticipants(
   removed: string[] = [],
 ): Promise<boolean> {
   if (!supabase || !isSupabaseConfigured) return false
-  if (!Array.isArray(participants) || participants.length === 0) return false
+  if (!Array.isArray(participants)) return false
+  if (participants.length === 0 && removed.length === 0) return false
   try {
     const { error } = await supabase.rpc('sync_college_participants', {
       p_participants: participants,
