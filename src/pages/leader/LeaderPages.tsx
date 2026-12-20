@@ -627,6 +627,11 @@ export const LeaderParticipantsPage: React.FC = () => {
                   <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
                     {p.chestNumber}
                   </span>
+                  {p.codeLetter ? (
+                    <span className="rounded-lg border border-[#F4A629]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                      Code {p.codeLetter}
+                    </span>
+                  ) : null}
                   <span className="text-[11px] opacity-60">
                     {categoryLabelFor(p.ageCategory)}
                     {p.dob ? ` (born ${p.dob})` : ''} • {p.gender}
