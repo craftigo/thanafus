@@ -23,19 +23,26 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
     if (!isSupabaseConfigured) return
     let alive = true
 
-    const check = () => {
-      hasSupabaseSession().then((ok) => {
-        if (!alive) return
-        setConnected(ok)
-        if (ok) {
-          setDismissed(false)
-          try {
-            window.sessionStorage.removeItem(DISMISS_KEY)
-          } catch {
-            // ignore
-          }
+    const check = async () => {
+      let ok = await hasSupabaseSession()
+      if (!ok && supabase) {
+        try {
+          const { data } = await supabase.auth.refreshSession()
+          ok = Boolean(data.session)
+        } catch {
+          ok = false
         }
-      })
+      }
+      if (!alive) return
+      setConnected(ok)
+      if (ok) {
+        setDismissed(false)
+        try {
+          window.sessionStorage.removeItem(DISMISS_KEY)
+        } catch {
+          // ignore
+        }
+      }
     }
 
     check()
