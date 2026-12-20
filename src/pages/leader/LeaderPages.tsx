@@ -1666,7 +1666,7 @@ export const LeaderEntriesPage: React.FC = () => {
 
       {myRegs.length === 0 && (
         <div className="rounded-2xl border border-current/15 px-4 py-3 space-y-1">
-          <p className="text-sm font-semibold">No entries saved in this browser yet.</p>
+          <p className="text-sm font-semibold">No entries yet.</p>
           <p className="text-xs opacity-70">
             Entries are saved to the shared database, so they show up on any phone or browser once you sign in.
           </p>
