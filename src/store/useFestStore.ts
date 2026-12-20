@@ -719,12 +719,12 @@ export const useFestStore = create<FestState>()(
           state.participants,
           state.registrations,
         )
-        // A code has to mean one entry inside its event. Counting the whole list gave
-        // two colleges the same letter in the same event, so take the next free one.
+        // The code belongs to the entry and must be unique inside the college, across
+        // all of that college's entries. Two colleges may share a letter in one event.
         const initial = event.code.slice(0, 1)
         const takenCodes = new Set(
           state.registrations
-            .filter((r) => r.eventId === reg.eventId)
+            .filter((r) => r.collegeId === reg.collegeId)
             .map((r) => (r.codeLetter || '').trim().toUpperCase()),
         )
         let codeNumber = 11
