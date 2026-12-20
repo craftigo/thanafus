@@ -1939,6 +1939,14 @@ function extractSyncPayload(state: FestState): SyncableFestData {
   }
 }
 
+/** The row was cleared after this browser's copy was made: drop that copy for good. */
+function adoptRemoteClear(clearedMs: number): void {
+  writeStoredTime(CLEARED_AT_KEY, clearedMs)
+  const state = useFestStore.getState()
+  if (state.registrations.length === 0 && state.participants.length === 0 && state.scores.length === 0) return
+  useFestStore.setState((prev) => ({ ...prev, registrations: [], participants: [], scores: [] }))
+}
+
 function mergeCollegesWithSeeds(list: College[]): College[] {
   return rankCollegesInGateways(
     list.map((col) => {
@@ -2027,6 +2035,9 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
     if (useFestStore.getState().authenticatedRole === 'college_leader') {
       const snapshot = await fetchLeaderSnapshot()
       if (snapshot) {
+        // Remember which clear this copy is built from, so a later write can prove it is
+        // not a copy from before that clear.
+        if (snapshot.clearedAt) adoptRemoteClear(snapshot.clearedAt)
         // The shared row replaces this browser's roster. Keep a safety copy first, so a
         // college that built its roster before the upload existed can still send it.
         saveRosterBackup(
@@ -2070,6 +2081,9 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
     if (myGen !== syncGeneration) return
     if (syncTimer !== null || isPushingToRemote) return
 
+    // A clear recorded in the row outranks anything this browser still holds.
+    if (remote?.clearedAt) adoptRemoteClear(remote.clearedAt)
+
     const fetchErr = getLastRemoteSyncError()
     if (!remote && fetchErr) {
       if (force) {
@@ -2089,11 +2103,14 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       ((remote?.scores as unknown[] | undefined)?.length ?? 0) > 0
 
     if (!remote || (!remoteHasData && localHasData)) {
+      // Never re-publish a copy that was made before the row's last clear.
+      if (!canRescueLocalEntries(remote?.clearedAt)) return
       const ts = Date.now()
       isPushingToRemote = true
-      const ok = await pushRemoteFestState(extractSyncPayload(local), ts)
+      const pushed = await pushRemoteFestState(extractSyncPayload(local), ts)
       isPushingToRemote = false
-      if (ok) lastRemoteUpdatedAt = ts
+      if (pushed.ok) lastRemoteUpdatedAt = ts
+      else if (pushed.reason === 'cleared' && pushed.clearedAt) adoptRemoteClear(pushed.clearedAt)
       return
     }
     if (!force && remote.updatedAt && remote.updatedAt <= lastRemoteUpdatedAt && (remoteHasData === localHasData)) return
@@ -2178,9 +2195,11 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
     if (rescuedCount > 0) {
       const ts = Date.now()
       isPushingToRemote = true
-      published = await pushRemoteFestState(extractSyncPayload(useFestStore.getState()), ts)
+      const pushed = await pushRemoteFestState(extractSyncPayload(useFestStore.getState()), ts)
       isPushingToRemote = false
-      if (published) lastRemoteUpdatedAt = ts
+      published = pushed.ok
+      if (pushed.ok) lastRemoteUpdatedAt = ts
+      else if (pushed.reason === 'cleared' && pushed.clearedAt) adoptRemoteClear(pushed.clearedAt)
     }
     if (published) {
       // Remember what the row now holds so a later deletion elsewhere is not undone here.
@@ -2224,8 +2243,9 @@ useFestStore.subscribe((state, prevState) => {
     syncTimer = null
     const ts = Date.now()
     isPushingToRemote = true
-    const ok = await pushRemoteFestState(extractSyncPayload(useFestStore.getState()), ts)
+    const pushed = await pushRemoteFestState(extractSyncPayload(useFestStore.getState()), ts)
     isPushingToRemote = false
-    if (ok) lastRemoteUpdatedAt = ts
+    if (pushed.ok) lastRemoteUpdatedAt = ts
+    else if (pushed.reason === 'cleared' && pushed.clearedAt) adoptRemoteClear(pushed.clearedAt)
   }, 600)
 })

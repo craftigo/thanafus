@@ -10,7 +10,34 @@ drop policy if exists "Admin insert fest_state" on public.fest_state;
 drop policy if exists "Admin update fest_state" on public.fest_state;
 revoke insert, update on public.fest_state from authenticated;
 
-create or replace function public.save_state(p_payload jsonb, p_client_last_push timestamptz)
+-- True when the caller's copy was made before the row's last clear.
+create or replace function public.client_is_pre_clear(p_client_cleared_at timestamptz)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((
+    select f.cleared_at is not null
+       and (p_client_cleared_at is null or p_client_cleared_at < f.cleared_at - interval '1 second')
+      from public.fest_state f
+     where f.id = 'main'
+  ), false);
+$$;
+
+revoke all on function public.client_is_pre_clear(timestamptz) from public, anon;
+grant execute on function public.client_is_pre_clear(timestamptz) to authenticated;
+
+-- The guard is the caller's clear stamp, not its push time: a browser holding a board from
+-- before a clear sends the older stamp and is refused, however new its own timestamp looks.
+drop function if exists public.save_state(jsonb, timestamptz);
+
+create or replace function public.save_state(
+  p_payload jsonb,
+  p_client_last_push timestamptz,
+  p_client_cleared_at timestamptz
+)
 returns jsonb
 language plpgsql
 security definer
@@ -25,8 +52,14 @@ begin
 
   select cleared_at into v_cleared from public.fest_state where id = 'main';
 
-  -- One second of tolerance: the stamp carries microseconds, the client only milliseconds,
-  -- and a client that did the clearing must not be locked out by its own stamp.
+  -- A copy made before the last clear can never write its entries back.
+  if v_cleared is not null
+     and (p_client_cleared_at is null or p_client_cleared_at < v_cleared - interval '1 second') then
+    return jsonb_build_object('ok', false, 'reason', 'cleared', 'clearedAt', v_cleared);
+  end if;
+
+  -- Second net: one second of tolerance, because the stamp carries microseconds and the
+  -- client only milliseconds.
   if v_cleared is not null and (p_client_last_push is null or p_client_last_push < v_cleared - interval '1 second') then
     return jsonb_build_object('ok', false, 'reason', 'stale', 'clearedAt', v_cleared);
   end if;
@@ -40,7 +73,22 @@ begin
 end;
 $$;
 
+-- An older client that still calls the two-argument form gets no stamp, so it is refused
+-- whenever a clear exists and can never resurrect a pre-clear board.
+create or replace function public.save_state(p_payload jsonb, p_client_last_push timestamptz)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  return public.save_state(p_payload, p_client_last_push, null);
+end;
+$$;
+
+revoke all on function public.save_state(jsonb, timestamptz, timestamptz) from public, anon;
 revoke all on function public.save_state(jsonb, timestamptz) from public, anon;
+grant execute on function public.save_state(jsonb, timestamptz, timestamptz) to authenticated;
 grant execute on function public.save_state(jsonb, timestamptz) to authenticated;
 
 create or replace function public.clear_state(p_payload jsonb)
@@ -154,3 +202,51 @@ $$;
 
 revoke all on function public.leader_snapshot() from public, anon;
 grant execute on function public.leader_snapshot() to authenticated;
+
+
+-- A registration submitted by a browser whose copy predates the clear is refused too.
+drop function if exists public.submit_registration(jsonb);
+
+create or replace function public.submit_registration(
+  p_registration jsonb,
+  p_client_cleared_at timestamptz default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_college text;
+  v_registration jsonb;
+begin
+  v_college := public.current_college_id();
+  if v_college is null then
+    raise exception 'not a college account';
+  end if;
+  if public.client_is_pre_clear(p_client_cleared_at) then
+    raise exception 'this page is from before the last clear; reload before registering';
+  end if;
+  if coalesce(p_registration ->> 'collegeId', '') <> v_college then
+    raise exception 'registration does not belong to your college';
+  end if;
+
+  v_registration := p_registration || jsonb_build_object(
+    'id', coalesce(nullif(p_registration ->> 'id', ''), 'reg-' || gen_random_uuid()::text)
+  );
+
+  update public.fest_state
+     set data = jsonb_set(
+           data,
+           '{registrations}',
+           coalesce(data -> 'registrations', '[]'::jsonb) || jsonb_build_array(v_registration)
+         ),
+         updated_at = now()
+   where id = 'main';
+
+  return v_registration;
+end;
+$$;
+
+revoke all on function public.submit_registration(jsonb, timestamptz) from public, anon;
+grant execute on function public.submit_registration(jsonb, timestamptz) to authenticated;

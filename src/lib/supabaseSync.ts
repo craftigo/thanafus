@@ -1,5 +1,5 @@
 import { supabase } from '@/utils/supabase'
-import { LAST_PUSH_KEY, readStoredTime, writeStoredTime } from '@/lib/stateMerge'
+import { CLEARED_AT_KEY, LAST_PUSH_KEY, readStoredTime, writeStoredTime } from '@/lib/stateMerge'
 
 const STATE_ROW_ID = 'main'
 
@@ -60,7 +60,15 @@ export async function fetchLeaderSnapshot(): Promise<SyncableFestData | null> {
   try {
     const { data, error } = await supabase.rpc('leader_snapshot')
     if (error || !data || typeof data !== 'object') return null
-    const payload = data as SyncableFestData
+    const raw = data as SyncableFestData & { clearedAt?: unknown }
+    const payload = { ...raw } as SyncableFestData
+    const clearedRaw = raw.clearedAt
+    payload.clearedAt =
+      typeof clearedRaw === 'number'
+        ? clearedRaw
+        : typeof clearedRaw === 'string'
+          ? Date.parse(clearedRaw)
+          : undefined
     return Object.keys(payload).length > 0 ? payload : null
   } catch {
     return null
@@ -73,7 +81,15 @@ export async function fetchPublicSnapshot(): Promise<SyncableFestData | null> {
   try {
     const { data, error } = await supabase.rpc('public_snapshot')
     if (error || !data || typeof data !== 'object') return null
-    const payload = data as SyncableFestData
+    const raw = data as SyncableFestData & { clearedAt?: unknown }
+    const payload = { ...raw } as SyncableFestData
+    const clearedRaw = raw.clearedAt
+    payload.clearedAt =
+      typeof clearedRaw === 'number'
+        ? clearedRaw
+        : typeof clearedRaw === 'string'
+          ? Date.parse(clearedRaw)
+          : undefined
     return Object.keys(payload).length > 0 ? payload : null
   } catch {
     return null
@@ -114,44 +130,51 @@ export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
   }
 }
 
+export interface PushResult {
+  ok: boolean
+  /** 'cleared' means the shared row was cleared after this browser's copy was made. */
+  reason?: string
+  clearedAt?: number
+}
+
 export async function pushRemoteFestState(
   payload: SyncableFestData,
   updatedAt = Date.now(),
-  allowRetry = true,
-): Promise<boolean> {
-  if (!supabase || tableMissing) return false
-  if (!(await hasSession())) return false
+): Promise<PushResult> {
+  if (!supabase || tableMissing) return { ok: false }
+  if (!(await hasSession())) return { ok: false }
   try {
+    // The clear this browser's copy was built from. The server refuses a payload whose
+    // clear is older than the row's, so a browser holding a copy from before a clear can
+    // never write its entries back, however new its own timestamp looks.
+    const clearedStamp = readStoredTime(CLEARED_AT_KEY)
     const { data, error } = await supabase.rpc('save_state', {
       p_payload: { ...payload, updatedAt },
       p_client_last_push: new Date(readStoredTime(LAST_PUSH_KEY)).toISOString(),
+      p_client_cleared_at: clearedStamp ? new Date(clearedStamp).toISOString() : null,
     })
     if (error) {
       if (error.code === '42P01') {
         tableMissing = true
       }
       console.warn('[Supabase] pushRemoteFestState failed:', error)
-      return false
+      return { ok: false }
     }
     const result = data as { ok?: boolean; reason?: string; clearedAt?: string } | null
     if (!result?.ok) {
-      // A clear made in the database (not from this browser) refuses every push from a
-      // browser whose last push is older than it, and that browser could never catch up.
-      // Take the clear's own stamp, then try once more with the copy it already holds.
-      if (allowRetry && result?.reason === 'stale' && result.clearedAt) {
-        const cleared = Date.parse(result.clearedAt)
-        if (!Number.isNaN(cleared)) {
-          writeStoredTime(LAST_PUSH_KEY, cleared + 1000)
-          return pushRemoteFestState(payload, updatedAt, false)
-        }
+      // Never re-send a copy the row already refused: that is how an old board came back.
+      const cleared = result?.clearedAt ? Date.parse(result.clearedAt) : undefined
+      return {
+        ok: false,
+        reason: result?.reason,
+        clearedAt: cleared && !Number.isNaN(cleared) ? cleared : undefined,
       }
-      return false
     }
     writeStoredTime(LAST_PUSH_KEY, updatedAt)
-    return true
+    return { ok: true }
   } catch (err) {
     console.warn('[Supabase] pushRemoteFestState exception:', err)
-    return false
+    return { ok: false }
   }
 }
 

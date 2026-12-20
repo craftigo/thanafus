@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '@/utils/supabase'
+import { CLEARED_AT_KEY, readStoredTime } from '@/lib/stateMerge'
 
 /** The three account families all sign in through Supabase Auth; the local part of the
  *  address only namespaces them inside the project. */
@@ -103,6 +104,12 @@ export async function signInJudge(email: string, password: string): Promise<Sign
   }
 }
 
+/** The clear this browser's copy was built from, so the server can refuse stale writes. */
+function clearStampForWrites(): string | null {
+  const stamp = readStoredTime(CLEARED_AT_KEY)
+  return stamp ? new Date(stamp).toISOString() : null
+}
+
 export async function signOutSupabase(): Promise<void> {
   if (!supabase) return
   try {
@@ -116,7 +123,10 @@ export async function signOutSupabase(): Promise<void> {
 export async function submitRegistrationRemote(registration: unknown): Promise<boolean> {
   if (!supabase || !isSupabaseConfigured) return false
   try {
-    const { error } = await supabase.rpc('submit_registration', { p_registration: registration })
+    const { error } = await supabase.rpc('submit_registration', {
+      p_registration: registration,
+      p_client_cleared_at: clearStampForWrites(),
+    })
     return !error
   } catch {
     return false
@@ -139,6 +149,7 @@ export async function syncCollegeParticipants(
     const { error } = await supabase.rpc('sync_college_participants', {
       p_participants: participants,
       p_removed: removed,
+      p_client_cleared_at: clearStampForWrites(),
     })
     return !error
   } catch {
