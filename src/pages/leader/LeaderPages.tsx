@@ -384,6 +384,18 @@ export const LeaderParticipantsPage: React.FC = () => {
   const derivedCategory = categoryFromDob(dob)
   const derivedLabel = derivedCategory ? AGE_CATEGORY_LABELS[derivedCategory] : null
 
+  // A chest number is what a student signs in with and checks in by, so two students
+  // sharing one leaves the second unable to do either. Warn, but never block.
+  const chestClash = (() => {
+    const typed = memberId.trim().toUpperCase()
+    if (!typed) return null
+    return (
+      myRoster.find(
+        (p) => p.id !== editingId && p.chestNumber.trim().toUpperCase() === typed,
+      ) ?? null
+    )
+  })()
+
   const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]')
   const secondaryButton = cn(
     'inline-flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition cursor-pointer',
@@ -845,6 +857,17 @@ export const LeaderParticipantsPage: React.FC = () => {
                 className={cn(fieldInput, 'font-mono uppercase')}
               />
               <p className={helperText}>The CDIC number printed on the member's ID card.</p>
+              {chestClash && (
+                <div className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 px-3 py-2.5" role="alert">
+                  <p className="text-[11px] font-bold leading-relaxed text-[#F4A629]">
+                    {chestClash.chestNumber} is already used by {chestClash.fullName} on this college's roster.
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed opacity-75">
+                    If you save it again, two students share one chest number and the second one will not be able to
+                    sign in or check in. Use the number printed on this student's own ID card.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -963,6 +986,17 @@ export const LeaderParticipantsPage: React.FC = () => {
                 </div>
               </dl>
             </div>
+            {chestClash && (
+              <div className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 px-3 py-2.5" role="alert">
+                <p className="text-[11px] font-bold leading-relaxed text-[#F4A629]">
+                  {chestClash.chestNumber} is already used by {chestClash.fullName} on this college's roster.
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed opacity-75">
+                  Saving will leave two students with one chest number, and the second one will not be able to sign in
+                  or check in. Use Back to change the number.
+                </p>
+              </div>
+            )}
             <p className={helperText}>
               Nothing is saved until you press {editingId ? 'Save Member' : 'Add Member'}. Use Back to change anything.
             </p>
