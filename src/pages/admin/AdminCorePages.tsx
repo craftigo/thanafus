@@ -21,6 +21,7 @@ import {
   Clock,
   Download,
   FileDown,
+  Hash,
   KeyRound,
   Lock,
   Pencil,
@@ -37,6 +38,7 @@ import {
 } from 'lucide-react'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
+import { buildFestWideCodeLetterPlan } from '@/utils/participantCodes'
 import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
 import type { College, EventItem, EventSection, Participant, Registration } from '@/types'
 import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
@@ -1510,6 +1512,8 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [registrationsTab, setRegistrationsTab] = useState<'colleges' | 'programs'>('colleges')
   const [openProgramId, setOpenProgramId] = useState<string | null>(null)
   const [openStudentId, setOpenStudentId] = useState<string | null>(null)
+  const assignFestWideCodeLetters = useFestStore((s) => s.assignFestWideCodeLetters)
+  const [assignLettersOpen, setAssignLettersOpen] = useState(false)
   // Inside a college: Senior / Junior / General, by the program's own category.
   const [collegeCategoryFilter, setCollegeCategoryFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
   const [printOpen, setPrintOpen] = useState(false)
@@ -1697,6 +1701,17 @@ export const AdminRegistrationsPage: React.FC = () => {
     [registrations],
   )
   const registeredCount = colleges.filter((c) => registeredCollegeIds.has(c.id)).length
+  // What the fest-wide assignment would do, worked out before anything is written.
+  const codeLetterPlan = useMemo(
+    () => buildFestWideCodeLetterPlan(participants, colleges),
+    [participants, colleges],
+  )
+  const codeLetterPlanSummary = useMemo(() => {
+    const changed = codeLetterPlan.filter((row) => row.oldLetter && row.oldLetter !== row.newLetter).length
+    const firstTime = codeLetterPlan.filter((row) => !row.oldLetter).length
+    const unchanged = codeLetterPlan.length - changed - firstTime
+    return { total: codeLetterPlan.length, changed, firstTime, unchanged, last: codeLetterPlan[codeLetterPlan.length - 1]?.newLetter }
+  }, [codeLetterPlan])
   const pendingCount = colleges.length - registeredCount
   // Students registered is its own number: the roster total, and separately the
   // students who actually sit on an entry. Neither is the entry count.
@@ -2011,6 +2026,14 @@ export const AdminRegistrationsPage: React.FC = () => {
           >
             <RefreshCw className={cn('w-3.5 h-3.5', syncingRegs && 'animate-spin')} />
             {syncingRegs ? 'Syncing...' : 'Sync Live'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAssignLettersOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F4A629]/45 bg-[#F4A629]/10 px-3.5 py-2.5 text-xs font-semibold text-[#F4A629] hover:bg-[#F4A629]/20 cursor-pointer"
+          >
+            <Hash className="w-3.5 h-3.5" />
+            Assign code letters
           </button>
           <button
             type="button"
@@ -2815,6 +2838,74 @@ export const AdminRegistrationsPage: React.FC = () => {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {assignLettersOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true">
+          <div
+            className={cn(
+              'w-full max-w-md space-y-3 rounded-2xl border p-5',
+              light ? 'border-[#0D0D0D]/12 bg-white' : 'border-white/10 bg-[#131216]',
+            )}
+          >
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Assign code letters</p>
+            <p className="font-heading text-base font-extrabold">One series for the whole fest</p>
+            <p className="text-xs leading-relaxed opacity-75">
+              Every student is renumbered from HFZ001 upward: college by college, and by chest number inside a college.
+              A letter is used once in the whole fest — if one student has HFZ001, no other student anywhere has HFZ001.
+            </p>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {[
+                { label: 'Students', value: codeLetterPlanSummary.total },
+                { label: 'New letter', value: codeLetterPlanSummary.firstTime },
+                { label: 'Renumbered', value: codeLetterPlanSummary.changed },
+              ].map((box) => (
+                <div
+                  key={box.label}
+                  className={cn('rounded-xl border p-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}
+                >
+                  <p className="text-[9px] font-black uppercase tracking-[0.14em] opacity-55">{box.label}</p>
+                  <p className="mt-0.5 font-heading text-lg font-extrabold">{box.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <p className="rounded-xl border border-[#F4A629]/45 bg-[#F4A629]/10 px-3 py-2 text-[11px] leading-relaxed text-[#F4A629]">
+              {codeLetterPlanSummary.changed} student
+              {codeLetterPlanSummary.changed === 1 ? '' : 's'} already hold a letter and will be renumbered;{' '}
+              {codeLetterPlanSummary.firstTime} will get one for the first time
+              {codeLetterPlanSummary.last ? `, ending at ${codeLetterPlanSummary.last}` : ''}. Entries and scores follow
+              their student, and the whole roster is written in one go.
+            </p>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setAssignLettersOpen(false)}
+                className={cn(
+                  'rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer',
+                  light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                )}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const result = assignFestWideCodeLetters()
+                  setAssignLettersOpen(false)
+                  showToast(
+                    `Code letters assigned: ${result.total} students, ${result.changed} renumbered, ${result.firstTime} new`,
+                  )
+                }}
+                className="rounded-xl bg-[#F4A629] px-3.5 py-2 text-xs font-extrabold text-[#0D0D0D] cursor-pointer hover:brightness-105"
+              >
+                Assign letters
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

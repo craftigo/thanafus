@@ -1,4 +1,4 @@
-import type { Participant, Registration } from '@/types'
+import type { College, Participant, Registration } from '@/types'
 
 /** Names are compared trimmed, with collapsed spaces and ignoring case. */
 const normalizeName = (value: string): string => value.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -88,4 +88,46 @@ export const normalizeParticipantCodes = (
     return { ...reg, codeLetter: code }
   })
   return changed ? normalized : registrations
+}
+
+export interface CodeLetterPlanEntry {
+  participantId: string
+  collegeId: string
+  oldLetter: string
+  newLetter: string
+}
+
+/**
+ * One fest-wide series: HFZ001, HFZ002, HFZ003 ... handed out college by college, and
+ * inside a college by chest number ascending, so the print sheets stay grouped and no
+ * letter is ever used twice anywhere. This only plans; nothing is written until the admin
+ * runs it.
+ */
+export const buildFestWideCodeLetterPlan = (
+  participants: Participant[],
+  colleges: College[],
+): CodeLetterPlanEntry[] => {
+  const collegeOrder = new Map<string, number>()
+  ;[...colleges]
+    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }))
+    .forEach((college, index) => collegeOrder.set(college.id, index))
+
+  const sorted = [...participants].sort((a, b) => {
+    const orderA = collegeOrder.get(a.collegeId) ?? Number.MAX_SAFE_INTEGER
+    const orderB = collegeOrder.get(b.collegeId) ?? Number.MAX_SAFE_INTEGER
+    if (orderA !== orderB) return orderA - orderB
+    const chest = (a.chestNumber || '').localeCompare(b.chestNumber || '', undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    })
+    if (chest !== 0) return chest
+    return (a.fullName || '').localeCompare(b.fullName || '', undefined, { sensitivity: 'base' })
+  })
+
+  return sorted.map((person, index) => ({
+    participantId: person.id,
+    collegeId: person.collegeId,
+    oldLetter: (person.codeLetter ?? '').trim().toUpperCase(),
+    newLetter: `HFZ${String(index + 1).padStart(3, '0')}`,
+  }))
 }
