@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants } from '@/lib/supabaseAuth'
-import { CLEARED_AT_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
+import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
   DEFAULT_SCHEDULE_SETTINGS,
@@ -1765,6 +1765,10 @@ export const useFestStore = create<FestState>()(
       clearAllEventData: async () => {
         // One action for "wipe the fest": entries, people, scores and the paperwork around
         // them. Colleges, events, judges and the admin accounts are kept.
+        if (syncTimer) {
+          clearTimeout(syncTimer)
+          syncTimer = null
+        }
         const state = get()
         const next = {
           ...state,
@@ -1778,21 +1782,34 @@ export const useFestStore = create<FestState>()(
           schedule: [] as ScheduleSlot[],
           programs: [] as FestProgram[],
         }
-        writeStoredTime(CLEARED_AT_KEY, Date.now())
-        set({ ...next, toastMessage: 'All entries, participants and results cleared' })
         const ok = await clearRemoteFestState(extractSyncPayload(next))
         if (!ok) {
-          set({ toastMessage: 'Cleared on this device, but the shared row did not accept it. Reload and try again.' })
+          set({ toastMessage: 'Could not clear shared database — local data was kept safe.' })
+          return false
         }
-        return ok
+        isHydratingFromRemote = true
+        try {
+          lastRemoteCounts = { registrations: 0, participants: 0, scores: 0 }
+          set({ ...next, toastMessage: 'All entries, participants and results cleared' })
+        } finally {
+          isHydratingFromRemote = false
+        }
+        return true
       },
 
       resetDemoData: () => {
-        // A clear is a tombstone in its own column: every browser drops its local copy
-        // instead of pushing it back, and a stale tab cannot overwrite the stamp.
-        writeStoredTime(CLEARED_AT_KEY, Date.now())
-        localStorage.removeItem('thanafus-store-v2-official')
-        set({ ...getInitialState(), toastMessage: 'All data reset to official defaults' })
+        if (syncTimer) {
+          clearTimeout(syncTimer)
+          syncTimer = null
+        }
+        isHydratingFromRemote = true
+        try {
+          lastRemoteCounts = { registrations: 0, participants: 0, scores: 0 }
+          localStorage.removeItem('thanafus-store-v2-official')
+          set({ ...getInitialState(), toastMessage: 'All data reset to official defaults' })
+        } finally {
+          isHydratingFromRemote = false
+        }
         void clearRemoteFestState(extractSyncPayload(get()))
       },
     }),
@@ -1939,12 +1956,32 @@ function extractSyncPayload(state: FestState): SyncableFestData {
   }
 }
 
-/** The row was cleared after this browser's copy was made: drop that copy for good. */
-function adoptRemoteClear(clearedMs: number): void {
+let hasHydratedRemote = false
+let lastRemoteCounts = { registrations: 0, participants: 0, scores: 0 }
+
+/**
+ * Only drop local entries when the server genuinely recorded a NEWER clear
+ * AND the server itself is empty. Never wipe inside subscribe(), never wipe
+ * restored remote data, and never trigger a 600ms push of empty arrays.
+ */
+function adoptRemoteClear(clearedMs: number, remoteHasData = false): void {
+  const known = Math.max(readStoredTime(CLEARED_AT_KEY), readStoredTime(LAST_PUSH_KEY))
   writeStoredTime(CLEARED_AT_KEY, clearedMs)
+  if (remoteHasData) return
+  if (!clearedMs || clearedMs <= known + 1000) return
   const state = useFestStore.getState()
   if (state.registrations.length === 0 && state.participants.length === 0 && state.scores.length === 0) return
-  useFestStore.setState((prev) => ({ ...prev, registrations: [], participants: [], scores: [] }))
+  if (syncTimer) {
+    clearTimeout(syncTimer)
+    syncTimer = null
+  }
+  isHydratingFromRemote = true
+  try {
+    lastRemoteCounts = { registrations: 0, participants: 0, scores: 0 }
+    useFestStore.setState((prev) => ({ ...prev, registrations: [], participants: [], scores: [] }))
+  } finally {
+    isHydratingFromRemote = false
+  }
 }
 
 function mergeCollegesWithSeeds(list: College[]): College[] {
@@ -2034,10 +2071,13 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
     // A leader reads their own college's slice of the row, and never writes it.
     if (useFestStore.getState().authenticatedRole === 'college_leader') {
       const snapshot = await fetchLeaderSnapshot()
+      if (myGen !== syncGeneration) return
       if (snapshot) {
-        // Remember which clear this copy is built from, so a later write can prove it is
-        // not a copy from before that clear.
-        if (snapshot.clearedAt) adoptRemoteClear(snapshot.clearedAt)
+        const leaderHasRemoteData =
+          ((snapshot.participants as unknown[] | undefined)?.length ?? 0) > 0 ||
+          ((snapshot.registrations as unknown[] | undefined)?.length ?? 0) > 0 ||
+          ((snapshot.scores as unknown[] | undefined)?.length ?? 0) > 0
+        if (snapshot.clearedAt) adoptRemoteClear(snapshot.clearedAt, leaderHasRemoteData)
         // The shared row replaces this browser's roster. Keep a safety copy first, so a
         // college that built its roster before the upload existed can still send it.
         saveRosterBackup(
@@ -2077,12 +2117,14 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       return
     }
 
+    // Only super_admin reads and writes the full fest_state row. Judges never overwrite it.
+    if (useFestStore.getState().authenticatedRole !== 'super_admin') {
+      return
+    }
+
     const remote = await fetchRemoteFestState()
     if (myGen !== syncGeneration) return
     if (syncTimer !== null || isPushingToRemote) return
-
-    // A clear recorded in the row outranks anything this browser still holds.
-    if (remote?.clearedAt) adoptRemoteClear(remote.clearedAt)
 
     const fetchErr = getLastRemoteSyncError()
     if (!remote && fetchErr) {
@@ -2092,29 +2134,51 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       return
     }
 
-    const local = useFestStore.getState()
-    const localHasData =
-      local.participants.length > 0 ||
-      local.registrations.length > 0 ||
-      local.scores.length > 0
     const remoteHasData =
       ((remote?.participants as unknown[] | undefined)?.length ?? 0) > 0 ||
       ((remote?.registrations as unknown[] | undefined)?.length ?? 0) > 0 ||
       ((remote?.scores as unknown[] | undefined)?.length ?? 0) > 0
 
+    // Only adopt a clear when the server actually recorded a newer clear AND is empty.
+    if (remote?.clearedAt) adoptRemoteClear(remote.clearedAt, remoteHasData)
+
+    const local = useFestStore.getState()
+    const localHasData =
+      local.participants.length > 0 ||
+      local.registrations.length > 0 ||
+      local.scores.length > 0
+
     if (!remote || (!remoteHasData && localHasData)) {
-      // Never re-publish a copy that was made before the row's last clear.
-      if (!canRescueLocalEntries(remote?.clearedAt)) return
+      if (!remote) {
+        // Never blindly push from a browser when fest_state row couldn't be read.
+        return
+      }
+      if (!canRescueLocalEntries(remote.clearedAt)) return
       const ts = Date.now()
       isPushingToRemote = true
       const pushed = await pushRemoteFestState(extractSyncPayload(local), ts)
       isPushingToRemote = false
-      if (pushed.ok) lastRemoteUpdatedAt = ts
-      else if (pushed.reason === 'cleared' && pushed.clearedAt) adoptRemoteClear(pushed.clearedAt)
+      if (pushed.ok) {
+        lastRemoteUpdatedAt = ts
+        hasHydratedRemote = true
+        lastRemoteCounts = {
+          registrations: local.registrations.length,
+          participants: local.participants.length,
+          scores: local.scores.length,
+        }
+      } else if (pushed.reason === 'cleared' && pushed.clearedAt) {
+        adoptRemoteClear(pushed.clearedAt, false)
+      }
       return
     }
     if (!force && remote.updatedAt && remote.updatedAt <= lastRemoteUpdatedAt && (remoteHasData === localHasData)) return
     lastRemoteUpdatedAt = remote.updatedAt || Date.now()
+    hasHydratedRemote = true
+    lastRemoteCounts = {
+      registrations: Array.isArray(remote.registrations) ? remote.registrations.length : lastRemoteCounts.registrations,
+      participants: Array.isArray(remote.participants) ? remote.participants.length : lastRemoteCounts.participants,
+      scores: Array.isArray(remote.scores) ? remote.scores.length : lastRemoteCounts.scores,
+    }
 
     // Keep entries this browser has that the shared row is missing, then publish them.
     const localSnapshot = useFestStore.getState()
@@ -2198,8 +2262,16 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       const pushed = await pushRemoteFestState(extractSyncPayload(useFestStore.getState()), ts)
       isPushingToRemote = false
       published = pushed.ok
-      if (pushed.ok) lastRemoteUpdatedAt = ts
-      else if (pushed.reason === 'cleared' && pushed.clearedAt) adoptRemoteClear(pushed.clearedAt)
+      if (pushed.ok) {
+        lastRemoteUpdatedAt = ts
+        lastRemoteCounts = {
+          registrations: useFestStore.getState().registrations.length,
+          participants: useFestStore.getState().participants.length,
+          scores: useFestStore.getState().scores.length,
+        }
+      } else if (pushed.reason === 'cleared' && pushed.clearedAt) {
+        adoptRemoteClear(pushed.clearedAt, false)
+      }
     }
     if (published) {
       // Remember what the row now holds so a later deletion elsewhere is not undone here.
@@ -2214,12 +2286,16 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       )
     }
   } finally {
-    isSyncingFromRemote = false
+    if (myGen === syncGeneration) {
+      isSyncingFromRemote = false
+    }
   }
 }
 
 useFestStore.subscribe((state, prevState) => {
   if (isHydratingFromRemote) return
+  // CRITICAL SAFETY: Only a hydrated super_admin browser may push the full fest_state row.
+  if (state.authenticatedRole !== 'super_admin' || !hasHydratedRemote) return
   const changed =
     state.participants !== prevState.participants ||
     state.registrations !== prevState.registrations ||
@@ -2241,11 +2317,31 @@ useFestStore.subscribe((state, prevState) => {
   if (syncTimer) clearTimeout(syncTimer)
   syncTimer = setTimeout(async () => {
     syncTimer = null
+    const snap = useFestStore.getState()
+    if (snap.authenticatedRole !== 'super_admin' || !hasHydratedRemote) return
+    // HARD EMPTY-WIPE GUARD: refuse automatic push that wipes populated DB rows to []
+    if (
+      (lastRemoteCounts.registrations > 0 && snap.registrations.length === 0) ||
+      (lastRemoteCounts.participants > 0 && snap.participants.length === 0) ||
+      (lastRemoteCounts.scores > 0 && snap.scores.length === 0)
+    ) {
+      console.warn('[SyncGuard] Blocked automatic push that would wipe non-empty database rows')
+      snap.showToast('Sync guard blocked an accidental empty overwrite — click Sync to reload live data.')
+      return
+    }
     const ts = Date.now()
     isPushingToRemote = true
-    const pushed = await pushRemoteFestState(extractSyncPayload(useFestStore.getState()), ts)
+    const pushed = await pushRemoteFestState(extractSyncPayload(snap), ts)
     isPushingToRemote = false
-    if (pushed.ok) lastRemoteUpdatedAt = ts
-    else if (pushed.reason === 'cleared' && pushed.clearedAt) adoptRemoteClear(pushed.clearedAt)
+    if (pushed.ok) {
+      lastRemoteUpdatedAt = ts
+      lastRemoteCounts = {
+        registrations: snap.registrations.length,
+        participants: snap.participants.length,
+        scores: snap.scores.length,
+      }
+    } else if (pushed.reason === 'cleared' && pushed.clearedAt) {
+      adoptRemoteClear(pushed.clearedAt, false)
+    }
   }, 600)
 })

@@ -35,6 +35,15 @@ export interface SyncableFestData {
 let tableMissing = false
 let lastRemoteError: string | null = null
 
+function parseTimestamp(raw: unknown): number | undefined {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined
+  if (typeof raw === 'string' && raw.trim()) {
+    const ms = Date.parse(raw)
+    return Number.isNaN(ms) ? undefined : ms
+  }
+  return undefined
+}
+
 export function getLastRemoteSyncError(): string | null {
   return lastRemoteError
 }
@@ -62,13 +71,7 @@ export async function fetchLeaderSnapshot(): Promise<SyncableFestData | null> {
     if (error || !data || typeof data !== 'object') return null
     const raw = data as SyncableFestData & { clearedAt?: unknown }
     const payload = { ...raw } as SyncableFestData
-    const clearedRaw = raw.clearedAt
-    payload.clearedAt =
-      typeof clearedRaw === 'number'
-        ? clearedRaw
-        : typeof clearedRaw === 'string'
-          ? Date.parse(clearedRaw)
-          : undefined
+    payload.clearedAt = parseTimestamp(raw.clearedAt)
     return Object.keys(payload).length > 0 ? payload : null
   } catch {
     return null
@@ -83,13 +86,7 @@ export async function fetchPublicSnapshot(): Promise<SyncableFestData | null> {
     if (error || !data || typeof data !== 'object') return null
     const raw = data as SyncableFestData & { clearedAt?: unknown }
     const payload = { ...raw } as SyncableFestData
-    const clearedRaw = raw.clearedAt
-    payload.clearedAt =
-      typeof clearedRaw === 'number'
-        ? clearedRaw
-        : typeof clearedRaw === 'string'
-          ? Date.parse(clearedRaw)
-          : undefined
+    payload.clearedAt = parseTimestamp(raw.clearedAt)
     return Object.keys(payload).length > 0 ? payload : null
   } catch {
     return null
@@ -121,8 +118,10 @@ export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
     if (!data || !data.data || typeof data.data !== 'object') return null
     const payload = data.data as SyncableFestData
     if (Object.keys(payload).length === 0) return null
-    const clearedAt = (data as { cleared_at?: string | null }).cleared_at
-    return { ...payload, clearedAt: clearedAt ? Date.parse(clearedAt) : undefined }
+    const clearedAt = parseTimestamp((data as { cleared_at?: string | null }).cleared_at)
+    const sqlUpdatedAt = parseTimestamp((data as { updated_at?: string | null }).updated_at)
+    const mergedUpdatedAt = Math.max(payload.updatedAt ?? 0, sqlUpdatedAt ?? 0) || undefined
+    return { ...payload, updatedAt: mergedUpdatedAt, clearedAt }
   } catch (err) {
     lastRemoteError = err instanceof Error ? err.message : 'Network error reading database'
     console.warn('[Supabase] fetchRemoteFestState exception:', err)
@@ -148,12 +147,14 @@ export async function pushRemoteFestState(
     // clear is older than the row's, so a browser holding a copy from before a clear can
     // never write its entries back, however new its own timestamp looks.
     const clearedStamp = readStoredTime(CLEARED_AT_KEY)
+    const lastPushStamp = readStoredTime(LAST_PUSH_KEY)
     const { data, error } = await supabase.rpc('save_state', {
       p_payload: { ...payload, updatedAt },
-      p_client_last_push: new Date(readStoredTime(LAST_PUSH_KEY)).toISOString(),
+      p_client_last_push: lastPushStamp ? new Date(lastPushStamp).toISOString() : null,
       p_client_cleared_at: clearedStamp ? new Date(clearedStamp).toISOString() : null,
     })
     if (error) {
+      lastRemoteError = error.message || error.code || 'Database save failed'
       if (error.code === '42P01') {
         tableMissing = true
       }
@@ -163,16 +164,21 @@ export async function pushRemoteFestState(
     const result = data as { ok?: boolean; reason?: string; clearedAt?: string } | null
     if (!result?.ok) {
       // Never re-send a copy the row already refused: that is how an old board came back.
-      const cleared = result?.clearedAt ? Date.parse(result.clearedAt) : undefined
+      const cleared = parseTimestamp(result?.clearedAt)
+      if (result?.reason) {
+        lastRemoteError = `Save refused by server (${result.reason})`
+      }
       return {
         ok: false,
         reason: result?.reason,
-        clearedAt: cleared && !Number.isNaN(cleared) ? cleared : undefined,
+        clearedAt: cleared,
       }
     }
+    lastRemoteError = null
     writeStoredTime(LAST_PUSH_KEY, updatedAt)
     return { ok: true }
   } catch (err) {
+    lastRemoteError = err instanceof Error ? err.message : 'Network error saving database'
     console.warn('[Supabase] pushRemoteFestState exception:', err)
     return { ok: false }
   }
@@ -183,11 +189,16 @@ export async function clearRemoteFestState(payload: SyncableFestData): Promise<b
   if (!supabase) return false
   try {
     const { data, error } = await supabase.rpc('clear_state', { p_payload: payload })
-    if (error) return false
+    if (error) {
+      lastRemoteError = error.message || error.code || 'Clear failed'
+      return false
+    }
     const result = data as { ok?: boolean; clearedAt?: string } | null
     if (!result?.ok) return false
-    const clearedMs = result.clearedAt ? Date.parse(result.clearedAt) : Date.now()
+    const clearedMs = parseTimestamp(result.clearedAt) ?? Date.now()
+    writeStoredTime(CLEARED_AT_KEY, clearedMs)
     writeStoredTime(LAST_PUSH_KEY, clearedMs + 1000)
+    lastRemoteError = null
     return true
   } catch {
     return false

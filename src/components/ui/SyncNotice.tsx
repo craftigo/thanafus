@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, RefreshCw, X } from 'lucide-react'
+import { getLastRemoteSyncError } from '@/lib/supabaseSync'
 import { hasSupabaseSession } from '@/lib/supabaseAuth'
 import { isSupabaseConfigured, supabase } from '@/utils/supabase'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
@@ -16,6 +17,7 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
   const role = useFestStore((state) => state.authenticatedRole)
   const showToast = useFestStore((state) => state.showToast)
   const [connected, setConnected] = useState<boolean | null>(null)
+  const [syncError, setSyncError] = useState<string | null>(null)
   const [retrying, setRetrying] = useState(false)
   const [dismissed, setDismissed] = useState(false)
 
@@ -35,6 +37,7 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
       }
       if (!alive) return
       setConnected(ok)
+      setSyncError(getLastRemoteSyncError())
       if (ok) {
         setDismissed(false)
         try {
@@ -46,13 +49,13 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
     }
 
     check()
-    const timer = window.setInterval(check, 8000)
+    const timer = window.setInterval(check, 6000)
 
-    const authSub = supabase?.auth.onAuthStateChange((_event, session) => {
+    const authSub = supabase?.auth.onAuthStateChange((event, session) => {
       if (!alive) return
       const ok = Boolean(session)
       setConnected(ok)
-      if (ok) {
+      if (ok && event === 'SIGNED_IN') {
         setDismissed(false)
         void syncFestStateFromSupabase(true)
       }
@@ -98,9 +101,9 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
   }
 
   if (!isSupabaseConfigured) return null
-  if (connected !== false) return null
   if (dismissed) return null
   if (!role || !STAFF_ROLES.includes(role)) return null
+  if (connected !== false && !syncError) return null
 
   return (
     <div
@@ -114,13 +117,21 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-        <span>
-          This browser is showing its own saved copy, not the shared database.
-        </span>
-        <Link to="/login" className="underline underline-offset-2 font-bold">
-          Sign in again
-        </Link>
-        <span className="opacity-80">to load live shared data.</span>
+        {connected === false ? (
+          <>
+            <span>
+              This browser is showing its own saved copy, not the shared database.
+            </span>
+            <Link to="/login" className="underline underline-offset-2 font-bold">
+              Sign in again
+            </Link>
+            <span className="opacity-80">to load live shared data.</span>
+          </>
+        ) : (
+          <span>
+            Database sync issue: <strong>{syncError}</strong>
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
