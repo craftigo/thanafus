@@ -11,7 +11,10 @@
 --   * a row the college did not send stays, unless the college names its id in
 --     p_removed (a deletion the college itself made);
 --   * the college id is forced to the caller's own, so a leader cannot write into
---     another college's roster.
+--     another college's roster;
+--   * the member's photo (photoUrl) is carried through, so the admin sees the same face
+--     the college uploaded. It was missing from this list, which is why no photo ever
+--     reached the shared row.
 
 drop function if exists public.sync_college_participants(jsonb, jsonb);
 
@@ -70,6 +73,7 @@ begin
            'bonafideUploaded', coalesce((p ->> 'bonafideUploaded')::boolean, false),
            'checkedIn', coalesce((p ->> 'checkedIn')::boolean, false),
            'avatarSeed', p ->> 'avatarSeed',
+           'photoUrl', p ->> 'photoUrl',
            'codeLetter', p ->> 'codeLetter',
            'individualPoints', coalesce((p ->> 'individualPoints')::numeric, 0)
          )), '[]'::jsonb)
