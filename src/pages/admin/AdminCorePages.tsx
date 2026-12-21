@@ -1451,7 +1451,9 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
   const [collegeFilter, setCollegeFilter] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
-  const [viewMode, setViewMode] = useState<'by-college' | 'entries'>('by-college')
+  const [viewMode] = useState<'by-college' | 'entries' | 'students'>('by-college')
+  const [registrationsTab, setRegistrationsTab] = useState<'colleges' | 'programs'>('colleges')
+  const [openProgramId, setOpenProgramId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'registered' | 'pending'>('all')
   const [printOpen, setPrintOpen] = useState(false)
   const [printGateway, setPrintGateway] = useState<string>('all')
@@ -1542,9 +1544,20 @@ export const AdminRegistrationsPage: React.FC = () => {
     closeEdit()
   }
 
-  const gatewayFilteredColleges = useMemo(() => {
-    return colleges.filter((c) => gatewayFilter === 'all' || collegeGateway(c) === gatewayFilter)
-  }, [colleges, gatewayFilter])
+  // A gateway view scopes everything below it: its colleges, its entries and its programs.
+  const scopedCollegeIds = useMemo(
+    () =>
+      new Set(
+        colleges
+          .filter((c) => gatewayFilter === 'all' || collegeGateway(c) === gatewayFilter)
+          .map((c) => c.id),
+      ),
+    [colleges, gatewayFilter],
+  )
+  const gatewayRegistrations = useMemo(
+    () => registrations.filter((reg) => scopedCollegeIds.has(reg.collegeId)),
+    [registrations, scopedCollegeIds],
+  )
 
   const filteredRegs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -1622,6 +1635,13 @@ export const AdminRegistrationsPage: React.FC = () => {
   )
   const registeredCount = colleges.filter((c) => registeredCollegeIds.has(c.id)).length
   const pendingCount = colleges.length - registeredCount
+  // Students registered is its own number: the roster total, and separately the
+  // students who actually sit on an entry. Neither is the entry count.
+  const totalStudentsRegistered = participants.length
+  const studentsOnEntries = useMemo(
+    () => new Set(registrations.flatMap((reg) => reg.participantIds ?? [])).size,
+    [registrations],
+  )
   const registeredPercent = colleges.length > 0 ? Math.round((registeredCount / colleges.length) * 100) : 0
   const gatewaySummary = GATEWAYS.map((gateway) => {
     const inGateway = colleges.filter((c) => collegeGateway(c) === gateway)
@@ -1762,6 +1782,54 @@ export const AdminRegistrationsPage: React.FC = () => {
     showToast('Registration control PDF downloaded')
   }
 
+  // One program's entries, with every student on them, as a PDF.
+  const exportProgramPdf = (eventId: string) => {
+    const programEvent = events.find((e) => e.id === eventId)
+    const programRegs = registrations.filter(
+      (reg) => reg.eventId === eventId && (gatewayFilter === 'all' || scopedCollegeIds.has(reg.collegeId)),
+    )
+    const rows = programRegs.map((reg) => {
+      const college = colleges.find((c) => c.id === reg.collegeId)
+      const names = (reg.participantIds ?? [])
+        .map((pid) => {
+          const person = participants.find((p) => p.id === pid) ?? entryPerson(reg, pid, participants)
+          return person ? `${person.fullName} (${person.chestNumber})` : ''
+        })
+        .filter(Boolean)
+        .join(', ')
+      return [
+        college ? `${college.code} — ${college.name}` : reg.collegeId,
+        college ? gatewayShort(collegeGateway(college)) : '',
+        names || `${reg.participantIds.length} participant(s)`,
+        reg.codeLetter,
+        reg.status,
+        formatSubmitTime(new Date(reg.submittedAt).getTime()),
+      ]
+    })
+    const blob = buildTablePdf({
+      title: `THANAFUS 7.0 — ${programEvent?.code ?? 'Program'} ${programEvent?.title ?? ''}`,
+      subtitle: `${programRegs.length} ${programRegs.length === 1 ? 'entry' : 'entries'} • ${programRegs.length} of ${scopedCollegeIds.size} colleges`,
+      meta: `Registration Control • program view • ${gatewayFilter === 'all' ? 'All gateways' : gatewayFilter}`,
+      sections: [
+        {
+          heading: `${programEvent?.code ?? 'PROG'} — ${programEvent?.title ?? 'Program'}`,
+          emptyNote: 'No college has entered this program yet.',
+          columns: [
+            { label: 'College', width: 130 },
+            { label: 'Gateway', width: 90 },
+            { label: 'Students', width: 150 },
+            { label: 'Code', width: 45 },
+            { label: 'Status', width: 58 },
+            { label: 'Submitted', width: 60 },
+          ],
+          rows,
+        },
+      ],
+    })
+    downloadBlob(blob, `thanafus-${(programEvent?.code ?? 'program').toLowerCase()}-entries.pdf`)
+    showToast('Program PDF downloaded')
+  }
+
   // Section printed in the Session line. Events carry a category, not a
   // section, so the section is the event's own category.
   const sectionFor = (event: EventItem | undefined): string => {
@@ -1898,6 +1966,15 @@ export const AdminRegistrationsPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div className={cn('rounded-xl border px-4 py-2.5', light ? 'border-[#6CD2F5]/45 bg-[#6CD2F5]/12' : 'border-[#6CD2F5]/30 bg-[#6CD2F5]/10')}>
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">Total students registered</p>
+            <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">
+              {totalStudentsRegistered}
+              <span className="ml-1.5 text-[11px] font-bold opacity-60">
+                on entries: {studentsOnEntries}
+              </span>
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => void handleSyncRegistrations()}
@@ -1921,6 +1998,25 @@ export const AdminRegistrationsPage: React.FC = () => {
         </div>
       </div>
 
+      {gatewayFilter !== 'all' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F4A629]/30 bg-[#F4A629]/5 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setGatewayFilter('all')
+              setCollegeFilter('all')
+              setOpenProgramId(null)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-bold cursor-pointer hover:bg-white/5"
+          >
+            ← All gateways
+          </button>
+          <span className="text-[11px] font-semibold opacity-70">
+            {gatewayFilter} · {scopedCollegeIds.size} colleges
+          </span>
+        </div>
+      ) : null}
+
       {/* Gateway Pills + View Mode */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
@@ -1934,6 +2030,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                 onClick={() => {
                   setGatewayFilter(gw)
                   setCollegeFilter('all')
+                  setOpenProgramId(null)
                 }}
                 className={cn(
                   'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
@@ -1951,23 +2048,30 @@ export const AdminRegistrationsPage: React.FC = () => {
         <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 p-1">
           <button
             type="button"
-            onClick={() => setViewMode('by-college')}
+            onClick={() => {
+              setRegistrationsTab('colleges')
+              setCollegeFilter('all')
+              setOpenProgramId(null)
+            }}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition',
-              viewMode === 'by-college' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
+              registrationsTab === 'colleges' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
             )}
           >
-            By College ({registeredCount})
+            Colleges ({scopedCollegeIds.size})
           </button>
           <button
             type="button"
-            onClick={() => setViewMode('entries')}
+            onClick={() => {
+              setRegistrationsTab('programs')
+              setCollegeFilter('all')
+            }}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition',
-              viewMode === 'entries' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
+              registrationsTab === 'programs' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
             )}
           >
-            All Entries ({filteredRegs.length})
+            Programs ({events.length})
           </button>
         </div>
       </div>
@@ -1987,23 +2091,186 @@ export const AdminRegistrationsPage: React.FC = () => {
             )}
           />
         </div>
-        <CustomSelect
-          value={collegeFilter}
-          onChange={setCollegeFilter}
-          ariaLabel="Filter by College"
-          className="w-72"
-          options={[
-            { value: 'all', label: `All Colleges (${gatewayFilteredColleges.length})` },
-            ...gatewayFilteredColleges.map((c) => ({
-              value: c.id,
-              label: `${c.code} — ${c.shortName}`,
-            })),
-          ]}
-        />
       </div>
 
-      {viewMode === 'by-college' ? (
+      {registrationsTab === 'programs' ? (
+        <div className="space-y-2.5">
+          {openProgramId ? (
+            (() => {
+              const openEvent = events.find((e) => e.id === openProgramId)
+              const programRegs = gatewayRegistrations.filter((reg) => reg.eventId === openProgramId)
+              const programStudents = programRegs.flatMap((reg) =>
+                (reg.participantIds ?? []).map((pid) => ({
+                  reg,
+                  person: participants.find((p) => p.id === pid),
+                })),
+              )
+              return (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setOpenProgramId(null)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs font-bold cursor-pointer hover:bg-white/5"
+                  >
+                    ← All programs
+                  </button>
+                  <div className={cn(softCard, 'space-y-2 p-3.5')}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                        {openEvent?.code ?? 'PROG'}
+                      </span>
+                      <span className="text-sm font-bold">{openEvent?.title ?? 'Program'}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
+                        {programRegs.length} {programRegs.length === 1 ? 'entry' : 'entries'}
+                      </span>
+                      <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
+                        {programStudents.length} {programStudents.length === 1 ? 'student' : 'students'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => exportProgramPdf(openProgramId)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4A629] px-2.5 py-1.5 text-[10px] font-extrabold text-[#0D0D0D] cursor-pointer hover:brightness-105"
+                      >
+                        <FileDown className="h-3 w-3" /> Export PDF
+                      </button>
+                    </div>
+                    {programRegs.length === 0 ? (
+                      <p className="text-[11px] opacity-60">No college has entered this program yet.</p>
+                    ) : (
+                      programRegs.map((reg) => {
+                        const college = colleges.find((c) => c.id === reg.collegeId)
+                        const names = (reg.participantIds ?? []).map(
+                          (pid) => participants.find((p) => p.id === pid) ?? entryPerson(reg, pid, participants),
+                        )
+                        return (
+                          <div
+                            key={reg.id}
+                            className={cn('rounded-xl border p-2.5', light ? 'border-[#0D0D0D]/10 bg-slate-50' : 'border-white/10 bg-white/[0.03]')}
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[10px] font-bold text-[#F4A629]">{college?.code ?? reg.collegeId}</span>
+                              <span className="text-xs font-semibold">{college?.name ?? 'College'}</span>
+                              <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono text-[10px]">Code {reg.codeLetter}</span>
+                              <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {names.length === 0 ? (
+                                <span className="text-[11px] opacity-60">{reg.participantIds.length} participant(s) · name not synced yet</span>
+                              ) : (
+                                names.map((person, index) =>
+                                  person ? (
+                                    <span
+                                      key={`${reg.id}-${person.id}`}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-[#F4A629]/25 bg-[#F4A629]/10 px-1.5 py-0.5 text-[11px]"
+                                    >
+                                      <span className="font-semibold">{person.fullName}</span>
+                                      <span className="font-mono text-[10px] text-[#F4A629]">{person.chestNumber}</span>
+                                    </span>
+                                  ) : (
+                                    <span key={`${reg.id}-${index}`} className="text-[11px] opacity-60">participant name not synced</span>
+                                  ),
+                                )
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+                </>
+              )
+            })()
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {events.map((ev) => {
+                const regs = gatewayRegistrations.filter((reg) => reg.eventId === ev.id)
+                const studentCount = regs.reduce((total, reg) => total + (reg.participantIds ?? []).length, 0)
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => setOpenProgramId(ev.id)}
+                    className={cn(softCard, 'p-3 text-left transition cursor-pointer hover:border-[#F4A629]/45')}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                        {ev.code}
+                      </span>
+                      <span className={cn('rounded-lg px-1.5 py-0.5 text-[10px] font-bold', regs.length > 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-current/10 opacity-60')}>
+                        {regs.length > 0 ? `${studentCount} ${studentCount === 1 ? 'student' : 'students'}` : 'no entries'}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-sm font-bold leading-snug break-words">{ev.title}</p>
+                    <p className="mt-1 text-[10px] opacity-60">
+                      {regs.length} of {scopedCollegeIds.size} colleges entered
+                    </p>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      ) : collegeFilter === 'all' ? (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {collegeRows.length === 0 ? (
+            <div className={cn(softCard, 'col-span-full flex flex-col items-center gap-2 px-4 py-10 text-center')}>
+              <Users className="h-6 w-6 text-[#F4A629]" />
+              <p className="text-sm font-bold">No colleges match this view</p>
+              <p className="max-w-xs text-xs leading-relaxed opacity-65">Clear the search or pick a different gateway.</p>
+            </div>
+          ) : (
+            collegeRows.map((row) => {
+              const rosterCount = participants.filter((p) => p.collegeId === row.college.id).length
+              const registered = row.items.length > 0
+              return (
+                <button
+                  key={row.college.id}
+                  type="button"
+                  onClick={() => setCollegeFilter(row.college.id)}
+                  className={cn(softCard, 'p-3 text-left transition cursor-pointer hover:border-[#F4A629]/45')}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                      {row.college.code}
+                    </span>
+                    {registered ? (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                        <CheckCircle2 className="h-3 w-3" /> Registered
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#E45231]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF6B4A]">
+                        <Clock className="h-3 w-3" /> Not registered
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-sm font-bold leading-snug break-words">{row.college.name}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
+                      {gatewayShort(collegeGateway(row.college))}
+                    </span>
+                    <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
+                      {row.items.length} {row.items.length === 1 ? 'entry' : 'entries'}
+                    </span>
+                    <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
+                      {rosterCount} {rosterCount === 1 ? 'student' : 'students'}
+                    </span>
+                  </div>
+                </button>
+              )
+            })
+          )}
+        </div>
+      ) : viewMode === 'by-college' ? (
         <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setCollegeFilter('all')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs font-bold cursor-pointer hover:bg-white/5"
+          >
+            ← All colleges
+          </button>
           <div className={cn(softCard, 'space-y-3 p-4')}>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="flex items-end gap-5">
@@ -2017,6 +2284,13 @@ export const AdminRegistrationsPage: React.FC = () => {
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Pending</p>
                   <p className="font-heading text-2xl font-extrabold">{pendingCount}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Students</p>
+                  <p className="font-heading text-2xl font-extrabold text-[#6CD2F5]">
+                    {totalStudentsRegistered}
+                    <span className="ml-1 text-[11px] font-bold opacity-55">on entries: {studentsOnEntries}</span>
+                  </p>
                 </div>
               </div>
               <p className="text-[11px] opacity-60">
@@ -2149,7 +2423,8 @@ export const AdminRegistrationsPage: React.FC = () => {
                           {row.items.length} {row.items.length === 1 ? 'entry' : 'entries'}
                         </span>
                         <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
-                          {row.studentCount} {row.studentCount === 1 ? 'student' : 'students'}
+                          {participants.filter((p) => p.collegeId === row.college.id).length}{' '}
+                          {participants.filter((p) => p.collegeId === row.college.id).length === 1 ? 'student' : 'students'}
                         </span>
                         <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold opacity-70">
                           {registered ? `Last ${formatSubmitTime(row.lastSubmit)}` : 'Nothing submitted'}
@@ -2234,6 +2509,55 @@ export const AdminRegistrationsPage: React.FC = () => {
                         {participants.filter((p) => p.collegeId === row.college.id).length} member(s) ready to enter.
                       </p>
                     )}
+
+                    {/* This college's own students, by name and chest number, with the entry
+                        each one sits on. A college with a roster and no entries still shows
+                        its students here. */}
+                    {(() => {
+                      const roster = participants.filter((p) => p.collegeId === row.college.id)
+                      if (roster.length === 0) {
+                        return <p className="mt-2 text-[11px] opacity-45">No students on this college's roster yet.</p>
+                      }
+                      return (
+                        <div className="mt-2.5 rounded-xl border border-dashed border-current/15 p-2">
+                          <p className="text-[10px] font-black uppercase tracking-[0.16em] opacity-55">
+                            Students ({roster.length})
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {roster.map((person) => {
+                              const onEntries = row.items.filter((reg) => (reg.participantIds ?? []).includes(person.id))
+                              return (
+                                <span
+                                  key={person.id}
+                                  className={cn(
+                                    'inline-flex flex-wrap items-center gap-1 rounded-lg border px-1.5 py-1 text-[11px]',
+                                    light ? 'border-[#0D0D0D]/12 bg-white' : 'border-white/12 bg-white/[0.03]',
+                                  )}
+                                >
+                                  <span className="font-semibold">{person.fullName}</span>
+                                  <span className="font-mono text-[10px] text-[#F4A629]">{person.chestNumber}</span>
+                                  {onEntries.length === 0 ? (
+                                    <span className="text-[10px] opacity-50">no entry yet</span>
+                                  ) : (
+                                    onEntries.map((reg) => {
+                                      const ev = events.find((e) => e.id === reg.eventId)
+                                      return (
+                                        <span
+                                          key={reg.id}
+                                          className="rounded bg-[#6CD2F5]/15 px-1 py-0.5 font-mono text-[10px] font-bold text-[#6CD2F5]"
+                                        >
+                                          {ev?.code ?? 'PROG'} · {reg.codeLetter}
+                                        </span>
+                                      )
+                                    })
+                                  )}
+                                </span>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })()}
                   </div>
                 )
               })}
