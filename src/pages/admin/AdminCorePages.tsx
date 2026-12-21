@@ -1622,6 +1622,13 @@ export const AdminRegistrationsPage: React.FC = () => {
   )
   const registeredCount = colleges.filter((c) => registeredCollegeIds.has(c.id)).length
   const pendingCount = colleges.length - registeredCount
+  // Students registered is its own number: the roster total, and separately the
+  // students who actually sit on an entry. Neither is the entry count.
+  const totalStudentsRegistered = participants.length
+  const studentsOnEntries = useMemo(
+    () => new Set(registrations.flatMap((reg) => reg.participantIds ?? [])).size,
+    [registrations],
+  )
   const registeredPercent = colleges.length > 0 ? Math.round((registeredCount / colleges.length) * 100) : 0
   const gatewaySummary = GATEWAYS.map((gateway) => {
     const inGateway = colleges.filter((c) => collegeGateway(c) === gateway)
@@ -1898,6 +1905,15 @@ export const AdminRegistrationsPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div className={cn('rounded-xl border px-4 py-2.5', light ? 'border-[#6CD2F5]/45 bg-[#6CD2F5]/12' : 'border-[#6CD2F5]/30 bg-[#6CD2F5]/10')}>
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">Total students registered</p>
+            <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">
+              {totalStudentsRegistered}
+              <span className="ml-1.5 text-[11px] font-bold opacity-60">
+                on entries: {studentsOnEntries}
+              </span>
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => void handleSyncRegistrations()}
@@ -2017,6 +2033,13 @@ export const AdminRegistrationsPage: React.FC = () => {
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Pending</p>
                   <p className="font-heading text-2xl font-extrabold">{pendingCount}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Students</p>
+                  <p className="font-heading text-2xl font-extrabold text-[#6CD2F5]">
+                    {totalStudentsRegistered}
+                    <span className="ml-1 text-[11px] font-bold opacity-55">on entries: {studentsOnEntries}</span>
+                  </p>
                 </div>
               </div>
               <p className="text-[11px] opacity-60">
