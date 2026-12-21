@@ -660,11 +660,11 @@ export const LeaderParticipantsPage: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 text-sm font-bold leading-snug break-words">{p.fullName}</p>
-                  <StatusBadge
-                    className="shrink-0"
-                    label={p.verified ? 'Verified' : 'Pending'}
-                    variant={p.verified ? 'green' : 'gold'}
-                  />
+                  {p.verificationStatus === 'unverified' ? (
+                    <StatusBadge className="shrink-0" label="Unverified" variant="gold" />
+                  ) : (
+                    <StatusBadge className="shrink-0" label="Verified" variant="green" />
+                  )}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
@@ -681,7 +681,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                   </span>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 flex-col items-stretch gap-1.5">
                 <button
                   type="button"
                   onClick={() => openEditMember(p.id)}
@@ -694,11 +694,26 @@ export const LeaderParticipantsPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  onClick={() =>
+                    updateParticipant(p.id, {
+                      verificationStatus: p.verificationStatus === 'unverified' ? 'verified' : 'unverified',
+                    })
+                  }
+                  className={cn(
+                    'rounded-xl border px-2 py-1.5 text-[10px] font-semibold transition cursor-pointer',
+                    light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                  )}
+                  aria-label={`${p.verificationStatus === 'unverified' ? 'Mark verified' : 'Mark unverified'} ${p.fullName}`}
+                >
+                  {p.verificationStatus === 'unverified' ? 'Verify' : 'Unverify'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setPendingDelete({ id: p.id, name: p.fullName })}
                   className="rounded-xl p-1.5 text-[#FF6B4A] transition hover:bg-[#FF6B4A]/10 cursor-pointer"
                   aria-label={`Delete ${p.fullName}`}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="mx-auto h-4 w-4" />
                 </button>
               </div>
             </div>

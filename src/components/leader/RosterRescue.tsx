@@ -67,7 +67,7 @@ export const RosterRescue: React.FC<{ light?: boolean }> = ({ light }) => {
           course: '',
           academicYear: '',
           ageCategory: 'junior' as const,
-          verified: false,
+          verified: true,
           idCardUploaded: false,
           bonafideUploaded: false,
           checkedIn: false,

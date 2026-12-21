@@ -63,6 +63,9 @@ export interface Participant {
   academicYear: string
   ageCategory: AgeCategory
   verified: boolean
+  /** A leader's explicit call that this member is not verified. Absent means verified:
+   *  a member typed in through the roster rescue is a real student, not a pending one. */
+  verificationStatus?: 'verified' | 'unverified'
   idCardUploaded: boolean
   bonafideUploaded: boolean
   checkedIn: boolean
