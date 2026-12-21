@@ -1782,68 +1782,37 @@ export const AdminRegistrationsPage: React.FC = () => {
     showToast('Registration control PDF downloaded')
   }
 
-  // One program's entries, with every student on them, as a PDF.
-  const exportProgramPdf = (eventId: string) => {
+  // One program's two desk forms: the tabulation sheet and the stage slip, filled
+  // from that program's entries and scoped to the gateway in view.
+  const exportProgramPdf = async (eventId: string) => {
     const programEvent = events.find((e) => e.id === eventId)
-    const programRegs = registrations.filter(
-      (reg) => reg.eventId === eventId && (gatewayFilter === 'all' || scopedCollegeIds.has(reg.collegeId)),
-    )
-    const rows = programRegs.map((reg) => {
-      const college = colleges.find((c) => c.id === reg.collegeId)
-      const names = (reg.participantIds ?? [])
-        .map((pid) => {
-          const person = participants.find((p) => p.id === pid) ?? entryPerson(reg, pid, participants)
-          return person ? `${person.fullName} (${person.chestNumber})` : ''
-        })
-        .filter(Boolean)
-        .join(', ')
-      return [
-        college ? `${college.code} — ${college.name}` : reg.collegeId,
-        college ? gatewayShort(collegeGateway(college)) : '',
-        names || `${reg.participantIds.length} participant(s)`,
-        reg.codeLetter,
-        reg.status,
-        formatSubmitTime(new Date(reg.submittedAt).getTime()),
-      ]
-    })
-    const blob = buildTablePdf({
-      title: `THANAFUS 7.0 — ${programEvent?.code ?? 'Program'} ${programEvent?.title ?? ''}`,
-      subtitle: `${programRegs.length} ${programRegs.length === 1 ? 'entry' : 'entries'} • ${programRegs.length} of ${scopedCollegeIds.size} colleges`,
-      meta: `Registration Control • program view • ${gatewayFilter === 'all' ? 'All gateways' : gatewayFilter}`,
-      sections: [
-        {
-          heading: `${programEvent?.code ?? 'PROG'} — ${programEvent?.title ?? 'Program'}`,
-          emptyNote: 'No college has entered this program yet.',
-          columns: [
-            { label: 'College', width: 130 },
-            { label: 'Gateway', width: 90 },
-            { label: 'Students', width: 150 },
-            { label: 'Code', width: 45 },
-            { label: 'Status', width: 58 },
-            { label: 'Submitted', width: 60 },
-          ],
-          rows,
-        },
-      ],
-    })
-    downloadBlob(blob, `thanafus-${(programEvent?.code ?? 'program').toLowerCase()}-entries.pdf`)
-    showToast('Program PDF downloaded')
+    const sheets = buildPrintSheets({ eventId, gateway: gatewayFilter })
+    if (sheets.length === 0) {
+      showToast('Nothing to print for this program yet')
+      return
+    }
+    try {
+      const blob = await buildPrintFormsPdf(
+        sheets,
+        `THANAFUS 7.0 • ${programEvent?.code ?? ''} ${programEvent?.title ?? ''} • ${
+          gatewayFilter === 'all' ? 'All gateways' : gatewayFilter
+        } • printed ${new Date().toLocaleString()}`,
+      )
+      downloadBlob(blob, `thanafus-${(programEvent?.code ?? 'program').toLowerCase()}-forms.pdf`)
+      showToast('Tabulation sheet and stage slip downloaded')
+    } catch {
+      showToast('Could not build the print PDF')
+    }
   }
 
-  // Section printed in the Session line. Events carry a category, not a
-  // section, so the section is the event's own category.
+  // The Session line on the printed forms: the program's own session, Hifz or Dawa.
+  // Nothing on the form is typed by hand; the sheet fills it from the program.
   const sectionFor = (event: EventItem | undefined): string => {
-    const labels: Record<string, string> = {
-      music: 'Music Section',
-      literature: 'Literature Section',
-      theatre: 'Theatre Section',
-      dance: 'Dance Section',
-      visual_arts: 'Visual Arts Section',
-      digital_arts: 'Digital Arts Section',
-      cultural: 'Cultural Section',
-      general: 'General Section',
-    }
-    return event ? labels[event.category] ?? 'General Section' : 'General Section'
+    const section = String(event?.section ?? (event ? eventSection(event) : '') ?? '').toLowerCase()
+    if (section === 'hifz') return 'Hifz'
+    if (section === 'dawa') return 'Dawa'
+    if (!section) return 'General'
+    return section.charAt(0).toUpperCase() + section.slice(1)
   }
 
   const rankLabel = (position?: 1 | 2 | 3): string =>
@@ -1851,9 +1820,11 @@ export const AdminRegistrationsPage: React.FC = () => {
 
   // One tabulation sheet and one stage slip per item, per gateway: ranks and
   // points are awarded inside a gateway, so a sheet never mixes gateways.
-  const buildPrintSheets = (): PrintFormSheet[] => {
-    const gateways = printGateway === 'all' ? [...GATEWAYS] : [printGateway]
-    const scopeEvents = events.filter((ev) => printEventId === 'all' || ev.id === printEventId)
+  const buildPrintSheets = (scope?: { eventId?: string; gateway?: string }): PrintFormSheet[] => {
+    const gatewayScope = scope?.gateway ?? printGateway
+    const eventScope = scope?.eventId ?? printEventId
+    const gateways = gatewayScope === 'all' ? [...GATEWAYS] : [gatewayScope]
+    const scopeEvents = events.filter((ev) => eventScope === 'all' || ev.id === eventScope)
     const sheets: PrintFormSheet[] = []
 
     gateways.forEach((gateway) => {
@@ -2130,7 +2101,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                       </span>
                       <button
                         type="button"
-                        onClick={() => exportProgramPdf(openProgramId)}
+                        onClick={() => void exportProgramPdf(openProgramId)}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4A629] px-2.5 py-1.5 text-[10px] font-extrabold text-[#0D0D0D] cursor-pointer hover:brightness-105"
                       >
                         <FileDown className="h-3 w-3" /> Export PDF
