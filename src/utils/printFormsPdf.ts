@@ -371,9 +371,16 @@ const drawStageControllerFooter = (doc: DocState): void => {
 const ROW_HEIGHT_TABULATION = 31
 const ROW_HEIGHT_SLIP = 33
 
+/** The form title carries the gateway the sheet belongs to, e.g. "GATEWAY 3". */
+const gatewayTitle = (gateway: string): string =>
+  String(gateway ?? '')
+    .split('\u00b7')[0]
+    .trim()
+    .toUpperCase()
+
 const drawTabulationSheet = (doc: DocState, sheet: PrintFormSheet): void => {
   breakPage(doc)
-  drawHeading(doc, 'TABULATION SHEET - GRAND FINALE', sheet.section, sheet.eventTitle)
+  drawHeading(doc, `TABULATION SHEET - ${gatewayTitle(sheet.gateway)}`, sheet.section, sheet.eventTitle)
 
   const title = `Tabulation - ${sheet.eventCode}`
   drawColumnHeader(doc, TABULATION_COLUMNS, false, title)
@@ -424,7 +431,7 @@ const drawTabulationSheet = (doc: DocState, sheet: PrintFormSheet): void => {
 
 const drawStageSlip = (doc: DocState, sheet: PrintFormSheet): void => {
   breakPage(doc)
-  drawHeading(doc, 'STAGE SLIP - GRAND FINALE', sheet.section, sheet.eventTitle)
+  drawHeading(doc, `STAGE SLIP - ${gatewayTitle(sheet.gateway)}`, sheet.section, sheet.eventTitle)
 
   const title = `Stage slip - ${sheet.eventCode}`
   drawColumnHeader(doc, SLIP_COLUMNS, false, title)
