@@ -68,6 +68,27 @@ function entryPerson(reg: Registration, pid: string, participants: Participant[]
   return null
 }
 
+/** Which of the three age groups a program belongs to. The event carries the answer;
+ *  the title is the fallback for an event saved before age categories existed. A
+ *  program with neither is filed under General, so that group is always usable. */
+function eventCategoryGroup(ev?: EventItem): 'junior' | 'senior' | 'general' {
+  const cats = (ev?.ageCategories ?? []).map((c) => String(c).toLowerCase())
+  if (cats.some((c) => c === 'junior' || c === 'sub_junior' || c === 'kids')) return 'junior'
+  if (cats.includes('senior')) return 'senior'
+  if (cats.includes('general')) return 'general'
+  const title = (ev?.title ?? '').toLowerCase()
+  if (title.includes('junior')) return 'junior'
+  if (title.includes('senior')) return 'senior'
+  return 'general'
+}
+
+function studentInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'TH'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
 export const AdminDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const colleges = useFestStore((s) => s.colleges)
@@ -1455,6 +1476,8 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [registrationsTab, setRegistrationsTab] = useState<'colleges' | 'programs'>('colleges')
   const [openProgramId, setOpenProgramId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'registered' | 'pending'>('all')
+  // Inside a college: Senior / Junior / General, by the program's own category.
+  const [collegeCategoryFilter, setCollegeCategoryFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
   const [printOpen, setPrintOpen] = useState(false)
   const [printGateway, setPrintGateway] = useState<string>('all')
   const [printEventId, setPrintEventId] = useState<string>('all')
@@ -1596,7 +1619,15 @@ export const AdminRegistrationsPage: React.FC = () => {
       .filter((c) => gatewayFilter === 'all' || collegeGateway(c) === gatewayFilter)
       .filter((c) => collegeFilter === 'all' || c.id === collegeFilter)
       .map((college) => {
-        const items = registrations.filter((reg) => reg.collegeId === college.id)
+        const collegeItems = registrations.filter((reg) => reg.collegeId === college.id)
+        // The age-group filter only exists inside an open college, so the grid above
+        // keeps showing every entry.
+        const items =
+          collegeFilter !== 'all' && collegeCategoryFilter !== 'all'
+            ? collegeItems.filter(
+                (reg) => eventCategoryGroup(events.find((e) => e.id === reg.eventId)) === collegeCategoryFilter,
+              )
+            : collegeItems
         const studentIds = new Set(items.flatMap((reg) => reg.participantIds))
         const lastSubmit = items.reduce((latest, reg) => {
           const time = new Date(reg.submittedAt).getTime()
@@ -1627,7 +1658,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           gatewayOrder(collegeGateway(a.college)) - gatewayOrder(collegeGateway(b.college)) ||
           a.college.code.localeCompare(b.college.code),
       )
-  }, [colleges, registrations, events, participants, gatewayFilter, collegeFilter, statusFilter, searchQuery])
+  }, [colleges, registrations, events, participants, gatewayFilter, collegeFilter, collegeCategoryFilter, statusFilter, searchQuery])
 
   const registeredCollegeIds = useMemo(
     () => new Set(registrations.map((reg) => reg.collegeId)),
@@ -2237,11 +2268,154 @@ export const AdminRegistrationsPage: React.FC = () => {
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => setCollegeFilter('all')}
+            onClick={() => {
+              setCollegeFilter('all')
+              setCollegeCategoryFilter('all')
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs font-bold cursor-pointer hover:bg-white/5"
           >
             ← All colleges
           </button>
+
+          {/* A college opens on its students, not on the program list: each card carries the
+              photo (or initials), the name, the chest number, the code letter and the
+              programs that student is entered in. */}
+          {(() => {
+            const college = colleges.find((c) => c.id === collegeFilter)
+            if (!college) return null
+            // The entries below already carry the age-group filter, so the students follow
+            // the same list: with a group picked, a student shows only if they are on one
+            // of that group's programs.
+            const collegeRegs = collegeRows.find((r) => r.college.id === college.id)?.items ?? []
+            const allCollegeRegs = registrations.filter((r) => r.collegeId === college.id)
+            const groupCount = (group: 'junior' | 'senior' | 'general') =>
+              allCollegeRegs.filter((reg) => eventCategoryGroup(events.find((e) => e.id === reg.eventId)) === group)
+                .length
+            const roster = participants
+              .filter((p) => p.collegeId === college.id)
+              .filter(
+                (p) =>
+                  collegeCategoryFilter === 'all' ||
+                  collegeRegs.some((reg) => (reg.participantIds ?? []).includes(p.id)),
+              )
+              .slice()
+              .sort(
+                (a, b) =>
+                  (a.codeLetter ?? '').localeCompare(b.codeLetter ?? '') || a.fullName.localeCompare(b.fullName),
+              )
+            return (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">
+                    Students ({roster.length})
+                  </p>
+                  <p className="text-[10px] opacity-50">
+                    {collegeRegs.length} {collegeRegs.length === 1 ? 'entry' : 'entries'} across the roster
+                  </p>
+                </div>
+
+                {/* Senior / Junior / General: the program's own age group. General is always
+                    offered, even when no program on this college uses it yet. */}
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    { id: 'all' as const, label: `All (${allCollegeRegs.length})` },
+                    { id: 'senior' as const, label: `Senior (${groupCount('senior')})` },
+                    { id: 'junior' as const, label: `Junior (${groupCount('junior')})` },
+                    { id: 'general' as const, label: `General (${groupCount('general')})` },
+                  ]).map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setCollegeCategoryFilter(chip.id)}
+                      className={cn(
+                        'rounded-full px-3 py-1.5 text-[11px] font-bold transition cursor-pointer',
+                        collegeCategoryFilter === chip.id
+                          ? 'bg-[#6CD2F5] text-[#0D0D0D] shadow'
+                          : light
+                            ? 'border border-[#0D0D0D]/12 text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                            : 'border border-white/15 text-[#F5F2EA]/70 hover:bg-white/5',
+                      )}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+                {roster.length === 0 ? (
+                  <div className={cn(softCard, 'px-4 py-6 text-center text-xs opacity-60')}>
+                    No students on this college&apos;s roster yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                    {roster.map((person) => {
+                      const theirRegs = collegeRegs.filter((reg) => (reg.participantIds ?? []).includes(person.id))
+                      return (
+                        <div key={person.id} className={cn(softCard, 'p-3')}>
+                          <div className="flex items-start gap-3">
+                            {person.photoUrl ? (
+                              <img
+                                src={person.photoUrl}
+                                alt={person.fullName}
+                                className="h-14 w-14 shrink-0 rounded-2xl border border-current/10 object-cover"
+                              />
+                            ) : (
+                              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#F4A629]/15 font-heading text-lg font-extrabold text-[#F4A629]">
+                                {studentInitials(person.fullName || person.avatarSeed || '')}
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="font-heading text-[15px] font-extrabold leading-tight break-words">
+                                {person.fullName}
+                              </p>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                                <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono font-bold">
+                                  {person.chestNumber || '—'}
+                                </span>
+                                {person.codeLetter && (
+                                  <span className="rounded-md bg-[#6CD2F5]/15 px-1.5 py-0.5 font-mono font-bold text-[#6CD2F5]">
+                                    {person.codeLetter}
+                                  </span>
+                                )}
+                                {person.course && (
+                                  <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-semibold opacity-70">
+                                    {person.course}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 space-y-1">
+                            {theirRegs.length === 0 ? (
+                              <p className="text-[11px] opacity-55">Not entered in any program yet.</p>
+                            ) : (
+                              theirRegs.map((reg) => {
+                                const ev = events.find((e) => e.id === reg.eventId)
+                                const team = (reg.participantIds ?? []).length > 1
+                                return (
+                                  <div
+                                    key={reg.id}
+                                    className="flex items-center justify-between gap-2 rounded-lg bg-current/[0.05] px-2 py-1"
+                                  >
+                                    <span className="min-w-0 truncate text-[11px] font-semibold">
+                                      <span className="font-mono text-[#F4A629]">{ev?.code ?? 'PROG'}</span>
+                                      {' · '}
+                                      {ev?.title ?? 'Unknown program'}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-[10px] font-bold opacity-70">
+                                      {team ? 'group' : reg.codeLetter}
+                                    </span>
+                                  </div>
+                                )
+                              })
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })()}
           <div className={cn(softCard, 'space-y-3 p-4')}>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="flex items-end gap-5">
@@ -2481,54 +2655,6 @@ export const AdminRegistrationsPage: React.FC = () => {
                       </p>
                     )}
 
-                    {/* This college's own students, by name and chest number, with the entry
-                        each one sits on. A college with a roster and no entries still shows
-                        its students here. */}
-                    {(() => {
-                      const roster = participants.filter((p) => p.collegeId === row.college.id)
-                      if (roster.length === 0) {
-                        return <p className="mt-2 text-[11px] opacity-45">No students on this college's roster yet.</p>
-                      }
-                      return (
-                        <div className="mt-2.5 rounded-xl border border-dashed border-current/15 p-2">
-                          <p className="text-[10px] font-black uppercase tracking-[0.16em] opacity-55">
-                            Students ({roster.length})
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {roster.map((person) => {
-                              const onEntries = row.items.filter((reg) => (reg.participantIds ?? []).includes(person.id))
-                              return (
-                                <span
-                                  key={person.id}
-                                  className={cn(
-                                    'inline-flex flex-wrap items-center gap-1 rounded-lg border px-1.5 py-1 text-[11px]',
-                                    light ? 'border-[#0D0D0D]/12 bg-white' : 'border-white/12 bg-white/[0.03]',
-                                  )}
-                                >
-                                  <span className="font-semibold">{person.fullName}</span>
-                                  <span className="font-mono text-[10px] text-[#F4A629]">{person.chestNumber}</span>
-                                  {onEntries.length === 0 ? (
-                                    <span className="text-[10px] opacity-50">no entry yet</span>
-                                  ) : (
-                                    onEntries.map((reg) => {
-                                      const ev = events.find((e) => e.id === reg.eventId)
-                                      return (
-                                        <span
-                                          key={reg.id}
-                                          className="rounded bg-[#6CD2F5]/15 px-1 py-0.5 font-mono text-[10px] font-bold text-[#6CD2F5]"
-                                        >
-                                          {ev?.code ?? 'PROG'} · {reg.codeLetter}
-                                        </span>
-                                      )
-                                    })
-                                  )}
-                                </span>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )
-                    })()}
                   </div>
                 )
               })}
