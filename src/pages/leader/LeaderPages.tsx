@@ -658,10 +658,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0 text-sm font-bold leading-snug break-words">{p.fullName}</p>
-                  <StatusBadge className="shrink-0" label="Verified" variant="green" />
-                </div>
+                <p className="min-w-0 text-sm font-bold leading-snug break-words">{p.fullName}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
                     {p.chestNumber}
