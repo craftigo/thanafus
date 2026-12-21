@@ -1544,6 +1544,21 @@ export const AdminRegistrationsPage: React.FC = () => {
     closeEdit()
   }
 
+  // A gateway view scopes everything below it: its colleges, its entries and its programs.
+  const scopedCollegeIds = useMemo(
+    () =>
+      new Set(
+        colleges
+          .filter((c) => gatewayFilter === 'all' || collegeGateway(c) === gatewayFilter)
+          .map((c) => c.id),
+      ),
+    [colleges, gatewayFilter],
+  )
+  const gatewayRegistrations = useMemo(
+    () => registrations.filter((reg) => scopedCollegeIds.has(reg.collegeId)),
+    [registrations, scopedCollegeIds],
+  )
+
   const filteredRegs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return registrations.filter((reg) => {
@@ -1770,7 +1785,9 @@ export const AdminRegistrationsPage: React.FC = () => {
   // One program's entries, with every student on them, as a PDF.
   const exportProgramPdf = (eventId: string) => {
     const programEvent = events.find((e) => e.id === eventId)
-    const programRegs = registrations.filter((reg) => reg.eventId === eventId)
+    const programRegs = registrations.filter(
+      (reg) => reg.eventId === eventId && (gatewayFilter === 'all' || scopedCollegeIds.has(reg.collegeId)),
+    )
     const rows = programRegs.map((reg) => {
       const college = colleges.find((c) => c.id === reg.collegeId)
       const names = (reg.participantIds ?? [])
@@ -1791,8 +1808,8 @@ export const AdminRegistrationsPage: React.FC = () => {
     })
     const blob = buildTablePdf({
       title: `THANAFUS 7.0 — ${programEvent?.code ?? 'Program'} ${programEvent?.title ?? ''}`,
-      subtitle: `${programRegs.length} ${programRegs.length === 1 ? 'entry' : 'entries'} • ${programRegs.length} of ${colleges.length} colleges`,
-      meta: 'Registration Control • program view',
+      subtitle: `${programRegs.length} ${programRegs.length === 1 ? 'entry' : 'entries'} • ${programRegs.length} of ${scopedCollegeIds.size} colleges`,
+      meta: `Registration Control • program view • ${gatewayFilter === 'all' ? 'All gateways' : gatewayFilter}`,
       sections: [
         {
           heading: `${programEvent?.code ?? 'PROG'} — ${programEvent?.title ?? 'Program'}`,
@@ -1981,6 +1998,25 @@ export const AdminRegistrationsPage: React.FC = () => {
         </div>
       </div>
 
+      {gatewayFilter !== 'all' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F4A629]/30 bg-[#F4A629]/5 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setGatewayFilter('all')
+              setCollegeFilter('all')
+              setOpenProgramId(null)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-bold cursor-pointer hover:bg-white/5"
+          >
+            ← All gateways
+          </button>
+          <span className="text-[11px] font-semibold opacity-70">
+            {gatewayFilter} · {scopedCollegeIds.size} colleges
+          </span>
+        </div>
+      ) : null}
+
       {/* Gateway Pills + View Mode */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
@@ -1994,6 +2030,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                 onClick={() => {
                   setGatewayFilter(gw)
                   setCollegeFilter('all')
+                  setOpenProgramId(null)
                 }}
                 className={cn(
                   'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
@@ -2021,7 +2058,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               registrationsTab === 'colleges' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
             )}
           >
-            Colleges ({colleges.length})
+            Colleges ({scopedCollegeIds.size})
           </button>
           <button
             type="button"
@@ -2061,7 +2098,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           {openProgramId ? (
             (() => {
               const openEvent = events.find((e) => e.id === openProgramId)
-              const programRegs = registrations.filter((reg) => reg.eventId === openProgramId)
+              const programRegs = gatewayRegistrations.filter((reg) => reg.eventId === openProgramId)
               const programStudents = programRegs.flatMap((reg) =>
                 (reg.participantIds ?? []).map((pid) => ({
                   reg,
@@ -2148,7 +2185,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
               {events.map((ev) => {
-                const regs = registrations.filter((reg) => reg.eventId === ev.id)
+                const regs = gatewayRegistrations.filter((reg) => reg.eventId === ev.id)
                 const studentCount = regs.reduce((total, reg) => total + (reg.participantIds ?? []).length, 0)
                 return (
                   <button
@@ -2167,7 +2204,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                     </div>
                     <p className="mt-1.5 text-sm font-bold leading-snug break-words">{ev.title}</p>
                     <p className="mt-1 text-[10px] opacity-60">
-                      {regs.length} of {colleges.length} colleges entered
+                      {regs.length} of {scopedCollegeIds.size} colleges entered
                     </p>
                   </button>
                 )
