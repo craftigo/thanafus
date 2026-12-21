@@ -1510,7 +1510,6 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [registrationsTab, setRegistrationsTab] = useState<'colleges' | 'programs'>('colleges')
   const [openProgramId, setOpenProgramId] = useState<string | null>(null)
   const [openStudentId, setOpenStudentId] = useState<string | null>(null)
-  const [statusFilter, setStatusFilter] = useState<'all' | 'registered' | 'pending'>('all')
   // Inside a college: Senior / Junior / General, by the program's own category.
   const [collegeCategoryFilter, setCollegeCategoryFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
   const [printOpen, setPrintOpen] = useState(false)
@@ -1671,8 +1670,6 @@ export const AdminRegistrationsPage: React.FC = () => {
         return { college, items, studentCount: studentIds.size, lastSubmit }
       })
       .filter((row) => {
-        if (statusFilter === 'registered' && row.items.length === 0) return false
-        if (statusFilter === 'pending' && row.items.length > 0) return false
         if (!q) return true
         if (row.college.name.toLowerCase().includes(q) || row.college.code.toLowerCase().includes(q)) return true
         return row.items.some((reg) => {
@@ -1693,7 +1690,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           gatewayOrder(collegeGateway(a.college)) - gatewayOrder(collegeGateway(b.college)) ||
           a.college.code.localeCompare(b.college.code),
       )
-  }, [colleges, registrations, events, participants, gatewayFilter, collegeFilter, collegeCategoryFilter, statusFilter, searchQuery])
+  }, [colleges, registrations, events, participants, gatewayFilter, collegeFilter, collegeCategoryFilter, searchQuery])
 
   const registeredCollegeIds = useMemo(
     () => new Set(registrations.map((reg) => reg.collegeId)),
@@ -1708,12 +1705,6 @@ export const AdminRegistrationsPage: React.FC = () => {
     () => new Set(registrations.flatMap((reg) => reg.participantIds ?? [])).size,
     [registrations],
   )
-  const registeredPercent = colleges.length > 0 ? Math.round((registeredCount / colleges.length) * 100) : 0
-  const gatewaySummary = GATEWAYS.map((gateway) => {
-    const inGateway = colleges.filter((c) => collegeGateway(c) === gateway)
-    const registered = inGateway.filter((c) => registeredCollegeIds.has(c.id)).length
-    return { gateway, total: inGateway.length, registered, pending: inGateway.length - registered }
-  })
 
   const formatSubmitTime = (time: number) =>
     time > 0
@@ -1841,7 +1832,7 @@ export const AdminRegistrationsPage: React.FC = () => {
     const blob = buildTablePdf({
       title: 'THANAFUS 7.0 — Registration Control',
       subtitle: `${registeredCount} of ${colleges.length} colleges registered • ${pendingCount} pending`,
-      meta: `${scope} • ${statusFilter === 'all' ? 'All colleges' : statusFilter === 'registered' ? 'Registered only' : 'Not registered only'} • ${collegeRows.length} colleges in view`,
+      meta: `${scope} • ${collegeRows.length} colleges in view`,
       sections,
     })
     downloadBlob(blob, 'thanafus-registration-control.pdf')
@@ -2590,88 +2581,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             )
           })()}
           {!openStudentId && (<>
-          <div className={cn(softCard, 'space-y-3 p-4')}>
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div className="flex items-end gap-5">
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Registered</p>
-                  <p className="font-heading text-2xl font-extrabold text-[#F4A629]">
-                    {registeredCount}
-                    <span className="text-sm font-bold opacity-55"> / {colleges.length}</span>
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Pending</p>
-                  <p className="font-heading text-2xl font-extrabold">{pendingCount}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Students</p>
-                  <p className="font-heading text-2xl font-extrabold text-[#6CD2F5]">
-                    {totalStudentsRegistered}
-                    <span className="ml-1 text-[11px] font-bold opacity-55">on entries: {studentsOnEntries}</span>
-                  </p>
-                </div>
-              </div>
-              <p className="text-[11px] opacity-60">
-                {registeredPercent}% of colleges have entered at least one item
-              </p>
-            </div>
-
-            <div className="h-2 overflow-hidden rounded-full bg-current/10">
-              <div className="h-full rounded-full bg-[#F4A629]" style={{ width: `${registeredPercent}%` }} />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {gatewaySummary.map((summary) => {
-                const percent = summary.total > 0 ? Math.round((summary.registered / summary.total) * 100) : 0
-                return (
-                  <div
-                    key={summary.gateway}
-                    className={cn(
-                      'rounded-xl border p-3',
-                      light ? 'border-[#0D0D0D]/10 bg-white' : 'border-white/10 bg-white/[0.02]',
-                    )}
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="truncate text-[11px] font-bold">{gatewayShort(summary.gateway)}</p>
-                      <p className="font-mono text-[11px] font-bold text-[#F4A629]">
-                        {summary.registered}/{summary.total}
-                      </p>
-                    </div>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-current/10">
-                      <div className="h-full rounded-full bg-[#F4A629]" style={{ width: `${percent}%` }} />
-                    </div>
-                    <p className="mt-1.5 text-[10px] opacity-55">{summary.pending} still pending</p>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
-              {([
-                { id: 'all' as const, label: `All colleges (${colleges.length})` },
-                { id: 'registered' as const, label: `Registered (${registeredCount})` },
-                { id: 'pending' as const, label: `Not registered (${pendingCount})` },
-              ]).map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => setStatusFilter(chip.id)}
-                  className={cn(
-                    'rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer',
-                    statusFilter === chip.id
-                      ? 'bg-[#F4A629] text-[#0D0D0D] shadow'
-                      : light
-                        ? 'border border-[#0D0D0D]/12 text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
-                        : 'border border-white/15 text-[#F5F2EA]/70 hover:bg-white/5',
-                  )}
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
