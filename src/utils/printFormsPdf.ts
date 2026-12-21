@@ -38,9 +38,7 @@ const PAGE_HEIGHT = 841.89
 const MARGIN = 30
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2
 
-const GOLD: [number, number, number] = [0.957, 0.651, 0.161]
 const INK: [number, number, number] = [0.055, 0.055, 0.07]
-const HEADER_NAME = 'Thanafus 7.0 \u2014 Jamia Darussalam Inter College Arts'
 
 interface DocState {
   pages: string[][]
@@ -151,26 +149,33 @@ const drawCentered = (
   drawText(doc, clean, x + offset, y, size, bold)
 }
 
-/** The heading block both forms share: logo, festival name, form title, session and item. */
+/** The heading both forms share: the large crest, one festival line under it, then
+ *  the form title and the session / item line. */
 const drawHeading = (doc: DocState, title: string, session: string, item: string): void => {
   const top = doc.y
-
-  doc.ops.push(fillOp(MARGIN, top - 4, CONTENT_WIDTH, 4, GOLD))
-  doc.y = top - 12
-
-  const logoHeight = 26
-  const logoWidth = doc.logo ? (doc.logo.width / doc.logo.height) * logoHeight : 0
-  if (doc.logo && logoWidth > 0) {
-    const y = doc.y - logoHeight
+  const logoWidth = Math.min(CONTENT_WIDTH * 0.42, 210)
+  const logoHeight = doc.logo ? (doc.logo.height / doc.logo.width) * logoWidth : 0
+  if (doc.logo && logoHeight > 0) {
+    const x = MARGIN + (CONTENT_WIDTH - logoWidth) / 2
+    const y = top - logoHeight
     doc.ops.push(
-      `q ${logoWidth.toFixed(2)} 0 0 ${logoHeight.toFixed(2)} ${MARGIN.toFixed(2)} ${y.toFixed(2)} cm /Im1 Do Q`,
+      `q ${logoWidth.toFixed(2)} 0 0 ${logoHeight.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im1 Do Q`,
     )
-    drawText(doc, HEADER_NAME, MARGIN + logoWidth + 10, y + 8, 13, true)
+    doc.y = y - 12
   } else {
-    drawText(doc, HEADER_NAME, MARGIN, doc.y - 20, 13, true)
+    doc.y = top - 8
   }
 
-  doc.y -= logoHeight + 8
+  drawCentered(
+    doc,
+    'Jamia Darussalam Inter Collegiate Arts Fest 2026-27',
+    MARGIN,
+    CONTENT_WIDTH,
+    doc.y - 10,
+    12,
+    true,
+  )
+  doc.y -= 20
   doc.ops.push(lineOp(MARGIN, doc.y, MARGIN + CONTENT_WIDTH, doc.y, 1, 0.2))
   doc.y -= 18
 
@@ -363,12 +368,12 @@ const drawStageControllerFooter = (doc: DocState): void => {
   doc.y -= height
 }
 
-const ROW_HEIGHT_TABULATION = 24
-const ROW_HEIGHT_SLIP = 26
+const ROW_HEIGHT_TABULATION = 31
+const ROW_HEIGHT_SLIP = 33
 
 const drawTabulationSheet = (doc: DocState, sheet: PrintFormSheet): void => {
   breakPage(doc)
-  drawHeading(doc, 'TABULATION SHEET - GRAND FINALE', sheet.section, `${sheet.eventCode}  ${sheet.eventTitle}`)
+  drawHeading(doc, 'TABULATION SHEET - GRAND FINALE', sheet.section, sheet.eventTitle)
 
   const title = `Tabulation - ${sheet.eventCode}`
   drawColumnHeader(doc, TABULATION_COLUMNS, false, title)
@@ -419,7 +424,7 @@ const drawTabulationSheet = (doc: DocState, sheet: PrintFormSheet): void => {
 
 const drawStageSlip = (doc: DocState, sheet: PrintFormSheet): void => {
   breakPage(doc)
-  drawHeading(doc, 'STAGE SLIP - GRAND FINALE', sheet.section, `${sheet.eventCode}  ${sheet.eventTitle}`)
+  drawHeading(doc, 'STAGE SLIP - GRAND FINALE', sheet.section, sheet.eventTitle)
 
   const title = `Stage slip - ${sheet.eventCode}`
   drawColumnHeader(doc, SLIP_COLUMNS, false, title)
@@ -479,7 +484,9 @@ const deflateBytes = async (data: Uint8Array): Promise<Uint8Array> => {
 async function loadLogo(): Promise<PdfImage | null> {
   try {
     const base = import.meta.env.BASE_URL ?? '/'
-    const response = await fetch(`${base}thanafus-logo.png`)
+    // The crest he sent for the printed forms; the older site lockup is the fallback.
+    let response = await fetch(`${base}thanafus-crest.png`)
+    if (!response.ok) response = await fetch(`${base}thanafus-logo.png`)
     if (!response.ok) return null
     const png = new Uint8Array(await response.arrayBuffer())
     const signature = [137, 80, 78, 71, 13, 10, 26, 10]
