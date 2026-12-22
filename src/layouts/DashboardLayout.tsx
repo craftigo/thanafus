@@ -43,6 +43,7 @@ import { CustomSelect } from '@/components/ui/CustomSelect'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
 import { isLocalHostEnvironment } from '@/utils/hostGuard'
 import { SyncNotice } from '@/components/ui/SyncNotice'
+import { DatabaseLoadGate } from '@/components/ui/DatabaseLoadGate'
 import { RosterSyncBanner } from '@/components/ui/RosterSyncBanner'
 import { cn } from '@/utils/cn'
 
@@ -511,7 +512,9 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             >
-              <Outlet context={{ light }} />
+              <DatabaseLoadGate light={light}>
+                <Outlet context={{ light }} />
+              </DatabaseLoadGate>
             </motion.div>
           </AnimatePresence>
         </main>
