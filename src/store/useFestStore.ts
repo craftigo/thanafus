@@ -152,12 +152,19 @@ let isMergingPhotos = false
 const photoWriteQueue = new Set<string>()
 let photoWriteRun: Promise<void> | null = null
 let photoWriteFailureReported = false
+/**
+ * Photos that are on the roster but not in the database yet. They stay on the card while
+ * they are retried, so a slow save never looks like a lost photo.
+ */
+const pendingPhotos = new Map<string, { photo: string; lastAttemptAt: number }>()
+const PHOTO_RETRY_DELAYS_MS = [1500, 4000]
+const PHOTO_RETRY_AFTER_MS = 60_000
 
 function restoreCachedPhotos(participants: Participant[]): Participant[] | null {
   let changed = false
   const next = participants.map((person) => {
     if (person.photoUrl) return person
-    const photo = cachedPhoto(person.id)
+    const photo = cachedPhoto(person.id) ?? pendingPhotos.get(person.id)?.photo
     if (!photo) return person
     changed = true
     return { ...person, photoUrl: photo }
@@ -190,9 +197,17 @@ function queuePhotoWrite(participants: Participant[]): void {
   const role = useFestStore.getState().authenticatedRole
   if (role !== 'college_leader' && role !== 'super_admin') return
   let queued = false
+  const now = Date.now()
   for (const person of participants) {
     if (!person.photoUrl) continue
     if (isPhotoStored(person.id, person.photoUrl)) continue
+    // A photo that already failed its retries is not hammered on every refresh; it is
+    // tried again a minute later, and the card keeps showing it meanwhile.
+    const pending = pendingPhotos.get(person.id)
+    if (pending && pending.photo === person.photoUrl && now - pending.lastAttemptAt < PHOTO_RETRY_AFTER_MS) {
+      continue
+    }
+    pendingPhotos.set(person.id, { photo: person.photoUrl, lastAttemptAt: now })
     photoWriteQueue.add(person.id)
     queued = true
   }
@@ -202,34 +217,43 @@ function queuePhotoWrite(participants: Participant[]): void {
 async function flushPhotoWrites(): Promise<void> {
   if (photoWriteRun) return photoWriteRun
   photoWriteRun = (async () => {
-    const touchedColleges = new Set<string>()
     while (photoWriteQueue.size > 0) {
       const ids = [...photoWriteQueue]
       photoWriteQueue.clear()
       for (const id of ids) {
-        const person = useFestStore.getState().participants.find((p) => p.id === id)
+        let person = useFestStore.getState().participants.find((p) => p.id === id)
         if (!person?.photoUrl) continue
-        if (isPhotoStored(person.id, person.photoUrl)) continue
-        const ok = await saveParticipantPhoto(person.id, person.collegeId, person.photoUrl)
+        if (isPhotoStored(person.id, person.photoUrl)) {
+          pendingPhotos.delete(id)
+          continue
+        }
+        let ok = await saveParticipantPhoto(person.id, person.collegeId, person.photoUrl)
+        // Two quick retries: a spike in the database is the usual reason a save fails,
+        // and it clears in seconds.
+        for (let attempt = 0; !ok && attempt < PHOTO_RETRY_DELAYS_MS.length; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, PHOTO_RETRY_DELAYS_MS[attempt]))
+          person = useFestStore.getState().participants.find((p) => p.id === id)
+          if (!person?.photoUrl) break
+          if (isPhotoStored(person.id, person.photoUrl)) {
+            ok = true
+            break
+          }
+          ok = await saveParticipantPhoto(person.id, person.collegeId, person.photoUrl)
+        }
         if (ok) {
-          touchedColleges.add(person.collegeId)
+          pendingPhotos.delete(id)
           continue
         }
         if (!photoWriteFailureReported) {
           photoWriteFailureReported = true
+          const name = useFestStore.getState().participants.find((p) => p.id === id)?.fullName ?? 'this student'
           useFestStore
             .getState()
             .showToast(
-              `The photo for ${person.fullName} did not reach the database. It is still in this browser - save the member again to retry.`,
+              `The photo for ${name} has not reached the database yet. It is still on this device - it will retry by itself.`,
             )
         }
       }
-    }
-    // A photo just written is the newest copy; read that college back so two leaders
-    // editing the same roster do not drift apart.
-    for (const collegeId of touchedColleges) {
-      const photos = await fetchCollegePhotos(collegeId, true)
-      if (photos) applyCollegePhotos(collegeId, photos)
     }
   })().finally(() => {
     photoWriteRun = null
@@ -906,14 +930,19 @@ export const useFestStore = create<FestState>()(
       savePhotoNow: async (participantId) => {
         const person = get().participants.find((p) => p.id === participantId)
         if (!person?.photoUrl) return false
-        const ok = await saveParticipantPhoto(person.id, person.collegeId, person.photoUrl)
-        if (!ok && !photoWriteFailureReported) {
-          photoWriteFailureReported = true
-          get().showToast(
-            `The photo for ${person.fullName} did not reach the database. It is still in this browser - save the member again to retry.`,
-          )
+        // Goes through the same queue as every other photo, so the save the watcher
+        // already started is the save this waits for - never two writes of one photo.
+        pendingPhotos.set(person.id, { photo: person.photoUrl, lastAttemptAt: Date.now() })
+        photoWriteQueue.add(person.id)
+        // Wait for this photo's own turn, retries included, so the caller can show
+        // "Saving photo..." for as long as the save really takes.
+        for (let tick = 0; tick < 100; tick += 1) {
+          await flushPhotoWrites()
+          if (isPhotoStored(person.id, person.photoUrl)) return true
+          if (!photoWriteRun && !photoWriteQueue.has(person.id)) return false
+          await new Promise((resolve) => setTimeout(resolve, 200))
         }
-        return ok
+        return isPhotoStored(person.id, person.photoUrl)
       },
 
       // One press renumbers every student in the fest from T11 upward, college by college

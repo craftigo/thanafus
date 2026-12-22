@@ -25,6 +25,7 @@ import {
   Download,
   FileDown,
   KeyRound,
+  Loader2,
   Lock,
   Pencil,
   Plus,
@@ -412,8 +413,11 @@ export const LeaderDashboardPage: React.FC = () => {
   )
 }
 
-/** Largest profile photo a leader can pick, before cropping. */
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024
+/** Largest photo a leader can pick. A phone camera photo is 3-8 MB, so the old 2 MB
+ *  limit rejected almost every real photo; the cropper shrinks whatever arrives to the
+ *  same 512x512 JPEG, so a big file costs the phone a moment of decoding and nothing
+ *  more. */
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024
 
 const categoryLabelFor = (category: AgeCategory): string =>
   category === 'junior'
@@ -569,8 +573,15 @@ export const LeaderParticipantsPage: React.FC = () => {
     setMemberStep(2)
   }
 
+  // Saving a member with a photo waits for the photo itself to reach the database, so
+  // the leader sees "Saving photo..." instead of a card that shows initials until the
+  // next refresh.
+  const [savingMember, setSavingMember] = useState(false)
+  const savePhotoNow = useFestStore((s) => s.savePhotoNow)
+
   // Step 2 saves the member, then step 3 confirms it.
-  const commitMember = () => {
+  const commitMember = async () => {
+    if (savingMember) return
     if (!fullName.trim() || !memberId.trim() || !dob) return
     if (!photoUrl && !editingId) {
       setPhotoError('A profile photo is required.')
@@ -579,37 +590,46 @@ export const LeaderParticipantsPage: React.FC = () => {
     }
     const cleanChest = memberId.trim().toUpperCase()
     if (!derivedCategory && !editingId) return
-    setSavedWasEdit(Boolean(editingId))
-    const ageCategory: AgeCategory = derivedCategory ?? storedCategory ?? 'general'
-    const categoryLabel = categoryLabelFor(ageCategory)
-    if (editingId) {
-      updateParticipant(editingId, {
-        fullName: fullName.trim(),
-        ageCategory,
-        course: categoryLabel,
-        chestNumber: cleanChest,
-        dob,
-        ...(photoUrl ? { photoUrl } : {}),
-      })
-      setEditingId(null)
-    } else {
-      addParticipant({
-        fullName: fullName.trim(),
-        chestNumber: cleanChest,
-        gender: 'Male',
-        dob,
-        phone: '',
-        email: '',
-        collegeId: currentCollegeId,
-        course: categoryLabel,
-        academicYear: categoryLabel,
-        ageCategory,
-        verified: true,
-        idCardUploaded: true,
-        bonafideUploaded: true,
-        checkedIn: false,
-        ...(photoUrl ? { photoUrl } : {}),
-      })
+    setSavingMember(true)
+    try {
+      setSavedWasEdit(Boolean(editingId))
+      const ageCategory: AgeCategory = derivedCategory ?? storedCategory ?? 'general'
+      const categoryLabel = categoryLabelFor(ageCategory)
+      let personId = editingId
+      if (editingId) {
+        updateParticipant(editingId, {
+          fullName: fullName.trim(),
+          ageCategory,
+          course: categoryLabel,
+          chestNumber: cleanChest,
+          dob,
+          ...(photoUrl ? { photoUrl } : {}),
+        })
+        setEditingId(null)
+      } else {
+        const created = addParticipant({
+          fullName: fullName.trim(),
+          chestNumber: cleanChest,
+          gender: 'Male',
+          dob,
+          phone: '',
+          email: '',
+          collegeId: currentCollegeId,
+          course: categoryLabel,
+          academicYear: categoryLabel,
+          ageCategory,
+          verified: true,
+          idCardUploaded: true,
+          bonafideUploaded: true,
+          checkedIn: false,
+          ...(photoUrl ? { photoUrl } : {}),
+        })
+        personId = created.id
+      }
+      // The member is on the roster either way; this only makes the photo wait.
+      if (personId && photoUrl) await savePhotoNow(personId)
+    } finally {
+      setSavingMember(false)
     }
     setSavedMember({ name: fullName.trim(), chest: cleanChest })
     resetForm()
@@ -647,9 +667,18 @@ export const LeaderParticipantsPage: React.FC = () => {
         <button
           type="button"
           onClick={commitMember}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer sm:w-auto"
+          disabled={savingMember}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
         >
-          <Check className="h-4 w-4" /> {editingId ? 'Save Member' : 'Add Member'}
+          {savingMember ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Saving photo...
+            </>
+          ) : (
+            <>
+              <Check className="h-4 w-4" /> {editingId ? 'Save Member' : 'Add Member'}
+            </>
+          )}
         </button>
       </div>
     ) : null
@@ -1003,7 +1032,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                           return
                         }
                         if (file.size > MAX_PHOTO_BYTES) {
-                          setPhotoError('Photo must be under 2 MB')
+                          setPhotoError('Photo must be under 25 MB')
                           return
                         }
                         setPhotoError('')
