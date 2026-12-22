@@ -131,3 +131,21 @@ export const buildFestWideCodeLetterPlan = (
     newLetter: `HFZ${String(index + 1).padStart(3, '0')}`,
   }))
 }
+
+/** Printed wherever a code letter would appear but none has been assigned yet. */
+export const NO_CODE_YET = 'No code yet'
+
+/** The code letter itself, trimmed, or '' when the student has none yet. */
+export const codeText = (letter?: string | null): string => (letter ?? '').trim()
+
+/** 'Code HFZ012', or the placeholder while no code is assigned. */
+export const codeLabel = (letter?: string | null): string => {
+  const code = codeText(letter)
+  return code ? `Code ${code}` : NO_CODE_YET
+}
+
+/** ' · Code HFZ012' when there is a code, '' when there is not — safe to append to a line. */
+export const codeSuffix = (letter?: string | null): string => {
+  const code = codeText(letter)
+  return code ? ` · Code ${code}` : ''
+}

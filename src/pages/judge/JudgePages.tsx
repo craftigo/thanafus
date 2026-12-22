@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Phone, Save, Search, User
 import { useFestStore } from '@/store/useFestStore'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
+import { codeLabel } from '@/utils/participantCodes'
 
 type GradeVal = '' | 'A' | 'B' | 'C'
 
@@ -518,7 +519,7 @@ export const JudgeHistoryPage: React.FC = () => {
               >
                 <div>
                   <p className="font-bold text-sm">
-                    {ev?.title ?? s.eventId} • Code {s.codeLetter}
+                    {ev?.title ?? s.eventId} • {codeLabel(s.codeLetter)}
                   </p>
                   <p className="text-xs opacity-65">Updated {s.updatedAt}</p>
                 </div>

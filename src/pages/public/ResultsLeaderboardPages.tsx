@@ -21,6 +21,7 @@ import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/gateways'
+import { codeLabel } from '@/utils/participantCodes'
 
 export const ResultsListPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
@@ -99,7 +100,7 @@ export const ResultsListPage: React.FC = () => {
                           <span className="font-semibold">{col?.shortName ?? s.collegeId}</span>
                         </span>
                         <span className="text-xs text-slate-400">
-                          Code {s.codeLetter} • {s.totalScore} pts • Grade {s.grade ?? '-'}
+                          {codeLabel(s.codeLetter)} • {s.totalScore} pts • Grade {s.grade ?? '-'}
                         </span>
                       </div>
                     )
@@ -153,7 +154,7 @@ export const EventResultDetailPage: React.FC = () => {
                   <div>
                     <p className="font-heading font-bold text-lg">{col?.name ?? s.collegeId}</p>
                     <p className="text-xs text-slate-400">
-                      Code {s.codeLetter} • {s.remarks}
+                      {codeLabel(s.codeLetter)} • {s.remarks}
                     </p>
                   </div>
                 </div>

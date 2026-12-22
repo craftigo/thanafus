@@ -2,6 +2,7 @@ import React from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { cn } from '@/utils/cn'
+import { codeLabel } from '@/utils/participantCodes'
 import type { AgeCategory } from '@/types'
 
 /** Initials for a student with no photo: the same fallback the roster cards use. */
@@ -208,7 +209,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
                   <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono font-bold">
-                    {team ? 'group' : `Code ${reg.codeLetter}`}
+                    {team ? 'group' : codeLabel(reg.codeLetter)}
                   </span>
                   {team && (
                     <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono font-bold opacity-70">

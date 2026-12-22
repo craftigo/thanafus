@@ -43,6 +43,7 @@ import { PhotoCropper } from '@/components/ui/PhotoCropper'
 import { AGE_CATEGORY_LABELS, ageRangeSummary, categoryFromDob } from '@/config/ageCategories'
 import { collegeGateway, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
+import { codeLabel } from '@/utils/participantCodes'
 import type { AgeCategory, Registration } from '@/types'
 
 export const LeaderDashboardPage: React.FC = () => {
@@ -1978,7 +1979,7 @@ export const LeaderEntriesPage: React.FC = () => {
                     <div className="min-w-0">
                       <p className="font-semibold text-sm">{ev?.title ?? 'Event removed'}</p>
                       <p className="text-xs opacity-70">
-                        Code {r.codeLetter} • {r.participantIds.length} artist{r.participantIds.length === 1 ? '' : 's'}
+                        {codeLabel(r.codeLetter)} • {r.participantIds.length} artist{r.participantIds.length === 1 ? '' : 's'}
                         {r.teamName ? ` • ${r.teamName}` : ''}
                       </p>
                     </div>
