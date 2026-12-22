@@ -34,7 +34,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react'
-import { useFestStore } from '@/store/useFestStore'
+import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { changeCollegePassword } from '@/lib/supabaseAuth'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
@@ -46,7 +46,69 @@ import { AGE_CATEGORY_LABELS, ageRangeSummary, categoryFromDob } from '@/config/
 import { collegeGateway, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import { codeLabel } from '@/utils/participantCodes'
-import type { AgeCategory, Registration } from '@/types'
+import type { AgeCategory, College, Registration } from '@/types'
+
+/**
+ * A college panel shows the college that is actually selected, or asks which one.
+ *
+ * It used to fall back to the first college in the list, so a selection that did not
+ * survive (a saved copy from before the list changed, or a browser that could not
+ * save the pick) quietly opened another college's panel.
+ */
+const LeaderCollegePicker: React.FC<{
+  light: boolean
+  colleges: College[]
+  currentCollegeId: string
+  onPick: (id: string) => void
+  what: string
+}> = ({ light, colleges, currentCollegeId, onPick, what }) => (
+  <div className="mx-auto max-w-md space-y-4 py-10 text-center">
+    <Users className="mx-auto h-7 w-7 text-[#F4A629]" />
+    <div className="space-y-1">
+      <h1 className="font-heading text-xl font-extrabold">Choose a college</h1>
+      <p className="text-xs leading-relaxed opacity-70">
+        {currentCollegeId
+          ? 'The college this panel was showing is not in the list any more.'
+          : 'This panel needs a college before it can open a roster.'}{' '}
+        Pick one to open {what}.
+      </p>
+    </div>
+    <CustomSelect
+      value={currentCollegeId}
+      onChange={onPick}
+      ariaLabel="Choose a college"
+      placeholder="Select a college"
+      options={colleges.map((c) => ({
+        value: c.id,
+        label: `${c.shortName} (${c.code})`,
+        group: c.district,
+      }))}
+    />
+    <p className={cn('text-[11px]', light ? 'text-zinc-500' : 'text-zinc-400')}>
+      {colleges.length} colleges in the list
+    </p>
+  </div>
+)
+
+/** The college switcher a staff member sees; a signed-in college leader never sees it. */
+const LeaderCollegeSwitcher: React.FC<{
+  colleges: College[]
+  currentCollegeId: string
+  onPick: (id: string) => void
+}> = ({ colleges, currentCollegeId, onPick }) => (
+  <CustomSelect
+    value={currentCollegeId}
+    onChange={onPick}
+    ariaLabel="Switch college"
+    className="w-56"
+    placeholder="Select a college"
+    options={colleges.map((c) => ({
+      value: c.id,
+      label: `${c.shortName} (${c.code})`,
+      group: c.district,
+    }))}
+  />
+)
 
 export const LeaderDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -64,9 +126,17 @@ export const LeaderDashboardPage: React.FC = () => {
   const [passError, setPassError] = useState<string | null>(null)
   const [passSuccess, setPassSuccess] = useState(false)
 
-  const college = colleges.find((c) => c.id === currentCollegeId) ?? colleges[0]
+  const college = colleges.find((c) => c.id === currentCollegeId)
   if (!college) {
-    return <div className="p-6 text-sm text-slate-400">No colleges loaded yet.</div>
+    return (
+      <LeaderCollegePicker
+        light={light}
+        colleges={colleges}
+        currentCollegeId={currentCollegeId}
+        onPick={setCurrentCollege}
+        what="the college panel"
+      />
+    )
   }
   const myParticipants = participants.filter((p) => p.collegeId === college.id)
   const myRegs = registrations.filter((r) => r.collegeId === college.id)
@@ -112,16 +182,10 @@ export const LeaderDashboardPage: React.FC = () => {
             <KeyRound className="w-3.5 h-3.5 text-[#C9A7F5]" /> Change Password
           </button>
           {!lockedCollegeSession && (
-            <CustomSelect
-              value={college.id}
-              onChange={setCurrentCollege}
-              ariaLabel="Switch college"
-              className="w-56"
-              options={colleges.map((c) => ({
-                value: c.id,
-                label: `${c.shortName} (${c.code})`,
-                group: c.district,
-              }))}
+            <LeaderCollegeSwitcher
+              colleges={colleges}
+              currentCollegeId={college.id}
+              onPick={setCurrentCollege}
             />
           )}
         </div>
@@ -386,9 +450,24 @@ export const LeaderParticipantsPage: React.FC = () => {
   const [cropFile, setCropFile] = useState<File | null>(null)
   const [photoError, setPhotoError] = useState('')
   const updateParticipant = useFestStore((s) => s.updateParticipant)
+  const setCurrentCollege = useFestStore((s) => s.setCurrentCollege)
+  const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
+
+  const college = colleges.find((c) => c.id === currentCollegeId)
+  if (!college) {
+    return (
+      <LeaderCollegePicker
+        light={light}
+        colleges={colleges}
+        currentCollegeId={currentCollegeId}
+        onPick={setCurrentCollege}
+        what="its roster"
+      />
+    )
+  }
 
   const myRoster = participants.filter((p) => p.collegeId === currentCollegeId)
-  const collegeName = colleges.find((c) => c.id === currentCollegeId)?.name
+  const collegeName = college.name
   const juniorCount = myRoster.filter((p) => p.ageCategory === 'junior').length
   const seniorCount = myRoster.filter((p) => p.ageCategory === 'senior').length
 
@@ -622,6 +701,13 @@ export const LeaderParticipantsPage: React.FC = () => {
           >
             <Plus className="h-4 w-4" /> Add Member
           </button>
+          {!lockedCollegeSession && (
+            <LeaderCollegeSwitcher
+              colleges={colleges}
+              currentCollegeId={college.id}
+              onPick={setCurrentCollege}
+            />
+          )}
         </div>
       </div>
 
@@ -1075,9 +1161,25 @@ export const LeaderStudentsPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
   const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
+  const setCurrentCollege = useFestStore((s) => s.setCurrentCollege)
+  const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const [openStudentId, setOpenStudentId] = useState<string | null>(null)
+  const [loadingLive, setLoadingLive] = useState(false)
 
   const college = colleges.find((c) => c.id === currentCollegeId)
+  if (!college) {
+    return (
+      <div className="max-w-3xl">
+        <LeaderCollegePicker
+          light={light}
+          colleges={colleges}
+          currentCollegeId={currentCollegeId}
+          onPick={setCurrentCollege}
+          what="its students"
+        />
+      </div>
+    )
+  }
   const roster = participants
     .filter((p) => p.collegeId === currentCollegeId)
     .sort(
@@ -1105,6 +1207,7 @@ export const LeaderStudentsPage: React.FC = () => {
   }
 
   const entriesOf = (id: string) => registrations.filter((r) => (r.participantIds ?? []).includes(id)).length
+  const myEntries = registrations.filter((r) => r.collegeId === currentCollegeId).length
   const juniorCount = roster.filter((p) => p.ageCategory === 'junior').length
   const seniorCount = roster.filter((p) => p.ageCategory === 'senior').length
 
@@ -1174,6 +1277,13 @@ export const LeaderStudentsPage: React.FC = () => {
             <FileDown className="h-4 w-4" /> Export PDF
           </button>
         )}
+        {!lockedCollegeSession && (
+          <LeaderCollegeSwitcher
+            colleges={colleges}
+            currentCollegeId={college.id}
+            onPick={setCurrentCollege}
+          />
+        )}
       </div>
 
       <div className={cn(softCard, 'flex flex-wrap items-center gap-1.5 p-4')}>
@@ -1193,15 +1303,30 @@ export const LeaderStudentsPage: React.FC = () => {
         <div className={cn(softCard, 'flex flex-col items-center gap-2 px-4 py-10 text-center')}>
           <Users className="h-6 w-6 text-[#F4A629]" />
           <p className="text-sm font-bold">No students on the roster yet</p>
-          <p className="max-w-xs text-xs leading-relaxed opacity-65">
-            Students appear here once they are added on the roster.
+          <p className="max-w-sm text-xs leading-relaxed opacity-65">
+            {myEntries > 0
+              ? `${college.name} has ${myEntries} ${myEntries === 1 ? 'entry' : 'entries'} in the shared database, but none of its students are on the roster this panel can see. The roster was never sent from the college's browser.`
+              : `${college.name} has no students on the roster this panel can see. If the college has added them, load the shared database first.`}
           </p>
-          <Link
-            to="/leader/participants"
-            className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105"
-          >
-            Go to Roster
-          </Link>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              disabled={loadingLive}
+              onClick={() => {
+                setLoadingLive(true)
+                void syncFestStateFromSupabase(true).finally(() => setLoadingLive(false))
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-current/20 px-4 py-2.5 text-xs font-bold transition hover:bg-current/5 cursor-pointer disabled:opacity-50"
+            >
+              {loadingLive ? 'Loading…' : 'Load from database'}
+            </button>
+            <Link
+              to="/leader/participants"
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105"
+            >
+              Go to Roster
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">

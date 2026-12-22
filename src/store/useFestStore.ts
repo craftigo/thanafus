@@ -100,6 +100,45 @@ function pushCollegeRoster(
   return syncCollegeParticipants(roster, removed)
 }
 
+/**
+ * Which college a panel is looking at lives in its own small key.
+ *
+ * The saved snapshot holds every student and photo, so it can reach the browser's
+ * storage limit; when a write is refused the whole snapshot stays as it was, and the
+ * panel comes back on whichever college that older copy was showing. A few bytes for
+ * the selection always fit, so the college a person picked survives a reload even then.
+ */
+const SELECTED_COLLEGE_KEY = 'thanafus-selected-college'
+
+function rememberSelectedCollege(collegeId: string): void {
+  if (!collegeId) return
+  try {
+    localStorage.setItem(SELECTED_COLLEGE_KEY, collegeId)
+  } catch {
+    // Storage unavailable; the saved snapshot still carries the selection.
+  }
+}
+
+/**
+ * Put the panel back on the college it was showing, as long as that college is still
+ * in the list. A signed-in college leader is pinned to their own college and is left
+ * alone.
+ */
+function restoreSelectedCollege(): void {
+  let saved: string | null = null
+  try {
+    saved = localStorage.getItem(SELECTED_COLLEGE_KEY)
+  } catch {
+    return
+  }
+  if (!saved) return
+  const state = useFestStore.getState()
+  if (state.lockedCollegeSession) return
+  if (state.currentCollegeId === saved) return
+  if (!state.colleges.some((college) => college.id === saved)) return
+  useFestStore.setState({ currentCollegeId: saved })
+}
+
 export interface ScheduleConflict {
   slotId: string
   type: 'stage_overlap' | 'judge_double_booking'
@@ -498,10 +537,12 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           currentRole: state.lockedCollegeSession ? 'college_leader' : role,
         })),
-      setCurrentCollege: (collegeId) =>
+      setCurrentCollege: (collegeId) => {
+        rememberSelectedCollege(collegeId)
         set((state) => ({
           currentCollegeId: state.lockedCollegeSession ?? collegeId,
-        })),
+        }))
+      },
       loginAdminSession: (username) => {
         set({
           authenticatedRole: 'super_admin',
@@ -523,6 +564,7 @@ export const useFestStore = create<FestState>()(
             currentRole: 'college_leader',
           }
         })
+        rememberSelectedCollege(collegeId)
         // Opening the panel puts this college's roster in the shared row, so the
         // admin can read the names on entries that are already registered.
         void saveRoster(get().participants)
@@ -2499,3 +2541,10 @@ useFestStore.subscribe((state, prevState) => {
     }
   }, 600)
 })
+
+// The saved snapshot is read during create, so the selection can be put back as soon
+// as the store exists. Running it once more on a microtask covers a slower storage.
+restoreSelectedCollege()
+if (typeof queueMicrotask === 'function') {
+  queueMicrotask(restoreSelectedCollege)
+}
