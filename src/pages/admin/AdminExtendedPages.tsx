@@ -30,6 +30,7 @@ import { Modal } from '@/components/ui/Modal'
 import { cn } from '@/utils/cn'
 import { downloadCsvFile } from '@/utils/export'
 import { GATEWAYS, collegeGateway, entryGateway, gatewayShort } from '@/utils/gateways'
+import { codeLabel } from '@/utils/participantCodes'
 
 export const AdminUsersPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -495,7 +496,7 @@ export const AdminIntelligencePage: React.FC = () => {
           subLabel = embedded.chestNumber || s.codeLetter || 'IND'
         } else {
           memberId = `t:${s.collegeId}:${reg?.id ?? s.id}`
-          displayName = reg?.teamName || col?.shortName || col?.name || `Code ${s.codeLetter}`
+          displayName = reg?.teamName || col?.shortName || col?.name || codeLabel(s.codeLetter)
           subLabel = s.codeLetter || 'TEAM'
         }
 
@@ -1274,7 +1275,7 @@ export const AdminIntelligencePage: React.FC = () => {
                       />
                     </div>
                     <p className="text-[11px] opacity-65 mt-0.5">
-                      {item.eventCode} • Code {item.codeLetter} • {gatewayShort(item.gateway)}
+                      {item.eventCode} • {codeLabel(item.codeLetter)} • {gatewayShort(item.gateway)}
                       {item.position ? ` • Place #${item.position}` : ''}
                     </p>
                   </div>

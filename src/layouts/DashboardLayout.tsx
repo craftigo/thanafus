@@ -43,6 +43,7 @@ import { CustomSelect } from '@/components/ui/CustomSelect'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
 import { isLocalHostEnvironment } from '@/utils/hostGuard'
 import { SyncNotice } from '@/components/ui/SyncNotice'
+import { RosterSyncBanner } from '@/components/ui/RosterSyncBanner'
 import { cn } from '@/utils/cn'
 
 interface NavItem {
@@ -501,6 +502,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
 
         <main className="flex-1 p-3.5 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-w-0">
           <SyncNotice light={light} />
+          <RosterSyncBanner light={light} />
           <AnimatePresence mode="wait">
             <motion.div
               key={pathname}

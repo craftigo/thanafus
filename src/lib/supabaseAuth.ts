@@ -133,27 +133,53 @@ export async function submitRegistrationRemote(registration: unknown): Promise<b
   }
 }
 
+/** What a roster save did, and — when it failed — the words the college should read. */
+export type RosterSyncResult =
+  | { ok: true }
+  | { ok: false; reason: 'not-configured' | 'not-signed-in' | 'rejected'; message: string }
+
+const ROSTER_SYNC_MESSAGES: Record<'not-configured' | 'not-signed-in' | 'rejected', string> = {
+  'not-configured':
+    'This build is not connected to the shared database, so the roster is only in this browser.',
+  'not-signed-in':
+    'This browser is not signed in to the shared database, so the roster was not saved. Sign in again, then retry.',
+  rejected:
+    'The shared database refused the roster save. Your students are safe in this browser — retry, and tell the admin if it keeps failing.',
+}
+
 /**
  * A college uploads its own roster into the shared row. The server keeps every
  * other college's records untouched, never drops a record the college did not
  * remove, and only accepts rows for the caller's own college.
+ *
+ * The caller must read the result: a roster that never reached the row is how a
+ * college's students went missing for a day without anyone noticing.
  */
 export async function syncCollegeParticipants(
   participants: unknown[],
   removed: string[] = [],
-): Promise<boolean> {
-  if (!supabase || !isSupabaseConfigured) return false
-  if (!Array.isArray(participants)) return false
-  if (participants.length === 0 && removed.length === 0) return false
+): Promise<RosterSyncResult> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, reason: 'not-configured', message: ROSTER_SYNC_MESSAGES['not-configured'] }
+  }
+  if (!Array.isArray(participants)) {
+    return { ok: false, reason: 'rejected', message: ROSTER_SYNC_MESSAGES.rejected }
+  }
+  // Nothing to send is not a failure: the college simply has no students and removed none.
+  if (participants.length === 0 && removed.length === 0) return { ok: true }
   try {
+    if (!(await hasSupabaseSession())) {
+      return { ok: false, reason: 'not-signed-in', message: ROSTER_SYNC_MESSAGES['not-signed-in'] }
+    }
     const { error } = await supabase.rpc('sync_college_participants', {
       p_participants: participants,
       p_removed: removed,
       p_client_cleared_at: clearStampForWrites(),
     })
-    return !error
+    if (error) return { ok: false, reason: 'rejected', message: ROSTER_SYNC_MESSAGES.rejected }
+    return { ok: true }
   } catch {
-    return false
+    return { ok: false, reason: 'rejected', message: ROSTER_SYNC_MESSAGES.rejected }
   }
 }
 

@@ -38,7 +38,8 @@ import {
 } from 'lucide-react'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
-import { buildFestWideCodeLetterPlan } from '@/utils/participantCodes'
+import { buildFestWideCodeLetterPlan, codeLabel, codeSuffix, codeText } from '@/utils/participantCodes'
+import { festCounts } from '@/utils/festCounts'
 import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
 import type { College, EventItem, EventSection, Participant, Registration } from '@/types'
 import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
@@ -150,6 +151,8 @@ export const AdminDashboardPage: React.FC = () => {
     }
   }
 
+  // Every tile and header on this page reads these, so no two pages can disagree.
+  const counts = useMemo(() => festCounts(participants, registrations), [participants, registrations])
   const pendingRegs = registrations.filter((r) => r.status === 'pending').length
   const pendingResets = passwordResetRequests.filter((r) => r.status === 'pending').length
   const publishedEvents = events.filter((e) => e.resultsPublished).length
@@ -412,7 +415,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
-                      <AnimatedNumber value={registrations.length} />
+                      <AnimatedNumber value={counts.entries} />
                     </span>
                     <span className="rounded-full bg-[#FCE08B] text-[#221b09] px-2 py-0.5 text-[10px] font-bold">
                       {pendingRegs} pend
@@ -533,7 +536,7 @@ export const AdminDashboardPage: React.FC = () => {
               >
                 <div>
                   <div className="font-display text-2xl font-bold tabular-nums leading-none">
-                    <AnimatedNumber value={participants.length} />
+                    <AnimatedNumber value={counts.students} />
                   </div>
                   <p className={cn('text-[10px] mt-1', mutedText)}>Registered students</p>
                 </div>
@@ -1501,6 +1504,10 @@ export const AdminRegistrationsPage: React.FC = () => {
   const scores = useFestStore((s) => s.scores)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
   const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
+  // Students, entries and students-on-entries, the same three numbers the Overview
+  // shows: an entry is never counted as a student and a student is never counted
+  // as an entry.
+  const counts = useMemo(() => festCounts(participants, registrations), [participants, registrations])
   const deleteRegistration = useFestStore((s) => s.deleteRegistration)
   const [pendingDeleteReg, setPendingDeleteReg] = useState<{ id: string; label: string } | null>(null)
   const updateRegistration = useFestStore((s) => s.updateRegistration)
@@ -1556,7 +1563,7 @@ export const AdminRegistrationsPage: React.FC = () => {
     setEditParticipantIds(reg.participantIds)
     setEditCaptainId(reg.captainId ?? reg.participantIds[0] ?? '')
     setEditTeamName(reg.teamName ?? '')
-    setEditCodeLetter(reg.codeLetter)
+    setEditCodeLetter(codeText(reg.codeLetter))
     setEditError(null)
   }
 
@@ -1635,7 +1642,7 @@ export const AdminRegistrationsPage: React.FC = () => {
         const matchesProgram =
           (ev?.title.toLowerCase().includes(q) ?? false) ||
           (ev?.code.toLowerCase().includes(q) ?? false) ||
-          reg.codeLetter.toLowerCase().includes(q)
+          codeText(reg.codeLetter).toLowerCase().includes(q)
         const matchesCollege =
           (col?.name.toLowerCase().includes(q) ?? false) ||
           (col?.code.toLowerCase().includes(q) ?? false)
@@ -1679,7 +1686,7 @@ export const AdminRegistrationsPage: React.FC = () => {
         return row.items.some((reg) => {
           const ev = events.find((e) => e.id === reg.eventId)
           if (ev && (ev.title.toLowerCase().includes(q) || ev.code.toLowerCase().includes(q))) return true
-          if (reg.codeLetter.toLowerCase().includes(q)) return true
+          if (codeText(reg.codeLetter).toLowerCase().includes(q)) return true
           return reg.participantIds.some((pid) => {
             const student = participants.find((p) => p.id === pid)
             return Boolean(
@@ -1713,13 +1720,6 @@ export const AdminRegistrationsPage: React.FC = () => {
     return { total: codeLetterPlan.length, changed, firstTime, unchanged, last: codeLetterPlan[codeLetterPlan.length - 1]?.newLetter }
   }, [codeLetterPlan])
   const pendingCount = colleges.length - registeredCount
-  // Students registered is its own number: the roster total, and separately the
-  // students who actually sit on an entry. Neither is the entry count.
-  const totalStudentsRegistered = participants.length
-  const studentsOnEntries = useMemo(
-    () => new Set(registrations.flatMap((reg) => reg.participantIds ?? [])).size,
-    [registrations],
-  )
 
   const formatSubmitTime = (time: number) =>
     time > 0
@@ -1909,7 +1909,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             return college ? collegeGateway(college) === gateway : false
           })
           .slice()
-          .sort((a, b) => a.codeLetter.localeCompare(b.codeLetter, undefined, { numeric: true }))
+          .sort((a, b) => codeText(a.codeLetter).localeCompare(codeText(b.codeLetter), undefined, { numeric: true }))
 
         if (entries.length === 0) return
 
@@ -1929,7 +1929,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             .join(', ')
           return {
             serial: index + 1,
-            codeLetter: reg.codeLetter,
+            codeLetter: codeText(reg.codeLetter),
             chestNumbers,
             judgeMarks: [marks[0] ?? '', marks[1] ?? '', marks[2] ?? ''] as [string, string, string],
             total: eventScores.length > 0 ? String(totalValue) : '',
@@ -1945,10 +1945,10 @@ export const AdminRegistrationsPage: React.FC = () => {
             .map((pid) => participants.find((p) => p.id === pid))
             .filter(Boolean)
           if (people.length === 0) {
-            return [{ codeLetter: reg.codeLetter, chest: '', name: '', college: college?.name ?? '' }]
+            return [{ codeLetter: codeText(reg.codeLetter), chest: '', name: '', college: college?.name ?? '' }]
           }
           return people.map((person) => ({
-            codeLetter: reg.codeLetter,
+            codeLetter: codeText(reg.codeLetter),
             chest: person!.chestNumber,
             name: person!.fullName,
             college: college?.name ?? '',
@@ -2009,14 +2009,26 @@ export const AdminRegistrationsPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className={cn('rounded-xl border px-4 py-2.5', light ? 'border-[#6CD2F5]/45 bg-[#6CD2F5]/12' : 'border-[#6CD2F5]/30 bg-[#6CD2F5]/10')}>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">Total students registered</p>
-            <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">
-              {totalStudentsRegistered}
-              <span className="ml-1.5 text-[11px] font-bold opacity-60">
-                on entries: {studentsOnEntries}
-              </span>
-            </p>
+          <div
+            className={cn(
+              'flex items-end gap-5 rounded-xl border px-4 py-2.5',
+              light ? 'border-[#6CD2F5]/45 bg-[#6CD2F5]/12' : 'border-[#6CD2F5]/30 bg-[#6CD2F5]/10',
+            )}
+          >
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">Students</p>
+              <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">{counts.students}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">Entries</p>
+              <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">{counts.entries}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">On an entry</p>
+              <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">
+                {counts.studentsOnEntries}
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -2203,7 +2215,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-mono text-[10px] font-bold text-[#F4A629]">{college?.code ?? reg.collegeId}</span>
                               <span className="text-xs font-semibold">{college?.name ?? 'College'}</span>
-                              <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono text-[10px]">Code {reg.codeLetter}</span>
+                              <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono text-[10px]">{codeLabel(reg.codeLetter)}</span>
                               <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
                             </div>
                             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -2455,11 +2467,11 @@ export const AdminRegistrationsPage: React.FC = () => {
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
                               <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono font-bold">
-                                {team ? 'group' : `Code ${reg.codeLetter}`}
+                                {team ? 'group' : codeLabel(reg.codeLetter)}
                               </span>
-                              {team && (
+                              {team && codeText(reg.codeLetter) && (
                                 <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono font-bold opacity-70">
-                                  entry {reg.codeLetter}
+                                  entry {codeText(reg.codeLetter)}
                                 </span>
                               )}
                               {score ? (
@@ -2588,7 +2600,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                       {ev?.title ?? 'Unknown program'}
                                     </span>
                                     <span className="shrink-0 font-mono text-[10px] font-bold opacity-70">
-                                      {team ? 'group' : reg.codeLetter}
+                                      {team ? 'group' : codeLabel(reg.codeLetter)}
                                     </span>
                                   </div>
                                 )
@@ -2706,7 +2718,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   </span>
                                   <span className="text-xs font-semibold">{ev?.title ?? 'Unknown event'}</span>
                                   <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono text-[10px]">
-                                    Code {reg.codeLetter}
+                                    {codeLabel(reg.codeLetter)}
                                   </span>
                                   <StatusBadge
                                     label={reg.status}
@@ -2726,7 +2738,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => setPendingDeleteReg({ id: reg.id, label: `${ev?.code ?? 'Entry'} ${ev?.title ?? ''} · Code ${reg.codeLetter}` })}
+                                    onClick={() => setPendingDeleteReg({ id: reg.id, label: `${ev?.code ?? 'Entry'} ${ev?.title ?? ''}${codeSuffix(reg.codeLetter)}` })}
                                     className="rounded-lg p-1 text-[#FF6B4A] transition hover:bg-[#FF6B4A]/10 cursor-pointer"
                                     aria-label="Delete registration"
                                   >
@@ -2789,7 +2801,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-[#F4A629]">Code {reg.codeLetter}</span>
+                    <span className="font-mono text-xs text-[#F4A629]">{codeLabel(reg.codeLetter)}</span>
                     <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">{gw}</span>
                     <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
                   </div>
@@ -2828,7 +2840,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPendingDeleteReg({ id: reg.id, label: `${ev?.code ?? 'Entry'} ${ev?.title ?? ''} · Code ${reg.codeLetter}` })}
+                    onClick={() => setPendingDeleteReg({ id: reg.id, label: `${ev?.code ?? 'Entry'} ${ev?.title ?? ''}${codeSuffix(reg.codeLetter)}` })}
                     className="rounded-xl bg-white/5 hover:bg-rose-500/20 text-rose-400 px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                     aria-label="Delete registration"
                   >
@@ -3003,7 +3015,7 @@ export const AdminRegistrationsPage: React.FC = () => {
         title="Edit registration"
         subtitle={
           editingReg
-            ? `${colleges.find((c) => c.id === editingReg.collegeId)?.name ?? 'College'} • Code ${editingReg.codeLetter}`
+            ? `${colleges.find((c) => c.id === editingReg.collegeId)?.name ?? 'College'} • ${codeLabel(editingReg.codeLetter)}`
             : undefined
         }
         light={light}

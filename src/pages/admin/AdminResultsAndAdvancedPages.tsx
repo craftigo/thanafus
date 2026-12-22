@@ -5,6 +5,7 @@ import { useFestStore } from '@/store/useFestStore'
 import { collegeGateway, gatewayOrder } from '@/utils/gateways'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob } from '@/utils/schedulePdf'
+import { codeLabel } from '@/utils/participantCodes'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
@@ -215,7 +216,7 @@ export const AdminResultsPage: React.FC = () => {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-xs font-bold text-[#38BDF8]">
-                            Code {sc.codeLetter}
+                            {codeLabel(sc.codeLetter)}
                           </span>
                           <span className="text-xs font-bold text-white">
                             {names || reg?.teamName || 'Participant'}
