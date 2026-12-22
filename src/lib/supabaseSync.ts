@@ -125,6 +125,37 @@ export async function fetchPublicSnapshot(): Promise<SyncableFestData | null> {
   }
 }
 
+/**
+ * The row's version, without the row.
+ *
+ * Every write bumps fest_state.updated_at, so this number is all a poll needs to know
+ * whether anything changed. It is a few dozen bytes instead of the whole payload, which
+ * is what lets the page tick keep running without re-downloading the fest every beat.
+ *
+ * Returns null when the database does not answer or does not have the function yet; the
+ * caller then falls back to reading the payload on every tick, exactly as before.
+ */
+let versionCheckUnavailable = false
+
+export async function fetchStateVersion(): Promise<number | null> {
+  if (!supabase || versionCheckUnavailable) return null
+  try {
+    const { data, error } = await supabase.rpc('state_version')
+    if (error) {
+      // An older database has no state_version(): stop asking on every tick.
+      if (/could not find the function|does not exist/i.test(`${error.message ?? ''} ${error.code ?? ''}`)) {
+        versionCheckUnavailable = true
+      }
+      return null
+    }
+    if (data === null || data === undefined) return null
+    const raw = typeof data === 'object' ? (data as { updatedAt?: unknown }).updatedAt : data
+    return parseTimestamp(raw) ?? null
+  } catch {
+    return null
+  }
+}
+
 export async function fetchRemoteFestState(): Promise<SyncableFestData | null> {
   if (!supabase || tableMissing) return null
   if (!(await hasSession())) {
