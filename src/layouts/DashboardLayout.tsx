@@ -14,6 +14,7 @@ import {
   CreditCard,
   FileText,
   Gavel,
+  GraduationCap,
   Home,
   KeyRound,
   LayoutDashboard,
@@ -79,6 +80,7 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
   college_leader: [
     { label: 'Home', to: '/leader', icon: LayoutDashboard, section: 'Contingent' },
     { label: 'Roster', to: '/leader/participants', icon: Users, section: 'Contingent' },
+    { label: 'Students', to: '/leader/students', icon: GraduationCap, section: 'Contingent' },
     { label: 'Register', to: '/leader/register', icon: ClipboardList, section: 'Contingent' },
     { label: 'Entries', to: '/leader/entries', icon: FileText, section: 'Contingent' },
     { label: 'Appeals', to: '/leader/appeals', icon: Scale, section: 'Support' },
@@ -127,6 +129,7 @@ const MOBILE_BOTTOM_TABS: Record<DemoRole, NavItem[]> = {
   college_leader: [
     { label: 'Home', to: '/leader', icon: LayoutDashboard },
     { label: 'Roster', to: '/leader/participants', icon: Users },
+    { label: 'Students', to: '/leader/students', icon: GraduationCap },
     { label: 'Register', to: '/leader/register', icon: ClipboardList },
     { label: 'Entries', to: '/leader/entries', icon: FileText },
   ],

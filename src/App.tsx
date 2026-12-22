@@ -66,6 +66,7 @@ const AdminPasswordsPage = lazy(() => import('@/pages/admin/AdminPasswordsPage')
 // Leader pages
 const LeaderDashboardPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderDashboardPage })))
 const LeaderParticipantsPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderParticipantsPage })))
+const LeaderStudentsPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderStudentsPage })))
 const LeaderRegisterEventPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderRegisterEventPage })))
 const LeaderEntriesPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderEntriesPage })))
 const LeaderAppealsPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderAppealsPage })))
@@ -194,6 +195,7 @@ export function App() {
           <Route path="/leader" element={<DashboardLayout role="college_leader" />}>
             <Route index element={<LeaderDashboardPage />} />
             <Route path="participants" element={<LeaderParticipantsPage />} />
+            <Route path="students" element={<LeaderStudentsPage />} />
             <Route path="register" element={<LeaderRegisterEventPage />} />
             <Route path="entries" element={<LeaderEntriesPage />} />
             <Route path="appeals" element={<LeaderAppealsPage />} />

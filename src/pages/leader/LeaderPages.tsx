@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { entryQuotaOf } from '@/utils/entryQuota'
 import { RosterRescue } from '@/components/leader/RosterRescue'
+import { StudentAvatar, StudentProfilePanel, studentCategoryLabel, studentInitials } from '@/components/leader/StudentProfilePanel'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
@@ -11,6 +12,7 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
+  ChevronRight,
   ClipboardList,
   Download,
   FileDown,
@@ -1055,6 +1057,136 @@ export const LeaderParticipantsPage: React.FC = () => {
   )
 }
 
+export const LeaderStudentsPage: React.FC = () => {
+  const { light } = useOutletContext<{ light: boolean }>()
+  const currentCollegeId = useFestStore((s) => s.currentCollegeId)
+  const participants = useFestStore((s) => s.participants)
+  const registrations = useFestStore((s) => s.registrations)
+  const colleges = useFestStore((s) => s.colleges)
+  const [openStudentId, setOpenStudentId] = useState<string | null>(null)
+
+  const college = colleges.find((c) => c.id === currentCollegeId)
+  const roster = participants
+    .filter((p) => p.collegeId === currentCollegeId)
+    .sort(
+      (a, b) =>
+        (a.chestNumber || '').localeCompare(b.chestNumber || '', undefined, { numeric: true }) ||
+        a.fullName.localeCompare(b.fullName),
+    )
+
+  const softCard = cn(
+    'rounded-2xl border',
+    light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]',
+  )
+
+  if (openStudentId) {
+    return (
+      <div className="max-w-3xl">
+        <StudentProfilePanel
+          studentId={openStudentId}
+          light={light}
+          onBack={() => setOpenStudentId(null)}
+          backLabel="Students"
+        />
+      </div>
+    )
+  }
+
+  const entriesOf = (id: string) => registrations.filter((r) => (r.participantIds ?? []).includes(id)).length
+  const juniorCount = roster.filter((p) => p.ageCategory === 'junior').length
+  const seniorCount = roster.filter((p) => p.ageCategory === 'senior').length
+
+  return (
+    <div className="max-w-3xl space-y-5">
+      <div className="space-y-1">
+        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Leader Command</p>
+        <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Students</h1>
+        <p className="text-xs leading-relaxed opacity-70">
+          {college?.name ?? 'Your college'} — tap a student to see their details and every program they are entered in.
+        </p>
+      </div>
+
+      <div className={cn(softCard, 'flex flex-wrap items-center gap-1.5 p-4')}>
+        <span className="rounded-lg bg-[#F4A629]/15 px-2 py-1 text-[10px] font-bold text-[#F4A629]">
+          {roster.length} {roster.length === 1 ? 'student' : 'students'}
+        </span>
+        <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">{juniorCount} Junior</span>
+        <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">{seniorCount} Senior</span>
+        {roster.length !== juniorCount + seniorCount && (
+          <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">
+            {roster.length - juniorCount - seniorCount} General
+          </span>
+        )}
+      </div>
+
+      {roster.length === 0 ? (
+        <div className={cn(softCard, 'flex flex-col items-center gap-2 px-4 py-10 text-center')}>
+          <Users className="h-6 w-6 text-[#F4A629]" />
+          <p className="text-sm font-bold">No students on the roster yet</p>
+          <p className="max-w-xs text-xs leading-relaxed opacity-65">
+            Students appear here once they are added on the roster.
+          </p>
+          <Link
+            to="/leader/participants"
+            className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105"
+          >
+            Go to Roster
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          {roster.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setOpenStudentId(p.id)}
+              aria-label={`Open ${p.fullName}`}
+              className={cn(softCard, 'flex items-center gap-3 p-3.5 text-left transition cursor-pointer hover:border-[#F4A629]/45')}
+            >
+              {p.photoUrl ? (
+                <img
+                  src={p.photoUrl}
+                  alt={p.fullName}
+                  className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-current/10"
+                />
+              ) : (
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F4A629]/12 font-display text-sm font-bold text-[#F4A629]">
+                  {studentInitials(p.fullName || p.avatarSeed || '')}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="min-w-0 text-sm font-bold leading-snug break-words">{p.fullName}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                    {p.chestNumber || '—'}
+                  </span>
+                  {p.codeLetter ? (
+                    <span className="rounded-lg border border-[#F4A629]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                      {p.codeLetter}
+                    </span>
+                  ) : (
+                    <span className="rounded-lg border border-current/20 px-1.5 py-0.5 text-[10px] font-semibold opacity-55">
+                      No code yet
+                    </span>
+                  )}
+                  <span className="text-[11px] opacity-60">
+                    {studentCategoryLabel(p.ageCategory)}
+                    {p.dob ? ` (born ${p.dob})` : ''}
+                  </span>
+                </div>
+                <p className="mt-1 text-[10px] opacity-55">
+                  {entriesOf(p.id)} {entriesOf(p.id) === 1 ? 'program' : 'programs'}
+                </p>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 opacity-45" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export const LeaderRegisterEventPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const events = useFestStore((s) => s.events)
@@ -1609,6 +1741,9 @@ export const LeaderEntriesPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'senior' | 'junior' | 'general'>(
     () => counts.find((g) => g.count > 0)?.key ?? 'senior',
   )
+  // Tapping an artist on an entry opens that student's own page, the same one the
+  // Students tab opens. It only reads the store; nothing is written.
+  const [openStudentId, setOpenStudentId] = useState<string | null>(null)
   const activeGroup = groups.find((g) => g.key === activeTab) ?? groups[0]
   const activeRegs = myRegs.filter((r) => categoryOf(r) === activeTab)
 
@@ -1661,6 +1796,19 @@ export const LeaderEntriesPage: React.FC = () => {
     })
     const slug = scope === 'all' ? 'all-categories' : activeGroup.key
     downloadBlob(blob, `thanafus-entries-${slug}.pdf`)
+  }
+
+  if (openStudentId) {
+    return (
+      <div className="max-w-3xl">
+        <StudentProfilePanel
+          studentId={openStudentId}
+          light={light}
+          onBack={() => setOpenStudentId(null)}
+          backLabel="Entries"
+        />
+      </div>
+    )
   }
 
   return (
@@ -1775,12 +1923,32 @@ export const LeaderEntriesPage: React.FC = () => {
 
                   <div className="rounded-xl border border-current/15 px-3 py-2.5 space-y-1">
                     <p className="text-[10px] font-semibold uppercase tracking-wide opacity-55">Participant</p>
-                    <p className="text-sm font-semibold">{submitter?.fullName ?? 'Artist record missing'}</p>
+                    {submitter ? (
+                      <button
+                        type="button"
+                        onClick={() => setOpenStudentId(submitter.id)}
+                        aria-label={`Open ${submitter.fullName}`}
+                        className="group flex w-full items-center gap-2 text-left cursor-pointer"
+                      >
+                        <StudentAvatar
+                          name={submitter.fullName}
+                          photoUrl={submitter.photoUrl}
+                          className="h-7 w-7"
+                          textClassName="text-[10px]"
+                        />
+                        <span className="min-w-0 text-sm font-semibold underline-offset-2 group-hover:underline">
+                          {submitter.fullName}
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-45" />
+                      </button>
+                    ) : (
+                      <p className="text-sm font-semibold">Artist record missing</p>
+                    )}
                     {submitter ? (
                       <p className="text-[11px] opacity-70">
                         {[
                           submitter.chestNumber ? `Chest ${submitter.chestNumber}` : '',
-                          categoryLabelFor(submitter.ageCategory),
+                          studentCategoryLabel(submitter.ageCategory),
                           submitter.phone || '',
                         ]
                           .filter(Boolean)
@@ -1788,8 +1956,29 @@ export const LeaderEntriesPage: React.FC = () => {
                       </p>
                     ) : null}
                     {others.length > 0 ? (
-                      <p className="text-[11px] opacity-60">
-                        With {others.map((o) => o?.fullName).filter(Boolean).join(', ')}
+                      <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] opacity-70">
+                        <span className="opacity-80">With</span>
+                        {others.map((o, i) =>
+                          o ? (
+                            <React.Fragment key={o.id}>
+                              <button
+                                type="button"
+                                onClick={() => setOpenStudentId(o.id)}
+                                aria-label={`Open ${o.fullName}`}
+                                className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline cursor-pointer"
+                              >
+                                <StudentAvatar
+                                  name={o.fullName}
+                                  photoUrl={o.photoUrl}
+                                  className="h-4 w-4"
+                                  textClassName="text-[7px]"
+                                />
+                                {o.fullName}
+                              </button>
+                              {i < others.length - 1 ? <span className="opacity-60">,</span> : null}
+                            </React.Fragment>
+                          ) : null,
+                        )}
                       </p>
                     ) : null}
                   </div>
