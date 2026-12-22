@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, type RosterSyncResult } from '@/lib/supabaseAuth'
+import { adminSetJudgePassword, adminSetLeaderPassword, deleteRegistrationRemote, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
@@ -117,6 +117,24 @@ export interface PasswordResetRequest {
   requestedPassword: string
   status: 'pending' | 'approved' | 'dismissed'
   createdAt: string
+}
+
+/** What a college leader may change on an entry they already submitted. */
+export interface LeaderEntryPatch {
+  /** A different event is allowed for the admin; the database refuses it for a leader. */
+  eventId?: string
+  participantIds: string[]
+  captainId?: string
+  teamName?: string
+  /** The people on the entry, so the admin can read the names without this roster. */
+  participants?: Registration['participants']
+}
+
+export interface EntryChangeResult {
+  ok: boolean
+  error?: string
+  /** True on a build with no database: the change only exists in this browser. */
+  localOnly?: boolean
 }
 
 export interface ParticipationLimits {
@@ -263,6 +281,13 @@ interface FestState {
   ) => void
   updateRegistrationCodeLetters: (updates: Array<{ registrationId: string; codeLetter: string }>) => void
   reviewRegistration: (regId: string, status: 'approved' | 'rejected', remarks?: string) => void
+  /**
+   * A college leader fixes the artists, captain or team name on one of its own entries.
+   * Refused once the registration window closes, and by the database as well.
+   */
+  leaderUpdateEntry: (regId: string, patch: LeaderEntryPatch) => Promise<EntryChangeResult>
+  /** A college leader removes one of its own entries, while the registration window is open. */
+  leaderDeleteEntry: (regId: string) => Promise<EntryChangeResult>
 
   // Scheduling & Conflict Detection
   addScheduleSlot: (slot: Omit<ScheduleSlot, 'id'>) => void
@@ -1678,6 +1703,92 @@ export const useFestStore = create<FestState>()(
           registrations: state.registrations.map((r) => (r.id === regId ? { ...r, ...patch } : r)),
           toastMessage: 'Registration updated',
         })),
+
+      /**
+       * A leader's own edit. The database is asked first: a closed window, another
+       * college's entry or a stale page is refused there, and a refused edit never
+       * lands in this browser, so what the leader sees is what the row holds.
+       */
+      leaderUpdateEntry: async (regId, patch) => {
+        const state = get()
+        const reg = state.registrations.find((r) => r.id === regId)
+        if (!reg) return { ok: false, error: 'That entry is no longer there. Refresh the page.' }
+        if (state.authenticatedRole !== 'college_leader') {
+          return { ok: false, error: 'Sign in as the college leader to change this entry.' }
+        }
+        if (reg.collegeId !== state.currentCollegeId) {
+          return { ok: false, error: 'That entry belongs to another college.' }
+        }
+        if (!state.registrationOpen) {
+          return { ok: false, error: 'Registration is closed, so entries are locked. Ask the admin to change this one.' }
+        }
+        if (patch.participantIds.length === 0) {
+          return { ok: false, error: 'An entry needs at least one artist.' }
+        }
+
+        const saved = await updateRegistrationRemote(regId, {
+          ...(patch.eventId && patch.eventId !== reg.eventId ? { eventId: patch.eventId } : {}),
+          participantIds: patch.participantIds,
+          captainId: patch.captainId ?? '',
+          ...(patch.teamName !== undefined ? { teamName: patch.teamName } : {}),
+          ...(patch.participants ? { participants: patch.participants } : {}),
+        })
+        if (!saved.ok) return saved
+
+        const captainId =
+          patch.captainId && patch.participantIds.includes(patch.captainId)
+            ? patch.captainId
+            : (reg.captainId && patch.participantIds.includes(reg.captainId) ? reg.captainId : patch.participantIds[0])
+        const captain = state.participants.find((p) => p.id === captainId)
+        const teamName = (patch.teamName ?? reg.teamName ?? '').trim()
+        set((s) => ({
+          registrations: s.registrations.map((r) =>
+            r.id === regId
+              ? {
+                  ...r,
+                  ...(patch.eventId ? { eventId: patch.eventId } : {}),
+                  participantIds: patch.participantIds,
+                  captainId,
+                  teamName: teamName || undefined,
+                  codeLetter: captain?.codeLetter?.trim().toUpperCase() || r.codeLetter,
+                  ...(patch.participants ? { participants: patch.participants } : {}),
+                }
+              : r,
+          ),
+          toastMessage: saved.localOnly
+            ? 'Entry updated in this browser (no database connected)'
+            : 'Entry updated',
+        }))
+        return { ok: true }
+      },
+
+      /** A leader's own removal. Same guards, and the entry is gone from the row itself. */
+      leaderDeleteEntry: async (regId) => {
+        const state = get()
+        const reg = state.registrations.find((r) => r.id === regId)
+        if (!reg) return { ok: false, error: 'That entry is no longer there. Refresh the page.' }
+        if (state.authenticatedRole !== 'college_leader') {
+          return { ok: false, error: 'Sign in as the college leader to remove this entry.' }
+        }
+        if (reg.collegeId !== state.currentCollegeId) {
+          return { ok: false, error: 'That entry belongs to another college.' }
+        }
+        if (!state.registrationOpen) {
+          return { ok: false, error: 'Registration is closed, so entries are locked. Ask the admin to remove this one.' }
+        }
+
+        const removed = await deleteRegistrationRemote(regId)
+        if (!removed.ok) return removed
+
+        addDeletedId('registrations', regId)
+        set((s) => ({
+          registrations: s.registrations.filter((r) => r.id !== regId),
+          toastMessage: removed.localOnly
+            ? 'Entry removed in this browser (no database connected)'
+            : 'Entry removed',
+        }))
+        return { ok: true }
+      },
 
       updateRegistrationCodeLetters: (updates) =>
         set((state) => {

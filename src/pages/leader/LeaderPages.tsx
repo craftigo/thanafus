@@ -10,6 +10,7 @@ import {
 } from '@/components/leader/StudentProfilePanel'
 import { buildStudentsPdf } from '@/utils/studentsPdf'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
+import { EditEntryModal } from '@/components/leader/EditEntryModal'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
@@ -25,6 +26,7 @@ import {
   FileDown,
   KeyRound,
   Lock,
+  Pencil,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -1768,8 +1770,35 @@ export const LeaderEntriesPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
   const participants = useFestStore((s) => s.participants)
   const colleges = useFestStore((s) => s.colleges)
+  const registrationOpen = useFestStore((s) => s.registrationOpen)
+  const participationLimits = useFestStore((s) => s.participationLimits)
+  const leaderUpdateEntry = useFestStore((s) => s.leaderUpdateEntry)
+  const leaderDeleteEntry = useFestStore((s) => s.leaderDeleteEntry)
+  const showToast = useFestStore((s) => s.showToast)
   const college = colleges.find((c) => c.id === currentCollegeId)
   const myRegs = registrations.filter((r) => r.collegeId === currentCollegeId)
+  // One entry is being changed or removed at a time, so two dialogs can never fight
+  // over the same row.
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const editingReg = editingId ? myRegs.find((r) => r.id === editingId) : undefined
+  const deletingReg = deletingId ? myRegs.find((r) => r.id === deletingId) : undefined
+
+  const confirmDelete = async () => {
+    if (!deletingReg) return
+    setDeleteError(null)
+    setDeleting(true)
+    const removed = await leaderDeleteEntry(deletingReg.id)
+    setDeleting(false)
+    if (!removed.ok) {
+      setDeleteError(removed.error ?? 'The entry could not be removed.')
+      return
+    }
+    setDeletingId(null)
+    showToast('Entry removed')
+  }
 
   const participantById = (id: string) => participants.find((p) => p.id === id)
 
@@ -1904,6 +1933,37 @@ export const LeaderEntriesPage: React.FC = () => {
           >
             <FileDown className="w-4 h-4" /> Export all (PDF)
           </button>
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          'flex items-start gap-2.5 rounded-2xl border px-3.5 py-3',
+          registrationOpen
+            ? light
+              ? 'border-emerald-600/30 bg-emerald-600/5'
+              : 'border-emerald-500/30 bg-emerald-500/10'
+            : light
+              ? 'border-[#B45309]/35 bg-[#B45309]/[0.06]'
+              : 'border-[#F4A629]/40 bg-[#F4A629]/10',
+        )}
+      >
+        {registrationOpen ? (
+          <Pencil className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+        ) : (
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#F4A629]" />
+        )}
+        <div className="space-y-0.5">
+          <p className="text-xs font-semibold">
+            {registrationOpen
+              ? 'Registration is open — you can edit or delete your entries'
+              : 'Registration is closed — your entries are locked'}
+          </p>
+          <p className="text-[11px] opacity-70">
+            {registrationOpen
+              ? 'A wrong artist or captain can be fixed right here, without asking the admin. When the window closes, entries lock.'
+              : 'Only the admin can change an entry now. Tell them the event and what needs fixing.'}
+          </p>
         </div>
       </div>
 
@@ -2051,12 +2111,89 @@ export const LeaderEntriesPage: React.FC = () => {
                     ) : null}
                   </div>
 
-                  <p className="text-[11px] opacity-70">Files: {r.uploadedFiles.join(', ') || 'None uploaded'}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-current/10 pt-2.5">
+                    <p className="text-[11px] opacity-70">Files: {r.uploadedFiles.join(', ') || 'None uploaded'}</p>
+                    {registrationOpen ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(r.id)}
+                          aria-label={`Edit the ${ev?.title ?? 'entry'} entry`}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold cursor-pointer',
+                            light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                          )}
+                        >
+                          <Pencil className="h-3.5 w-3.5" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteError(null)
+                            setDeletingId(r.id)
+                          }}
+                          aria-label={`Delete the ${ev?.title ?? 'entry'} entry`}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E45231]/40 bg-[#E45231]/10 px-3 py-1.5 text-[11px] font-bold text-[#E45231] cursor-pointer hover:bg-[#E45231]/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[10px] font-semibold opacity-65">
+                        <Lock className="h-3 w-3" /> Locked
+                      </span>
+                    )}
+                  </div>
                 </div>
               )
             })}
         </section>
       )}
+
+      {editingReg && (
+        <EditEntryModal
+          open
+          light={light}
+          registration={editingReg}
+          allowEventChange
+          roster={participants.filter((p) => p.collegeId === currentCollegeId)}
+          registrations={registrations}
+          events={events}
+          limits={participationLimits}
+          onCancel={() => setEditingId(null)}
+          onSave={async (patch) => {
+            const saved = await leaderUpdateEntry(editingReg.id, patch)
+            if (saved.ok) {
+              setEditingId(null)
+              showToast('Entry updated')
+            }
+            return saved
+          }}
+        />
+      )}
+
+      <ConfirmDelete
+        open={Boolean(deletingReg)}
+        light={light}
+        title="Delete this entry?"
+        what={
+          deletingReg
+            ? `${events.find((e) => e.id === deletingReg.eventId)?.title ?? 'Entry'} — ${
+                deletingReg.participantIds.length
+              } artist${deletingReg.participantIds.length === 1 ? '' : 's'}`
+            : 'Entry'
+        }
+        detail={
+          deleteError ??
+          'Only this entry goes. Your students stay on the roster and every other entry is untouched.'
+        }
+        confirmLabel={deleting ? 'Deleting…' : 'Delete entry'}
+        onCancel={() => {
+          setDeletingId(null)
+          setDeleteError(null)
+        }}
+        onConfirm={confirmDelete}
+      />
     </div>
   )
 }

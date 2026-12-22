@@ -37,6 +37,7 @@ import {
   Users,
 } from 'lucide-react'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
+import { EditEntryModal } from '@/components/leader/EditEntryModal'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
 import { buildFestWideCodeLetterPlan, codeLabel, codeSuffix, codeText } from '@/utils/participantCodes'
 import { festCounts } from '@/utils/festCounts'
@@ -1503,6 +1504,7 @@ export const AdminRegistrationsPage: React.FC = () => {
   const participants = useFestStore((s) => s.participants)
   const scores = useFestStore((s) => s.scores)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
+  const participationLimits = useFestStore((s) => s.participationLimits)
   const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
   // Students, entries and students-on-entries, the same three numbers the Overview
   // shows: an entry is never counted as a student and a student is never counted
@@ -1519,6 +1521,8 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [registrationsTab, setRegistrationsTab] = useState<'colleges' | 'programs'>('colleges')
   const [openProgramId, setOpenProgramId] = useState<string | null>(null)
   const [openStudentId, setOpenStudentId] = useState<string | null>(null)
+  // One program row of the open student is edited at a time.
+  const [editingRegId, setEditingRegId] = useState<string | null>(null)
   const assignFestWideCodeLetters = useFestStore((s) => s.assignFestWideCodeLetters)
   const [assignLettersOpen, setAssignLettersOpen] = useState(false)
   // Inside a college: Senior / Junior / General, by the program's own category.
@@ -2487,6 +2491,32 @@ export const AdminRegistrationsPage: React.FC = () => {
                                 </span>
                               )}
                             </div>
+                            <div className="mt-1.5 flex items-center justify-end gap-1.5 border-t border-current/10 pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingRegId(reg.id)}
+                                aria-label={`Edit the ${ev?.title ?? 'program'} entry`}
+                                className={cn(
+                                  'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold cursor-pointer',
+                                  light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                                )}
+                              >
+                                <Pencil className="h-3 w-3" /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingDeleteReg({
+                                    id: reg.id,
+                                    label: `${ev?.code ?? ''} ${ev?.title ?? 'Entry'} — ${reg.participantIds.length} artist${reg.participantIds.length === 1 ? '' : 's'}`,
+                                  })
+                                }
+                                aria-label={`Delete the ${ev?.title ?? 'program'} entry`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#E45231]/40 bg-[#E45231]/10 px-2 py-1 text-[10px] font-bold text-[#E45231] cursor-pointer hover:bg-[#E45231]/20"
+                              >
+                                <Trash2 className="h-3 w-3" /> Delete
+                              </button>
+                            </div>
                           </div>
                         )
                       })
@@ -2920,6 +2950,37 @@ export const AdminRegistrationsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {(() => {
+        const editingReg = editingRegId ? registrations.find((r) => r.id === editingRegId) : undefined
+        if (!editingReg) return null
+        return (
+          <EditEntryModal
+            open
+            light={light}
+            registration={editingReg}
+            roster={participants.filter((p) => p.collegeId === editingReg.collegeId)}
+            registrations={registrations}
+            events={events}
+            limits={participationLimits}
+            allowEventChange
+            onCancel={() => setEditingRegId(null)}
+            onSave={async (patch) => {
+              const captain = participants.find((p) => p.id === patch.captainId)
+              updateRegistration(editingReg.id, {
+                eventId: patch.eventId ?? editingReg.eventId,
+                participantIds: patch.participantIds,
+                captainId: patch.captainId,
+                teamName: patch.teamName || undefined,
+                ...(captain?.codeLetter ? { codeLetter: captain.codeLetter.trim().toUpperCase() } : {}),
+              })
+              setEditingRegId(null)
+              showToast('Entry updated')
+              return { ok: true }
+            }}
+          />
+        )
+      })()}
 
       <ConfirmDelete
         open={Boolean(pendingDeleteReg)}

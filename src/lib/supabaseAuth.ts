@@ -147,6 +147,78 @@ const ROSTER_SYNC_MESSAGES: Record<'not-configured' | 'not-signed-in' | 'rejecte
     'The shared database refused the roster save. Your students are safe in this browser — retry, and tell the admin if it keeps failing.',
 }
 
+export interface EntryChangeResult {
+  ok: boolean
+  error?: string
+  /** True on a build with no database: the change only exists in this browser. */
+  localOnly?: boolean
+}
+
+/** Turns a database refusal into something a college leader can act on. */
+function entryChangeError(error: { message?: string; details?: string } | null): string {
+  const raw = `${error?.message ?? ''} ${error?.details ?? ''}`.trim()
+  if (!raw) return 'The database refused the change. Try again.'
+  if (/could not find the function|does not exist/i.test(raw)) {
+    return 'The server does not have the entry editor yet. Ask the admin to finish the update.'
+  }
+  if (/pre_clear|before the last (reset|clear)/i.test(raw)) {
+    return 'This page is from before the last reset. Reload, then try again.'
+  }
+  return raw
+}
+
+/**
+ * A leader changes the event, the artists, the captain or the team name on one of
+ * their own entries. The database checks the college, the entry and the registration
+ * window again, so a closed window or another college's entry is refused even here.
+ */
+export async function updateRegistrationRemote(
+  registrationId: string,
+  patch: Record<string, unknown>,
+): Promise<EntryChangeResult> {
+  if (!supabase || !isSupabaseConfigured) return { ok: true, localOnly: true }
+  try {
+    const { data, error } = await supabase.rpc('leader_update_registration', {
+      p_registration_id: registrationId,
+      p_patch: patch,
+      p_client_cleared_at: clearStampForWrites(),
+    })
+    if (error) return { ok: false, error: entryChangeError(error) }
+    const result = data as { ok?: boolean; error?: string } | null
+    if (result && result.ok === false) {
+      return { ok: false, error: result.error || 'The database refused the change.' }
+    }
+    return { ok: true }
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error while saving the entry.',
+    }
+  }
+}
+
+/** A leader removes one of their own entries for good, while the window is open. */
+export async function deleteRegistrationRemote(registrationId: string): Promise<EntryChangeResult> {
+  if (!supabase || !isSupabaseConfigured) return { ok: true, localOnly: true }
+  try {
+    const { data, error } = await supabase.rpc('leader_delete_registration', {
+      p_registration_id: registrationId,
+      p_client_cleared_at: clearStampForWrites(),
+    })
+    if (error) return { ok: false, error: entryChangeError(error) }
+    const result = data as { ok?: boolean; error?: string } | null
+    if (result && result.ok === false) {
+      return { ok: false, error: result.error || 'The database refused the removal.' }
+    }
+    return { ok: true }
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error while removing the entry.',
+    }
+  }
+}
+
 /**
  * A college uploads its own roster into the shared row. The server keeps every
  * other college's records untouched, never drops a record the college did not

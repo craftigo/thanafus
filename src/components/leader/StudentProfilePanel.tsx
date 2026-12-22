@@ -1,6 +1,8 @@
-import React from 'react'
-import { ArrowLeft } from 'lucide-react'
+import React, { useState } from 'react'
+import { ArrowLeft, Lock, Pencil, Trash2 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { EditEntryModal } from '@/components/leader/EditEntryModal'
+import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { cn } from '@/utils/cn'
 import { codeLabel } from '@/utils/participantCodes'
 import type { AgeCategory } from '@/types'
@@ -78,6 +80,19 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
   const events = useFestStore((s) => s.events)
   const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
+  const registrationOpen = useFestStore((s) => s.registrationOpen)
+  const authenticatedRole = useFestStore((s) => s.authenticatedRole)
+  const currentCollegeId = useFestStore((s) => s.currentCollegeId)
+  const participationLimits = useFestStore((s) => s.participationLimits)
+  const leaderUpdateEntry = useFestStore((s) => s.leaderUpdateEntry)
+  const leaderDeleteEntry = useFestStore((s) => s.leaderDeleteEntry)
+  const updateRegistration = useFestStore((s) => s.updateRegistration)
+  const deleteRegistration = useFestStore((s) => s.deleteRegistration)
+  const showToast = useFestStore((s) => s.showToast)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const softCard = cn(
     'rounded-2xl border',
@@ -115,6 +130,26 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
 
   const college = colleges.find((c) => c.id === student.collegeId)
   const theirRegs = registrations.filter((reg) => (reg.participantIds ?? []).includes(student.id))
+  // The admin can change any entry at any time. A college leader can change its own
+  // entries, and only while the registration window is open; after that they lock.
+  const isAdmin = authenticatedRole === 'super_admin'
+  const canEdit = isAdmin || (authenticatedRole === 'college_leader' && registrationOpen && student.collegeId === currentCollegeId)
+  const editingReg = editingId ? registrations.find((r) => r.id === editingId) : undefined
+  const deletingReg = deletingId ? registrations.find((r) => r.id === deletingId) : undefined
+  const confirmDelete = async () => {
+    if (!deletingReg) return
+    setDeleteError(null)
+    setDeleting(true)
+    const removed = isAdmin ? null : await leaderDeleteEntry(deletingReg.id)
+    if (isAdmin) deleteRegistration(deletingReg.id)
+    setDeleting(false)
+    if (removed && !removed.ok) {
+      setDeleteError(removed.error ?? 'The entry could not be removed.')
+      return
+    }
+    setDeletingId(null)
+    showToast('Entry removed')
+  }
   const scoreOf = (registrationId: string) => scores.find((sc) => sc.registrationId === registrationId)
   const scoredCount = theirRegs.filter((reg) => scoreOf(reg.id)).length
   // The roster stores the category in the course field, so only show a course
@@ -238,11 +273,99 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
                     <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-semibold opacity-60">Not scored yet</span>
                   )}
                 </div>
+                <div className="mt-1.5 flex items-center justify-end gap-1.5 border-t border-current/10 pt-1.5">
+                  {canEdit ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(reg.id)}
+                        aria-label={`Edit the ${event?.title ?? 'program'} entry`}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold cursor-pointer',
+                          light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                        )}
+                      >
+                        <Pencil className="h-3 w-3" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null)
+                          setDeletingId(reg.id)
+                        }}
+                        aria-label={`Delete the ${event?.title ?? 'program'} entry`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E45231]/40 bg-[#E45231]/10 px-2 py-1 text-[10px] font-bold text-[#E45231] cursor-pointer hover:bg-[#E45231]/20"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
+                      </button>
+                    </>
+                  ) : authenticatedRole === 'college_leader' && !registrationOpen ? (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-0.5 text-[10px] font-semibold opacity-65">
+                      <Lock className="h-3 w-3" /> Locked
+                    </span>
+                  ) : null}
+                </div>
               </div>
             )
           })
         )}
       </div>
+
+      {editingReg && (
+        <EditEntryModal
+          open
+          light={light}
+          registration={editingReg}
+          roster={participants.filter((p) => p.collegeId === editingReg.collegeId)}
+          registrations={registrations}
+          events={events}
+          limits={participationLimits}
+          onCancel={() => setEditingId(null)}
+          onSave={async (patch) => {
+            if (isAdmin) {
+              const captain = participants.find((p) => p.id === patch.captainId)
+              updateRegistration(editingReg.id, {
+                eventId: patch.eventId ?? editingReg.eventId,
+                participantIds: patch.participantIds,
+                captainId: patch.captainId,
+                teamName: patch.teamName || undefined,
+                ...(captain?.codeLetter ? { codeLetter: captain.codeLetter.trim().toUpperCase() } : {}),
+              })
+              setEditingId(null)
+              showToast('Entry updated')
+              return { ok: true }
+            }
+            const saved = await leaderUpdateEntry(editingReg.id, patch)
+            if (saved.ok) {
+              setEditingId(null)
+              showToast('Entry updated')
+            }
+            return saved
+          }}
+        />
+      )}
+
+      <ConfirmDelete
+        open={Boolean(deletingReg)}
+        light={light}
+        title="Delete this entry?"
+        what={
+          deletingReg
+            ? `${events.find((e) => e.id === deletingReg.eventId)?.title ?? 'Entry'} — ${
+                deletingReg.participantIds.length
+              } artist${deletingReg.participantIds.length === 1 ? '' : 's'}`
+            : 'Entry'
+        }
+        detail={
+          deleteError ?? 'Only this entry goes. The student stays on the roster and every other entry is untouched.'
+        }
+        confirmLabel={deleting ? 'Deleting…' : 'Delete entry'}
+        onCancel={() => {
+          setDeletingId(null)
+          setDeleteError(null)
+        }}
+        onConfirm={confirmDelete}
+      />
     </div>
   )
 }
