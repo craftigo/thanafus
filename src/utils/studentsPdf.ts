@@ -7,6 +7,8 @@
 // printed stack can be put back in order. Written with plain PDF operators so the
 // app still needs no PDF library.
 
+import { loadLogo, type PdfImage } from '@/utils/printFormsPdf'
+
 export interface StudentsPdfProgram {
   /** The item's own code, e.g. TF-03. */
   code: string
@@ -52,14 +54,21 @@ interface DocState {
   y: number
   /** Held so a page started mid-document can draw the running header itself. */
   input: StudentsPdfInput | null
+  /** The festival crest, when public/ had one to read. */
+  logo: PdfImage | null
 }
 
-const newDoc = (input: StudentsPdfInput | null): DocState => ({
+const newDoc = (input: StudentsPdfInput | null, logo: PdfImage | null): DocState => ({
   pages: [],
   ops: [],
   y: PAGE_HEIGHT - MARGIN,
   input,
+  logo,
 })
+
+/** Place the crest; /Im1 is the one image the document carries. */
+const imageOp = (x: number, y: number, width: number, height: number): string =>
+  `q ${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im1 Do Q`
 
 /** WinAnsi keeps the en dash, the middle dot and the curly quotes. */
 const escapeText = (value: string): string =>
@@ -197,8 +206,8 @@ const drawRunningHeader = (doc: DocState, input: StudentsPdfInput): void => {
   doc.ops.push(fillOp(MARGIN, top + 6, CONTENT_WIDTH, 2.5, GOLD))
   drawMuted(doc, 'THANAFUS 7.0  ·  Inter-College Art Fest 2026-27', MARGIN, top - 8, 8)
   drawRight(doc, `Student list  ·  ${input.collegeCode}`, MARGIN + CONTENT_WIDTH, top - 8, 8, { muted: true })
-  doc.ops.push(lineOp(MARGIN, top - 15, MARGIN + CONTENT_WIDTH, top - 15, 0.5, HAIRLINE))
-  doc.y = top - 30
+  doc.ops.push(lineOp(MARGIN, top - 19, MARGIN + CONTENT_WIDTH, top - 19, 0.5, HAIRLINE))
+  doc.y = top - 34
 }
 
 /** The masthead, printed once at the top of the first page. */
@@ -207,13 +216,25 @@ const drawMasthead = (doc: DocState, input: StudentsPdfInput, programCount: numb
   doc.ops.push(fillOp(MARGIN, top + 6, CONTENT_WIDTH, 2.5, GOLD))
   doc.y = top - 4
 
-  drawText(doc, 'THANAFUS 7.0', MARGIN, doc.y - 16, 21, true)
-  drawMuted(doc, 'Inter-College Art Fest 2026-27', MARGIN, doc.y - 30, 9.5)
+  // The crest sits left of the masthead, the way it heads the tabulation sheet and
+  // the stage slip, so the printed set reads as one family.
+  let titleX = MARGIN
+  let mastheadDrop = 42
+  if (doc.logo && doc.logo.width > 0) {
+    const crestHeight = 52
+    const crestWidth = (doc.logo.width / doc.logo.height) * crestHeight
+    doc.ops.push(imageOp(MARGIN, doc.y - 4 - crestHeight, crestWidth, crestHeight))
+    titleX = MARGIN + crestWidth + 16
+    mastheadDrop = Math.max(42, crestHeight + 10)
+  }
+
+  drawText(doc, 'THANAFUS 7.0', titleX, doc.y - 16, 21, true)
+  drawMuted(doc, 'Inter-College Art Fest 2026-27', titleX, doc.y - 30, 9.5)
   doc.ops.push(goldOp('STUDENT LIST', MARGIN + CONTENT_WIDTH - textWidth('STUDENT LIST', 9, true), doc.y - 16, 9, true))
   drawRight(doc, `${input.collegeCode}  ·  College Leader panel`, MARGIN + CONTENT_WIDTH, doc.y - 30, 8.5, {
     muted: true,
   })
-  doc.y -= 42
+  doc.y -= mastheadDrop
   doc.ops.push(lineOp(MARGIN, doc.y, MARGIN + CONTENT_WIDTH, doc.y, 1, 0.2))
   doc.y -= 20
 
@@ -358,8 +379,9 @@ const drawStudentBlock = (doc: DocState, student: StudentsPdfStudent, index: num
 }
 
 /** Build the document. */
-export const buildStudentsPdf = (input: StudentsPdfInput): Blob => {
-  const doc = newDoc(input)
+export const buildStudentsPdf = async (input: StudentsPdfInput): Promise<Blob> => {
+  const logo = await loadLogo()
+  const doc = newDoc(input, logo)
   const programCount = input.students.reduce((total, student) => total + student.programs.length, 0)
   const scoredCount = input.students.reduce(
     (total, student) => total + student.programs.filter((program) => Boolean(program.score)).length,
@@ -384,51 +406,81 @@ export const buildStudentsPdf = (input: StudentsPdfInput): Blob => {
     return [...ops, footer]
   })
 
-  const objects: string[] = []
-  const pageObjectNumbers: number[] = []
-  let nextNumber = 5
-  for (let i = 0; i < pageCount; i += 1) {
-    pageObjectNumbers.push(nextNumber)
-    nextNumber += 2
+  const encoder = new TextEncoder()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  const push = (bytes: Uint8Array): void => {
+    chunks.push(bytes)
+    total += bytes.length
+  }
+  const pushText = (text: string): void => {
+    push(encoder.encode(text))
+  }
+  const offsets: number[] = []
+  const beginObject = (number: number): void => {
+    offsets[number] = total
   }
 
-  const pageObjects: string[][] = stamped.map((ops, idx) => {
-    const pageNumber = pageObjectNumbers[idx]
-    const contentNumber = pageNumber + 1
-    const page =
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH.toFixed(2)} ${PAGE_HEIGHT.toFixed(2)}] ` +
-      `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentNumber} 0 R >>`
+  const pageObjectNumber = (index: number): number => 5 + index * 2
+  const contentObjectNumber = (index: number): number => 5 + index * 2 + 1
+  const imageObjectNumber = 5 + pageCount * 2
+
+  pushText('%PDF-1.4\n')
+  beginObject(1)
+  pushText('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')
+  beginObject(2)
+  pushText(
+    `2 0 obj\n<< /Type /Pages /Kids [${stamped
+      .map((_, index) => `${pageObjectNumber(index)} 0 R`)
+      .join(' ')}] /Count ${pageCount} >>\nendobj\n`,
+  )
+  beginObject(3)
+  pushText('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n')
+  beginObject(4)
+  pushText(
+    '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n',
+  )
+
+  stamped.forEach((ops, index) => {
+    const pageNumber = pageObjectNumber(index)
+    const contentNumber = contentObjectNumber(index)
+    beginObject(pageNumber)
+    pushText(
+      `${pageNumber} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH.toFixed(2)} ${PAGE_HEIGHT.toFixed(
+        2,
+      )}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${
+        logo ? ` /XObject << /Im1 ${imageObjectNumber} 0 R >>` : ''
+      } >> /Contents ${contentNumber} 0 R >>\nendobj\n`,
+    )
+    beginObject(contentNumber)
     const content = ops.join('\n') || 'BT /F1 11 Tf 1 0 0 1 48 800 Tm () Tj ET'
-    return [
-      `${pageNumber} 0 obj\n${page}\nendobj`,
-      `${contentNumber} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj`,
-    ]
+    pushText(`${contentNumber} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`)
   })
 
-  objects.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj')
-  objects.push(
-    `2 0 obj\n<< /Type /Pages /Kids [${pageObjectNumbers.map((n) => `${n} 0 R`).join(' ')}] /Count ${pageCount} >>\nendobj`,
-  )
-  objects.push('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj')
-  objects.push(
-    '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj',
-  )
-  pageObjects.forEach((pair) => pair.forEach((obj) => objects.push(obj)))
+  if (logo) {
+    beginObject(imageObjectNumber)
+    pushText(
+      `${imageObjectNumber} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${logo.data.length} >>\nstream\n`,
+    )
+    push(logo.data)
+    pushText('\nendstream\nendobj\n')
+  }
 
-  let pdf = '%PDF-1.4\n'
-  const offsets: number[] = []
-  objects.forEach((obj) => {
-    offsets.push(pdf.length)
-    pdf += `${obj}\n`
-  })
-  const xrefStart = pdf.length
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
-  offsets.forEach((offset) => {
-    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`
-  })
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`
+  const objectCount = logo ? imageObjectNumber : imageObjectNumber - 1
+  const xrefStart = total
+  let xref = `xref\n0 ${objectCount + 1}\n0000000000 65535 f \n`
+  for (let number = 1; number <= objectCount; number += 1) {
+    xref += `${String(offsets[number] ?? 0).padStart(10, '0')} 00000 n \n`
+  }
+  xref += `trailer\n<< /Size ${objectCount + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`
+  pushText(xref)
 
-  const bytes = new Uint8Array(pdf.length)
-  for (let i = 0; i < pdf.length; i += 1) bytes[i] = pdf.charCodeAt(i) & 0xff
+  const bytes = new Uint8Array(total)
+  let cursor = 0
+  chunks.forEach((chunk) => {
+    bytes.set(chunk, cursor)
+    cursor += chunk.length
+  })
   return new Blob([bytes], { type: 'application/pdf' })
 }

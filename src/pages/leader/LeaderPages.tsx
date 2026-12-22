@@ -1109,7 +1109,7 @@ export const LeaderStudentsPage: React.FC = () => {
    * The printed list: one block per student with the programs they are entered in,
    * read from the same rows this page shows. Nothing is written anywhere.
    */
-  const exportStudentsPdf = () => {
+  const exportStudentsPdf = async () => {
     const students = roster.map((person) => {
       const theirRegs = registrations
         .filter((reg) => (reg.participantIds ?? []).includes(person.id))
@@ -1143,7 +1143,7 @@ export const LeaderStudentsPage: React.FC = () => {
         }),
       }
     })
-    const blob = buildStudentsPdf({
+    const blob = await buildStudentsPdf({
       collegeName: college?.name ?? 'College',
       collegeCode: college?.code ?? '',
       generatedAt: new Date(),

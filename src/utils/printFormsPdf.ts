@@ -47,7 +47,7 @@ interface DocState {
   logo: PdfImage | null
 }
 
-interface PdfImage {
+export interface PdfImage {
   width: number
   height: number
   data: Uint8Array
@@ -488,7 +488,7 @@ const deflateBytes = async (data: Uint8Array): Promise<Uint8Array> => {
  * Read the festival logo straight out of public/ and turn it into PDF image
  * bytes: PNG in, flat RGB (composited on white) out, recompressed as Flate.
  */
-async function loadLogo(): Promise<PdfImage | null> {
+export async function loadLogo(): Promise<PdfImage | null> {
   try {
     const base = import.meta.env.BASE_URL ?? '/'
     // The crest he sent for the printed forms; the older site lockup is the fallback.
