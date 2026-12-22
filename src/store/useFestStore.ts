@@ -13,7 +13,7 @@ import {
   type UnscheduledProgram,
 } from '@/lib/scheduleEngine'
 import { GATEWAYS, collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
-import { existingParticipantCode, normalizeParticipantCodes } from '@/utils/participantCodes'
+import { buildFestWideCodeLetterPlan, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { categoryFromDob } from '@/config/ageCategories'
 import { saveRosterBackup } from '@/utils/rosterRescue'
 import { INITIAL_EVENTS } from '@/data/mock/events'
@@ -207,6 +207,8 @@ interface FestState {
       chestNumber?: string
     }
   ) => Participant
+  /** Renumber every student in the fest from T11 upward, one series across all colleges. */
+  assignFestWideCodeLetters: () => { total: number; changed: number; firstTime: number }
   /** Put students that exist only on this device (or only on old entries) into the roster. */
   adoptRoster: (rows: Participant[]) => number
   updateParticipant: (id: string, patch: Partial<Participant>) => void
@@ -551,23 +553,36 @@ export const useFestStore = create<FestState>()(
       showToast: (toastMessage) => set({ toastMessage }),
       clearToast: () => set({ toastMessage: null }),
 
+      // One press renumbers every student in the fest from T11 upward, college by college
+      // and by chest number inside a college. Entries and scores follow their student, and
+      // the whole roster goes out in a single write.
+      assignFestWideCodeLetters: () => {
+        const state = get()
+        const plan = buildFestWideCodeLetterPlan(state.participants, state.colleges)
+        const letterByParticipant = new Map(plan.map((row) => [row.participantId, row.newLetter]))
+        const participantsNext = state.participants.map((person) => {
+          const letter = letterByParticipant.get(person.id)
+          return letter && letter !== person.codeLetter ? { ...person, codeLetter: letter } : person
+        })
+        const registrationsNext = state.registrations.map((reg) => {
+          const captainId = reg.captainId ?? reg.participantIds[0]
+          const letter = captainId ? letterByParticipant.get(captainId) : undefined
+          return letter && letter !== reg.codeLetter ? { ...reg, codeLetter: letter } : reg
+        })
+        const letterByRegistration = new Map(registrationsNext.map((reg) => [reg.id, reg.codeLetter]))
+        const scoresNext = state.scores.map((score) => {
+          const letter = letterByRegistration.get(score.registrationId)
+          return letter && letter !== score.codeLetter ? { ...score, codeLetter: letter } : score
+        })
+        const changed = plan.filter((row) => row.oldLetter && row.oldLetter !== row.newLetter).length
+        const firstTime = plan.filter((row) => !row.oldLetter).length
+        set({ participants: participantsNext, registrations: registrationsNext, scores: scoresNext })
+        saveRosterBackup(state.currentCollegeId, participantsNext)
+        return { total: plan.length, changed, firstTime }
+      },
+
       addParticipant: (input) => {
         const state = get()
-        // One code per student, unique inside the college, so two people never share one.
-        const collegeCodes = new Set([
-          ...state.participants
-            .filter((p) => p.collegeId === input.collegeId)
-            .map((p) => (p.codeLetter || '').trim().toUpperCase())
-            .filter(Boolean),
-          // Codes already on this college's entries are never handed to a new student.
-          ...state.registrations
-            .filter((r) => r.collegeId === input.collegeId)
-            .map((r) => (r.codeLetter || '').trim().toUpperCase())
-            .filter(Boolean),
-        ])
-        let studentCodeNumber = 11
-        while (collegeCodes.has(`T${String(studentCodeNumber).padStart(2, '0')}`)) studentCodeNumber += 1
-        const studentCode = `T${String(studentCodeNumber).padStart(2, '0')}`
         const nextNum = 101 + state.participants.length
         const parts = input.fullName.trim().split(/\s+/)
         const avatarSeed = `${parts[0]?.[0] ?? 'T'}${parts[1]?.[0] ?? 'H'}`.toUpperCase()
@@ -578,7 +593,7 @@ export const useFestStore = create<FestState>()(
           chestNumber: customChest || `TF-${nextNum}`,
           avatarSeed,
           individualPoints: 0,
-          codeLetter: input.codeLetter || studentCode,
+          codeLetter: input.codeLetter,
         }
         const nextParticipants = [created, ...state.participants]
         set({
@@ -733,28 +748,12 @@ export const useFestStore = create<FestState>()(
         }
 
         const college = state.colleges.find((c) => c.id === reg.collegeId)
-        // A participant keeps the code from their first entry; only a first-time
-        // participant gets a fresh one.
-        const reusedCode = existingParticipantCode(
-          reg.participantIds,
-          reg.captainId,
-          state.participants,
-          state.registrations,
-        )
-        // The code belongs to the student. Their first entry takes the code the
-        // student already holds, so every later entry by that student carries it too;
-        // a student added before codes existed falls back to the next free code.
+        // No code letter is invented at registration any more. An entry carries the
+        // captain's letter when the student already has one; otherwise it stays blank
+        // until the fest-wide assignment runs, so two colleges can never mint the same
+        // T-number behind the admin's back.
         const captain = state.participants.find((p) => p.id === (reg.captainId ?? reg.participantIds[0]))
-        const ownCode = captain?.codeLetter?.trim().toUpperCase() || null
-        const initial = event.code.slice(0, 1)
-        const takenCodes = new Set(
-          state.registrations
-            .filter((r) => r.collegeId === reg.collegeId)
-            .map((r) => (r.codeLetter || '').trim().toUpperCase()),
-        )
-        let codeNumber = 11
-        while (takenCodes.has(`${initial}${String(codeNumber).padStart(2, '0')}`)) codeNumber += 1
-        const codeLetter = reusedCode ?? ownCode ?? `${initial}${String(codeNumber).padStart(2, '0')}`
+        const codeLetter = captain?.codeLetter?.trim().toUpperCase() ?? ''
         // The names travel with the entry itself, so the admin can read who it is
         // even on a device that has never held this college's roster.
         const participantsOnEntry = reg.participantIds
