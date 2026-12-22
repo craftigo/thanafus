@@ -16,6 +16,15 @@ import { GATEWAYS, collegeGateway, gatewayShort, rankCollegesInGateways } from '
 import { buildFestWideCodeLetterPlan, normalizeParticipantCodes } from '@/utils/participantCodes'
 import { categoryFromDob } from '@/config/ageCategories'
 import { saveRosterBackup } from '@/utils/rosterRescue'
+import {
+  cachedPhoto,
+  fetchCollegePhotos,
+  fetchParticipantPhoto,
+  isPhotoStored,
+  rememberCollegePhotos,
+  saveParticipantPhoto,
+  type CollegePhotoMap,
+} from '@/lib/participantPhotos'
 import { INITIAL_EVENTS } from '@/data/mock/events'
 import { INITIAL_PROGRAMS, balanceGatewayPrograms, dedupePrograms, programDedupeKey, programIdentity } from '@/data/mock/schedulePrograms'
 import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
@@ -123,11 +132,109 @@ function pushCollegeRoster(
   participants: Participant[],
 ): Promise<RosterSyncResult> | null {
   if (session.authenticatedRole !== 'college_leader') return null
-  const roster = participants.filter((p) => p.collegeId === session.currentCollegeId)
+  // The photo is its own row now (save_participant_photo); the roster never carries it,
+  // so this write stays small however many students the college has.
+  const roster = participants
+    .filter((p) => p.collegeId === session.currentCollegeId)
+    .map((p) => (p.photoUrl ? { ...p, photoUrl: '' } : p))
   const removed = [...loadDeletedIds('participants')]
   // An empty roster is still worth sending when the college deleted its last student.
   if (roster.length === 0 && removed.length === 0) return null
   return syncCollegeParticipants(roster, removed)
+}
+
+/**
+ * Photos are not in the payload any more, so a read replaces the roster with rows that
+ * carry none. Put back the photos this page already holds, and write any photo that is
+ * not stored yet to its own row.
+ */
+let isMergingPhotos = false
+const photoWriteQueue = new Set<string>()
+let photoWriteRun: Promise<void> | null = null
+let photoWriteFailureReported = false
+
+function restoreCachedPhotos(participants: Participant[]): Participant[] | null {
+  let changed = false
+  const next = participants.map((person) => {
+    if (person.photoUrl) return person
+    const photo = cachedPhoto(person.id)
+    if (!photo) return person
+    changed = true
+    return { ...person, photoUrl: photo }
+  })
+  return changed ? next : null
+}
+
+/** Merge one college's photos into the roster in memory. Never into the saved copy. */
+function applyCollegePhotos(collegeId: string, photos: CollegePhotoMap): void {
+  rememberCollegePhotos(collegeId, photos)
+  const state = useFestStore.getState()
+  let changed = false
+  const participants = state.participants.map((person) => {
+    if (person.collegeId !== collegeId) return person
+    const photo = photos[person.id]
+    if (!photo || person.photoUrl === photo) return person
+    changed = true
+    return { ...person, photoUrl: photo }
+  })
+  if (!changed) return
+  isMergingPhotos = true
+  try {
+    useFestStore.setState({ participants })
+  } finally {
+    isMergingPhotos = false
+  }
+}
+
+function queuePhotoWrite(participants: Participant[]): void {
+  const role = useFestStore.getState().authenticatedRole
+  if (role !== 'college_leader' && role !== 'super_admin') return
+  let queued = false
+  for (const person of participants) {
+    if (!person.photoUrl) continue
+    if (isPhotoStored(person.id, person.photoUrl)) continue
+    photoWriteQueue.add(person.id)
+    queued = true
+  }
+  if (queued) void flushPhotoWrites()
+}
+
+async function flushPhotoWrites(): Promise<void> {
+  if (photoWriteRun) return photoWriteRun
+  photoWriteRun = (async () => {
+    const touchedColleges = new Set<string>()
+    while (photoWriteQueue.size > 0) {
+      const ids = [...photoWriteQueue]
+      photoWriteQueue.clear()
+      for (const id of ids) {
+        const person = useFestStore.getState().participants.find((p) => p.id === id)
+        if (!person?.photoUrl) continue
+        if (isPhotoStored(person.id, person.photoUrl)) continue
+        const ok = await saveParticipantPhoto(person.id, person.collegeId, person.photoUrl)
+        if (ok) {
+          touchedColleges.add(person.collegeId)
+          continue
+        }
+        if (!photoWriteFailureReported) {
+          photoWriteFailureReported = true
+          useFestStore
+            .getState()
+            .showToast(
+              `The photo for ${person.fullName} did not reach the database. It is still in this browser - save the member again to retry.`,
+            )
+        }
+      }
+    }
+    // A photo just written is the newest copy; read that college back so two leaders
+    // editing the same roster do not drift apart.
+    for (const collegeId of touchedColleges) {
+      const photos = await fetchCollegePhotos(collegeId, true)
+      if (photos) applyCollegePhotos(collegeId, photos)
+    }
+  })().finally(() => {
+    photoWriteRun = null
+  })
+  return photoWriteRun
 }
 
 /**
@@ -140,74 +247,7 @@ function pushCollegeRoster(
  */
 const SELECTED_COLLEGE_KEY = 'thanafus-selected-college'
 
-/**
- * Student photos are the bulk of what this app saves, and the shared database already
- * holds every one of them. They are kept in their own key with a byte budget, so the
- * main snapshot stays small enough to be written every time: a write the browser
- * refuses is how the panel used to come back on an older copy after a reload.
- */
-const PHOTO_CACHE_KEY = 'thanafus-photo-cache'
-const PHOTO_CACHE_BUDGET = 2_400_000
-let photoSignature = ''
-
-function readPhotoCache(): Record<string, string> {
-  try {
-    const raw = localStorage.getItem(PHOTO_CACHE_KEY)
-    if (!raw) return {}
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    return parsed as Record<string, string>
-  } catch {
-    return {}
-  }
-}
-
-function writePhotoCache(cache: Record<string, string>): boolean {
-  const entries = Object.entries(cache)
-  let total = entries.reduce((sum, [, value]) => sum + value.length, 0)
-  // Oldest first: drop from the front until the cache fits its budget.
-  let start = 0
-  while (total > PHOTO_CACHE_BUDGET && start < entries.length) {
-    total -= entries[start][1].length
-    start += 1
-  }
-  try {
-    localStorage.setItem(PHOTO_CACHE_KEY, JSON.stringify(Object.fromEntries(entries.slice(start))))
-    return true
-  } catch {
-    // Still more than this browser will take right now: the photos stay in the database
-    // and the next live load brings them back. The next save tries again.
-    try {
-      localStorage.removeItem(PHOTO_CACHE_KEY)
-    } catch {
-      // nothing else to try
-    }
-    return false
-  }
-}
-
-/** Keep the photo key in step with the roster; only rewritten when the photos change. */
-function syncPhotoCache(participants: Participant[]): void {
-  const withPhoto = participants.filter((person) => Boolean(person.photoUrl))
-  const signature = withPhoto.map((person) => `${person.id}:${person.photoUrl?.length ?? 0}`).join('|')
-  if (signature === photoSignature) return
-  const next: Record<string, string> = { ...readPhotoCache() }
-  const liveIds = new Set(participants.map((person) => person.id))
-  for (const id of Object.keys(next)) {
-    if (!liveIds.has(id)) delete next[id]
-  }
-  for (const person of withPhoto) next[person.id] = person.photoUrl as string
-  // Remembered only once the photos are really stored, so a refused write is retried.
-  if (writePhotoCache(next)) photoSignature = signature
-}
-
 let storageFailureReported = false
-
-/**
- * Photos are written after the snapshot, not before it: while the old copy is still in
- * the browser there is no room beside it, and a cache written first would be refused.
- */
-let pendingPhotoFlush: Participant[] | null = null
 
 /**
  * The saved copy must never stop saving without anyone hearing about it. A refused
@@ -222,11 +262,6 @@ const guardedLocalStorage: Storage = {
   setItem: (key: string, value: string) => {
     try {
       window.localStorage.setItem(key, value)
-      if (pendingPhotoFlush) {
-        const people = pendingPhotoFlush
-        pendingPhotoFlush = null
-        syncPhotoCache(people)
-      }
     } catch (error) {
       if (!storageFailureReported) {
         storageFailureReported = true
@@ -426,6 +461,12 @@ interface FestState {
   clearToast: () => void
   /** Send this college's roster again after a failed save. */
   retryRosterSync: () => Promise<void>
+  /** Read one or more colleges' photos and put them on the roster in memory. */
+  ensurePhotosForColleges: (collegeIds: string[], force?: boolean) => Promise<void>
+  /** Read one student's photo, for a page that shows a single person. */
+  ensurePhotoForParticipant: (participantId: string) => Promise<void>
+  /** Write one student's photo to its own row now. */
+  savePhotoNow: (participantId: string) => Promise<boolean>
 
   // Participants & Colleges
   addParticipant: (
@@ -828,6 +869,52 @@ export const useFestStore = create<FestState>()(
       showToast: (toastMessage) => set({ toastMessage }),
       clearToast: () => set({ toastMessage: null }),
       retryRosterSync: () => saveRoster(get().participants),
+
+      ensurePhotosForColleges: async (collegeIds, force = false) => {
+        const unique = [...new Set(collegeIds.filter(Boolean))]
+        let next = 0
+        // Two at a time: a phone reading forty colleges does not need forty requests open.
+        const worker = async () => {
+          while (next < unique.length) {
+            const collegeId = unique[next]
+            next += 1
+            const photos = await fetchCollegePhotos(collegeId, force)
+            if (photos) applyCollegePhotos(collegeId, photos)
+          }
+        }
+        await Promise.all([worker(), worker()])
+      },
+
+      ensurePhotoForParticipant: async (participantId) => {
+        const photo = await fetchParticipantPhoto(participantId)
+        if (!photo) return
+        const state = get()
+        const person = state.participants.find((p) => p.id === participantId)
+        if (!person || person.photoUrl === photo) return
+        isMergingPhotos = true
+        try {
+          set({
+            participants: state.participants.map((p) =>
+              p.id === participantId ? { ...p, photoUrl: photo } : p,
+            ),
+          })
+        } finally {
+          isMergingPhotos = false
+        }
+      },
+
+      savePhotoNow: async (participantId) => {
+        const person = get().participants.find((p) => p.id === participantId)
+        if (!person?.photoUrl) return false
+        const ok = await saveParticipantPhoto(person.id, person.collegeId, person.photoUrl)
+        if (!ok && !photoWriteFailureReported) {
+          photoWriteFailureReported = true
+          get().showToast(
+            `The photo for ${person.fullName} did not reach the database. It is still in this browser - save the member again to retry.`,
+          )
+        }
+        return ok
+      },
 
       // One press renumbers every student in the fest from T11 upward, college by college
       // and by chest number inside a college. Entries and scores follow their student, and
@@ -2227,9 +2314,8 @@ export const useFestStore = create<FestState>()(
       name: 'thanafus-store-v2-official',
       storage: createJSONStorage(() => guardedLocalStorage),
       partialize: (state) => {
-        // Photos go to their own budgeted key, never into this snapshot; the flush runs
-        // once the snapshot itself has been written.
-        pendingPhotoFlush = state.participants
+        // Photos live in their own table now and are fetched per college, so the saved
+        // copy carries no photo data at all and stays small enough to be written every time.
         return {
           currentRole: state.currentRole,
           eventSectionVersion: state.eventSectionVersion,
@@ -2292,17 +2378,11 @@ export const useFestStore = create<FestState>()(
           return code && code !== score.codeLetter ? { ...score, codeLetter: code } : score
         })
 
-        // Photos are not in the saved snapshot; put them back from their own key so a
-        // leader still sees the roster photos after a reload.
-        const savedPhotos = readPhotoCache()
+        // Photos are not in the saved copy; the page fetches them per college after the
+        // first read, so a leader still sees the roster photos.
         const savedParticipants = refileCategories(
           withoutDeleted(
-            (((persisted.participants as FestState['participants']) ?? currentState.participants).map(
-              (person) =>
-                person.photoUrl
-                  ? person
-                  : { ...person, photoUrl: savedPhotos[person.id] ?? '' },
-            )),
+            ((persisted.participants as FestState['participants']) ?? currentState.participants),
             'participants',
           ),
         )
@@ -2354,7 +2434,11 @@ let lastRemoteUpdatedAt = 0
 function extractSyncPayload(state: FestState): SyncableFestData {
   return {
     colleges: state.colleges,
-    participants: state.participants,
+    // A student's photo is its own row (save_participant_photo). It never travels in this
+    // document: photos were 99% of its size and the reason the read timed out.
+    participants: state.participants.map((person) =>
+      person.photoUrl ? { ...person, photoUrl: '' } : person,
+    ),
     events: state.events,
     registrations: state.registrations,
     schedule: state.schedule,
@@ -2827,6 +2911,23 @@ export function retryFestSync(): Promise<void> {
 }
 
 useFestStore.subscribe((state, prevState) => {
+  if (isMergingPhotos) return
+  if (state.participants !== prevState.participants) {
+    // The payload no longer carries photos, so a read hands back a roster without them.
+    // Put the photos this page already holds back on it, then store any photo that is new.
+    const restored = restoreCachedPhotos(state.participants)
+    if (restored) {
+      isMergingPhotos = true
+      try {
+        useFestStore.setState({ participants: restored })
+      } finally {
+        isMergingPhotos = false
+      }
+      queuePhotoWrite(useFestStore.getState().participants)
+    } else {
+      queuePhotoWrite(state.participants)
+    }
+  }
   if (isHydratingFromRemote) return
   // CRITICAL SAFETY: Only a hydrated super_admin browser may push the full fest_state row.
   if (state.authenticatedRole !== 'super_admin' || !hasHydratedRemote) return

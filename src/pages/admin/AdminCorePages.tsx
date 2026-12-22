@@ -37,6 +37,7 @@ import {
   Users,
 } from 'lucide-react'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
+import { useCollegePhotos } from '@/lib/useCollegePhotos'
 import { EditEntryModal } from '@/components/leader/EditEntryModal'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
 import { buildFestWideCodeLetterPlan, codeLabel, codeSuffix, codeText } from '@/utils/participantCodes'
@@ -1726,6 +1727,14 @@ export const AdminRegistrationsPage: React.FC = () => {
           a.college.code.localeCompare(b.college.code),
       )
   }, [colleges, registrations, events, participants, gatewayFilter, collegeFilter, collegeCategoryFilter, searchQuery])
+
+  // Photos are not in the shared payload any more: this page draws students from every
+  // college in view, so it asks for exactly those colleges' photos, one read each.
+  const photoCollegeIds = useMemo(
+    () => collegeRows.filter((row) => row.items.length > 0).map((row) => row.college.id),
+    [collegeRows],
+  )
+  useCollegePhotos(photoCollegeIds)
 
   // A college is registered only when every program its gateway day runs has an
   // entry; with some entered it has started, and with none it has not registered.
