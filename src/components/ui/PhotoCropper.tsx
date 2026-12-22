@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, RotateCcw, X } from 'lucide-react'
+import { Check, Loader2, RotateCcw, X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
 /**
@@ -165,6 +165,15 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
             ) : null}
             <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-[#F4A629]/60" />
             <div className="pointer-events-none absolute inset-0 border border-white/10" />
+            {/* A phone photo can be many megabytes; the browser takes a moment to decode it
+                before the square can be drawn. Say so instead of showing an empty box. */}
+            {!natural.w && (
+              <div className="absolute inset-0 grid place-items-center bg-black/55">
+                <p className="flex items-center gap-2 text-[11px] font-bold text-[#F5F2EA]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Preparing photo...
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
