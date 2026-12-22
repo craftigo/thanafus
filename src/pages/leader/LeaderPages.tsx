@@ -1,7 +1,14 @@
 import React, { useState } from 'react'
 import { entryQuotaOf } from '@/utils/entryQuota'
 import { RosterRescue } from '@/components/leader/RosterRescue'
-import { StudentAvatar, StudentProfilePanel, studentCategoryLabel, studentInitials } from '@/components/leader/StudentProfilePanel'
+import {
+  StudentAvatar,
+  StudentProfilePanel,
+  rankLabel,
+  studentCategoryLabel,
+  studentInitials,
+} from '@/components/leader/StudentProfilePanel'
+import { buildStudentsPdf } from '@/utils/studentsPdf'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
@@ -1062,6 +1069,8 @@ export const LeaderStudentsPage: React.FC = () => {
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
   const participants = useFestStore((s) => s.participants)
   const registrations = useFestStore((s) => s.registrations)
+  const events = useFestStore((s) => s.events)
+  const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
   const [openStudentId, setOpenStudentId] = useState<string | null>(null)
 
@@ -1096,14 +1105,72 @@ export const LeaderStudentsPage: React.FC = () => {
   const juniorCount = roster.filter((p) => p.ageCategory === 'junior').length
   const seniorCount = roster.filter((p) => p.ageCategory === 'senior').length
 
+  /**
+   * The printed list: one block per student with the programs they are entered in,
+   * read from the same rows this page shows. Nothing is written anywhere.
+   */
+  const exportStudentsPdf = () => {
+    const students = roster.map((person) => {
+      const theirRegs = registrations
+        .filter((reg) => (reg.participantIds ?? []).includes(person.id))
+        .sort((a, b) => {
+          const codeA = events.find((e) => e.id === a.eventId)?.code ?? ''
+          const codeB = events.find((e) => e.id === b.eventId)?.code ?? ''
+          return codeA.localeCompare(codeB)
+        })
+      return {
+        fullName: person.fullName,
+        chestNumber: person.chestNumber || '',
+        codeLetter: person.codeLetter ?? '',
+        category: studentCategoryLabel(person.ageCategory),
+        dob: person.dob || '',
+        programs: theirRegs.map((reg) => {
+          const event = events.find((e) => e.id === reg.eventId)
+          const score = scores.find((sc) => sc.registrationId === reg.id)
+          const team = (reg.participantIds ?? []).length > 1
+          return {
+            code: event?.code ?? '',
+            title: event?.title ?? 'Event removed',
+            entryCode: reg.codeLetter || '',
+            type: team ? ('Group' as const) : ('Individual' as const),
+            status: reg.status.charAt(0).toUpperCase() + reg.status.slice(1),
+            score: score
+              ? [String(score.totalScore), score.grade ?? '', score.position ? rankLabel(score.position) : '']
+                  .filter(Boolean)
+                  .join('  ·  ')
+              : '',
+          }
+        }),
+      }
+    })
+    const blob = buildStudentsPdf({
+      collegeName: college?.name ?? 'College',
+      collegeCode: college?.code ?? '',
+      generatedAt: new Date(),
+      students,
+    })
+    downloadBlob(blob, `thanafus-students-${college?.code ?? 'college'}.pdf`)
+  }
+
   return (
     <div className="max-w-3xl space-y-5">
-      <div className="space-y-1">
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Leader Command</p>
-        <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Students</h1>
-        <p className="text-xs leading-relaxed opacity-70">
-          {college?.name ?? 'Your college'} — tap a student to see their details and every program they are entered in.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Leader Command</p>
+          <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Students</h1>
+          <p className="text-xs leading-relaxed opacity-70">
+            {college?.name ?? 'Your college'} — tap a student to see their details and every program they are entered in.
+          </p>
+        </div>
+        {roster.length > 0 && (
+          <button
+            type="button"
+            onClick={exportStudentsPdf}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+          >
+            <FileDown className="h-4 w-4" /> Export PDF
+          </button>
+        )}
       </div>
 
       <div className={cn(softCard, 'flex flex-wrap items-center gap-1.5 p-4')}>

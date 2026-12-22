@@ -50,7 +50,7 @@ export const StudentAvatar: React.FC<{
     </span>
   )
 
-const rankLabel = (position?: 1 | 2 | 3): string =>
+export const rankLabel = (position?: 1 | 2 | 3): string =>
   position === 1 ? '1st' : position === 2 ? '2nd' : position === 3 ? '3rd' : ''
 
 type StudentProfilePanelProps = {
