@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetJudgePassword, adminSetLeaderPassword, deleteRegistrationRemote, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
@@ -109,6 +109,100 @@ function pushCollegeRoster(
  * the selection always fit, so the college a person picked survives a reload even then.
  */
 const SELECTED_COLLEGE_KEY = 'thanafus-selected-college'
+
+/**
+ * Student photos are the bulk of what this app saves, and the shared database already
+ * holds every one of them. They are kept in their own key with a byte budget, so the
+ * main snapshot stays small enough to be written every time: a write the browser
+ * refuses is how the panel used to come back on an older copy after a reload.
+ */
+const PHOTO_CACHE_KEY = 'thanafus-photo-cache'
+const PHOTO_CACHE_BUDGET = 2_400_000
+let photoSignature = ''
+
+function readPhotoCache(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(PHOTO_CACHE_KEY)
+    if (!raw) return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return parsed as Record<string, string>
+  } catch {
+    return {}
+  }
+}
+
+function writePhotoCache(cache: Record<string, string>): void {
+  const entries = Object.entries(cache)
+  let total = entries.reduce((sum, [, value]) => sum + value.length, 0)
+  // Oldest first: drop from the front until the cache fits its budget.
+  let start = 0
+  while (total > PHOTO_CACHE_BUDGET && start < entries.length) {
+    total -= entries[start][1].length
+    start += 1
+  }
+  try {
+    localStorage.setItem(PHOTO_CACHE_KEY, JSON.stringify(Object.fromEntries(entries.slice(start))))
+  } catch {
+    // Still more than this browser will take: the photos stay in the database and the
+    // next live load brings them back.
+    try {
+      localStorage.removeItem(PHOTO_CACHE_KEY)
+    } catch {
+      // nothing else to try
+    }
+  }
+}
+
+/** Keep the photo key in step with the roster; only rewritten when the photos change. */
+function syncPhotoCache(participants: Participant[]): void {
+  const withPhoto = participants.filter((person) => Boolean(person.photoUrl))
+  const signature = withPhoto.map((person) => `${person.id}:${person.photoUrl?.length ?? 0}`).join('|')
+  if (signature === photoSignature) return
+  photoSignature = signature
+  const next: Record<string, string> = { ...readPhotoCache() }
+  const liveIds = new Set(participants.map((person) => person.id))
+  for (const id of Object.keys(next)) {
+    if (!liveIds.has(id)) delete next[id]
+  }
+  for (const person of withPhoto) next[person.id] = person.photoUrl as string
+  writePhotoCache(next)
+}
+
+let storageFailureReported = false
+
+/**
+ * The saved copy must never stop saving without anyone hearing about it. A refused
+ * write says so once per page load instead of leaving a panel quietly stale.
+ */
+const guardedLocalStorage: Storage = {
+  get length() {
+    return window.localStorage.length
+  },
+  key: (index: number) => window.localStorage.key(index),
+  getItem: (key: string) => window.localStorage.getItem(key),
+  setItem: (key: string, value: string) => {
+    try {
+      window.localStorage.setItem(key, value)
+    } catch (error) {
+      if (!storageFailureReported) {
+        storageFailureReported = true
+        const message =
+          error instanceof Error && error.name === 'QuotaExceededError'
+            ? 'This browser is out of storage, so changes may not survive a reload. The shared database still has them.'
+            : 'This browser refused to save its copy, so changes may not survive a reload. The shared database still has them.'
+        try {
+          useFestStore.getState().showToast(message)
+        } catch {
+          // The store is still being created; the console keeps the record.
+          console.warn('[Storage]', message)
+        }
+      }
+    }
+  },
+  removeItem: (key: string) => window.localStorage.removeItem(key),
+  clear: () => window.localStorage.clear(),
+}
 
 function rememberSelectedCollege(collegeId: string): void {
   if (!collegeId) return
@@ -2011,41 +2105,48 @@ export const useFestStore = create<FestState>()(
     },
     {
       name: 'thanafus-store-v2-official',
-      partialize: (state) => ({
-        currentRole: state.currentRole,
-        eventSectionVersion: state.eventSectionVersion,
-        authenticatedRole: state.authenticatedRole,
-        authenticatedUsername: state.authenticatedUsername,
-        currentCollegeId: state.currentCollegeId,
-        lockedCollegeSession: state.lockedCollegeSession,
-        lockedParticipantId: state.lockedParticipantId,
-        mediaAccessCode: state.mediaAccessCode,
-        currentJudgeId: state.currentJudgeId,
-        dashboardTheme: state.dashboardTheme,
-        registrationOpen: state.registrationOpen,
-        participationLimits: state.participationLimits,
-        colleges: state.colleges,
-        judges: state.judges,
-        participants: state.participants,
-        events: state.events,
-        registrations: state.registrations,
-        schedule: state.schedule,
-        programs: state.programs,
-        scheduleSettings: state.scheduleSettings,
-        scores: state.scores,
-        resultVersions: state.resultVersions,
-        penalties: state.penalties,
-        appeals: state.appeals,
-        replacements: state.replacements,
-        tasks: state.tasks,
-        committeeMembers: state.committeeMembers,
-        news: state.news,
-        certificates: state.certificates,
-        announcements: state.announcements,
-        users: state.users,
-        tickets: state.tickets,
-        incidents: state.incidents,
-      }),
+      storage: createJSONStorage(() => guardedLocalStorage),
+      partialize: (state) => {
+        // Photos go to their own budgeted key, never into this snapshot.
+        syncPhotoCache(state.participants)
+        return {
+          currentRole: state.currentRole,
+          eventSectionVersion: state.eventSectionVersion,
+          authenticatedRole: state.authenticatedRole,
+          authenticatedUsername: state.authenticatedUsername,
+          currentCollegeId: state.currentCollegeId,
+          lockedCollegeSession: state.lockedCollegeSession,
+          lockedParticipantId: state.lockedParticipantId,
+          mediaAccessCode: state.mediaAccessCode,
+          currentJudgeId: state.currentJudgeId,
+          dashboardTheme: state.dashboardTheme,
+          registrationOpen: state.registrationOpen,
+          participationLimits: state.participationLimits,
+          colleges: state.colleges,
+          judges: state.judges,
+          participants: state.participants.map((person) =>
+            person.photoUrl ? { ...person, photoUrl: '' } : person,
+          ),
+          events: state.events,
+          registrations: state.registrations,
+          schedule: state.schedule,
+          programs: state.programs,
+          scheduleSettings: state.scheduleSettings,
+          scores: state.scores,
+          resultVersions: state.resultVersions,
+          penalties: state.penalties,
+          appeals: state.appeals,
+          replacements: state.replacements,
+          tasks: state.tasks,
+          committeeMembers: state.committeeMembers,
+          news: state.news,
+          certificates: state.certificates,
+          announcements: state.announcements,
+          users: state.users,
+          tickets: state.tickets,
+          incidents: state.incidents,
+        }
+      },
       merge: (persistedState, currentState) => {
         const persisted = (persistedState as Partial<FestState>) || {}
         const sourceColleges =
@@ -2070,10 +2171,17 @@ export const useFestStore = create<FestState>()(
           return code && code !== score.codeLetter ? { ...score, codeLetter: code } : score
         })
 
-        // Anything deleted in this browser stays deleted, whatever the saved copy says.
+        // Photos are not in the saved snapshot; put them back from their own key so a
+        // leader still sees the roster photos after a reload.
+        const savedPhotos = readPhotoCache()
         const savedParticipants = refileCategories(
           withoutDeleted(
-            (persisted.participants as FestState['participants']) ?? currentState.participants,
+            (((persisted.participants as FestState['participants']) ?? currentState.participants).map(
+              (person) =>
+                person.photoUrl
+                  ? person
+                  : { ...person, photoUrl: savedPhotos[person.id] ?? '' },
+            )),
             'participants',
           ),
         )
