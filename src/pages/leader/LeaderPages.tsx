@@ -2155,6 +2155,7 @@ export const LeaderEntriesPage: React.FC = () => {
           open
           light={light}
           registration={editingReg}
+          allowEventChange
           roster={participants.filter((p) => p.collegeId === currentCollegeId)}
           registrations={registrations}
           events={events}

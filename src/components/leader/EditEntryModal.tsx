@@ -22,7 +22,7 @@ export const EditEntryModal: React.FC<{
   registrations: Registration[]
   events: EventItem[]
   limits: ParticipationLimits
-  /** The admin may move an entry to another event; a leader fixes the artists only. */
+  /** Whether the event itself may change; the database re-checks the move either way. */
   allowEventChange?: boolean
   onCancel: () => void
   onSave: (patch: LeaderEntryPatch) => Promise<{ ok: boolean; error?: string }>
@@ -34,7 +34,7 @@ export const EditEntryModal: React.FC<{
   registrations,
   events,
   limits,
-  allowEventChange = false,
+  allowEventChange = true,
   onCancel,
   onSave,
 }) => {

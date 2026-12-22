@@ -320,7 +320,6 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
           registrations={registrations}
           events={events}
           limits={participationLimits}
-          allowEventChange={isAdmin}
           onCancel={() => setEditingId(null)}
           onSave={async (patch) => {
             if (isAdmin) {
