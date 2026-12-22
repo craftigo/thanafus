@@ -41,6 +41,12 @@ import { EditEntryModal } from '@/components/leader/EditEntryModal'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
 import { buildFestWideCodeLetterPlan, codeLabel, codeSuffix, codeText } from '@/utils/participantCodes'
 import { festCounts } from '@/utils/festCounts'
+import {
+  REGISTRATION_STATE_LABELS,
+  collegeRegistrationProgressMap,
+  gatewayRegistrationCounts,
+  type CollegeRegistrationState,
+} from '@/utils/registrationProgress'
 import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
 import type { College, EventItem, EventSection, Participant, Registration } from '@/types'
 import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
@@ -57,6 +63,35 @@ import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 
 type EntryPerson = { id: string; fullName: string; chestNumber: string }
+
+/**
+ * A college's registration as one badge: nothing yet, some of the gateway's
+ * programs entered, or all of them. The grid and the list share it so the two
+ * never read differently.
+ */
+const RegistrationStateBadge: React.FC<{
+  progress: { state: CollegeRegistrationState; filled: number; target: number }
+}> = ({ progress }) => {
+  if (progress.state === 'complete') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
+        <CheckCircle2 className="h-3 w-3" /> Registered
+      </span>
+    )
+  }
+  if (progress.state === 'started') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#F4A629]">
+        <Clock className="h-3 w-3" /> Registration started
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-lg bg-[#E45231]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF6B4A]">
+      <Clock className="h-3 w-3" /> Not registered
+    </span>
+  )
+}
 
 /**
  * Who is on an entry. The shared row carries a college's roster once that college has
@@ -1502,6 +1537,7 @@ export const AdminRegistrationsPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
   const colleges = useFestStore((s) => s.colleges)
   const participants = useFestStore((s) => s.participants)
+  const programs = useFestStore((s) => s.programs)
   const scores = useFestStore((s) => s.scores)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
   const participationLimits = useFestStore((s) => s.participationLimits)
@@ -1707,11 +1743,16 @@ export const AdminRegistrationsPage: React.FC = () => {
       )
   }, [colleges, registrations, events, participants, gatewayFilter, collegeFilter, collegeCategoryFilter, searchQuery])
 
-  const registeredCollegeIds = useMemo(
-    () => new Set(registrations.map((reg) => reg.collegeId)),
-    [registrations],
+  // A college is registered only when every program its gateway day runs has an
+  // entry; with some entered it has started, and with none it has not registered.
+  const registrationProgress = useMemo(
+    () => collegeRegistrationProgressMap(colleges, registrations, programs, events),
+    [colleges, registrations, programs, events],
   )
-  const registeredCount = colleges.filter((c) => registeredCollegeIds.has(c.id)).length
+  const progressOf = (collegeId: string) =>
+    registrationProgress.get(collegeId) ?? { state: 'not_started' as const, filled: 0, target: 0 }
+  const registeredCount = colleges.filter((c) => progressOf(c.id).state === 'complete').length
+  const startedCount = colleges.filter((c) => progressOf(c.id).state === 'started').length
   // What the fest-wide assignment would do, worked out before anything is written.
   const codeLetterPlan = useMemo(
     () => buildFestWideCodeLetterPlan(participants, colleges),
@@ -1723,7 +1764,7 @@ export const AdminRegistrationsPage: React.FC = () => {
     const unchanged = codeLetterPlan.length - changed - firstTime
     return { total: codeLetterPlan.length, changed, firstTime, unchanged, last: codeLetterPlan[codeLetterPlan.length - 1]?.newLetter }
   }, [codeLetterPlan])
-  const pendingCount = colleges.length - registeredCount
+  const pendingCount = colleges.length - registeredCount - startedCount
 
   const formatSubmitTime = (time: number) =>
     time > 0
@@ -1739,13 +1780,14 @@ export const AdminRegistrationsPage: React.FC = () => {
   const exportRows = () =>
     collegeRows.flatMap((row) => {
       const gateway = collegeGateway(row.college)
+      const progress = progressOf(row.college.id)
       if (row.items.length === 0) {
         return [
           [
             row.college.code,
             row.college.name,
             gateway,
-            'Not registered',
+            REGISTRATION_STATE_LABELS[progress.state],
             '0',
             '0',
             '',
@@ -1772,7 +1814,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             row.college.code,
             row.college.name,
             gateway,
-            'Registered',
+            REGISTRATION_STATE_LABELS[progress.state],
             String(row.items.length),
             String(row.studentCount),
             ev?.code ?? '',
@@ -1814,8 +1856,12 @@ export const AdminRegistrationsPage: React.FC = () => {
       (gateway) => gatewayFilter === 'all' || gateway === gatewayFilter,
     ).map((gateway) => {
       const rows = collegeRows.filter((row) => collegeGateway(row.college) === gateway)
+      const gatewayCounts = gatewayRegistrationCounts(
+        rows.map((row) => row.college),
+        registrationProgress,
+      )
       return {
-        heading: `${gatewayShort(gateway)} — ${rows.filter((r) => r.items.length > 0).length} of ${rows.length} registered`,
+        heading: `${gatewayShort(gateway)} — ${gatewayCounts.complete} of ${rows.length} registered · ${gatewayCounts.started} started`,
         emptyNote: 'No colleges in this view.',
         columns: [
           { label: 'College', width: 130 },
@@ -1850,7 +1896,7 @@ export const AdminRegistrationsPage: React.FC = () => {
     })
     const blob = buildTablePdf({
       title: 'THANAFUS 7.0 — Registration Control',
-      subtitle: `${registeredCount} of ${colleges.length} colleges registered • ${pendingCount} pending`,
+      subtitle: `${registeredCount} of ${colleges.length} colleges registered • ${startedCount} started • ${pendingCount} not started`,
       meta: `${scope} • ${collegeRows.length} colleges in view`,
       sections,
     })
@@ -2009,7 +2055,8 @@ export const AdminRegistrationsPage: React.FC = () => {
           <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Admin Command</p>
           <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Registration Control</h1>
           <p className="text-xs leading-relaxed opacity-70">
-            Every college, what it entered and who is on each entry. Entries are approved automatically when a college registers.
+            Every college, what it entered and who is on each entry. A college reads as registered only once every
+            program on its gateway day has an entry; until then it has started, or not registered at all.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -2088,8 +2135,10 @@ export const AdminRegistrationsPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {(['all', ...GATEWAYS] as string[]).map((gw) => {
-            const scoped = colleges.filter((c) => gw === 'all' || collegeGateway(c) === gw)
-            const registered = scoped.filter((c) => registeredCollegeIds.has(c.id)).length
+            const counts = gatewayRegistrationCounts(
+              colleges.filter((c) => gw === 'all' || collegeGateway(c) === gw),
+              registrationProgress,
+            )
             return (
               <button
                 key={gw}
@@ -2106,7 +2155,9 @@ export const AdminRegistrationsPage: React.FC = () => {
                     : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
                 )}
               >
-                {gw === 'all' ? `All gateways (${registered}/${scoped.length})` : `${gatewayShort(gw)} (${registered}/${scoped.length})`}
+                {gw === 'all'
+                  ? `All gateways (${counts.complete}/${counts.total} registered · ${counts.started} started)`
+                  : `${gatewayShort(gw)} (${counts.complete}/${counts.total} registered · ${counts.started} started)`}
               </button>
             )
           })}
@@ -2294,7 +2345,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           ) : (
             collegeRows.map((row) => {
               const rosterCount = participants.filter((p) => p.collegeId === row.college.id).length
-              const registered = row.items.length > 0
+              const progress = progressOf(row.college.id)
               return (
                 <button
                   key={row.college.id}
@@ -2306,15 +2357,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                     <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
                       {row.college.code}
                     </span>
-                    {registered ? (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
-                        <CheckCircle2 className="h-3 w-3" /> Registered
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#E45231]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF6B4A]">
-                        <Clock className="h-3 w-3" /> Not registered
-                      </span>
-                    )}
+                    <RegistrationStateBadge progress={progress} />
                   </div>
                   <p className="mt-1.5 text-sm font-bold leading-snug break-words">{row.college.name}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -2322,7 +2365,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                       {gatewayShort(collegeGateway(row.college))}
                     </span>
                     <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
-                      {row.items.length} {row.items.length === 1 ? 'entry' : 'entries'}
+                      {progress.filled} of {progress.target} entries
                     </span>
                     <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
                       {rosterCount} {rosterCount === 1 ? 'student' : 'students'}
@@ -2688,7 +2731,10 @@ export const AdminRegistrationsPage: React.FC = () => {
           ) : (
             <div className="space-y-2.5">
               {collegeRows.map((row) => {
-                const registered = row.items.length > 0
+                const progress = progressOf(row.college.id)
+                // The list itself follows the entries on screen; the badge follows the
+                // gateway's full program list.
+                const hasEntries = row.items.length > 0
                 return (
                   <div key={row.college.id} className={cn(softCard, 'p-3.5 sm:p-4')}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -2700,33 +2746,25 @@ export const AdminRegistrationsPage: React.FC = () => {
                           <span className="text-[10px] font-semibold opacity-55">
                             {gatewayShort(collegeGateway(row.college))}
                           </span>
-                          {registered ? (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
-                              <CheckCircle2 className="h-3 w-3" /> Registered
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#E45231]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF6B4A]">
-                              <Clock className="h-3 w-3" /> Not registered
-                            </span>
-                          )}
+                          <RegistrationStateBadge progress={progress} />
                         </div>
                         <p className="mt-1 text-sm font-bold leading-snug break-words">{row.college.name}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                         <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
-                          {row.items.length} {row.items.length === 1 ? 'entry' : 'entries'}
+                          {progress.filled} of {progress.target} entries
                         </span>
                         <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold">
                           {participants.filter((p) => p.collegeId === row.college.id).length}{' '}
                           {participants.filter((p) => p.collegeId === row.college.id).length === 1 ? 'student' : 'students'}
                         </span>
                         <span className="rounded-lg bg-current/10 px-1.5 py-0.5 font-semibold opacity-70">
-                          {registered ? `Last ${formatSubmitTime(row.lastSubmit)}` : 'Nothing submitted'}
+                          {hasEntries ? `Last ${formatSubmitTime(row.lastSubmit)}` : 'Nothing submitted'}
                         </span>
                       </div>
                     </div>
 
-                    {registered ? (
+                    {hasEntries ? (
                       <div className="mt-2.5 space-y-1.5">
                         {row.items.map((reg) => {
                           const ev = events.find((e) => e.id === reg.eventId)
