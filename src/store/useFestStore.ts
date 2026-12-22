@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
+import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, fetchStateVersion, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetLeaderPasswordResult, deleteRegistrationRemote, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
@@ -2430,6 +2430,8 @@ let isHydratingFromRemote = false
 let isPushingToRemote = false
 let syncTimer: ReturnType<typeof setTimeout> | null = null
 let lastRemoteUpdatedAt = 0
+/** The row version this browser last downloaded. A tick that sees the same number has nothing to read. */
+let lastSeenStateVersion: number | null = null
 
 function extractSyncPayload(state: FestState): SyncableFestData {
   return {
@@ -2571,12 +2573,29 @@ async function syncOnce(force: boolean): Promise<void> {
       syncTimer = null
     }
     lastRemoteUpdatedAt = 0
+    lastSeenStateVersion = null
   }
   // Judges, coordinators, media and participants read nothing from the shared row here,
   // so their pages must never be gated on a read that is not going to happen.
   const role = useFestStore.getState().authenticatedRole
   const readsSharedData = role === null || role === 'super_admin' || role === 'college_leader'
   if (!readsSharedData) return
+  // One cheap question before the expensive one: has the row changed at all? Every write
+  // bumps fest_state.updated_at, so an unchanged version means there is nothing to
+  // download. Without this every visible tab pulled the whole payload on every tick,
+  // which is what spent the free plan's egress quota.
+  if (!force) {
+    const version = await fetchStateVersion()
+    if (version !== null) {
+      if (
+        version === lastSeenStateVersion &&
+        useFestStore.getState().remoteSync.phase === 'ready'
+      ) {
+        return
+      }
+      lastSeenStateVersion = version
+    }
+  }
   noteSyncStart()
   const myGen = ++syncGeneration
     // Signed out: read the public view only, and never write.

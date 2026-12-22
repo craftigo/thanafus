@@ -115,9 +115,11 @@ export function App() {
     syncFestStateFromSupabase()
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
+        // The tick asks the database for the row's version only; the payload is
+        // downloaded when that number moves. See fetchStateVersion.
         syncFestStateFromSupabase()
       }
-    }, 12000)
+    }, 20000)
 
     return () => clearInterval(interval)
   }, [])
