@@ -132,7 +132,7 @@ function readPhotoCache(): Record<string, string> {
   }
 }
 
-function writePhotoCache(cache: Record<string, string>): void {
+function writePhotoCache(cache: Record<string, string>): boolean {
   const entries = Object.entries(cache)
   let total = entries.reduce((sum, [, value]) => sum + value.length, 0)
   // Oldest first: drop from the front until the cache fits its budget.
@@ -143,14 +143,16 @@ function writePhotoCache(cache: Record<string, string>): void {
   }
   try {
     localStorage.setItem(PHOTO_CACHE_KEY, JSON.stringify(Object.fromEntries(entries.slice(start))))
+    return true
   } catch {
-    // Still more than this browser will take: the photos stay in the database and the
-    // next live load brings them back.
+    // Still more than this browser will take right now: the photos stay in the database
+    // and the next live load brings them back. The next save tries again.
     try {
       localStorage.removeItem(PHOTO_CACHE_KEY)
     } catch {
       // nothing else to try
     }
+    return false
   }
 }
 
@@ -159,17 +161,23 @@ function syncPhotoCache(participants: Participant[]): void {
   const withPhoto = participants.filter((person) => Boolean(person.photoUrl))
   const signature = withPhoto.map((person) => `${person.id}:${person.photoUrl?.length ?? 0}`).join('|')
   if (signature === photoSignature) return
-  photoSignature = signature
   const next: Record<string, string> = { ...readPhotoCache() }
   const liveIds = new Set(participants.map((person) => person.id))
   for (const id of Object.keys(next)) {
     if (!liveIds.has(id)) delete next[id]
   }
   for (const person of withPhoto) next[person.id] = person.photoUrl as string
-  writePhotoCache(next)
+  // Remembered only once the photos are really stored, so a refused write is retried.
+  if (writePhotoCache(next)) photoSignature = signature
 }
 
 let storageFailureReported = false
+
+/**
+ * Photos are written after the snapshot, not before it: while the old copy is still in
+ * the browser there is no room beside it, and a cache written first would be refused.
+ */
+let pendingPhotoFlush: Participant[] | null = null
 
 /**
  * The saved copy must never stop saving without anyone hearing about it. A refused
@@ -184,6 +192,11 @@ const guardedLocalStorage: Storage = {
   setItem: (key: string, value: string) => {
     try {
       window.localStorage.setItem(key, value)
+      if (pendingPhotoFlush) {
+        const people = pendingPhotoFlush
+        pendingPhotoFlush = null
+        syncPhotoCache(people)
+      }
     } catch (error) {
       if (!storageFailureReported) {
         storageFailureReported = true
@@ -2181,8 +2194,9 @@ export const useFestStore = create<FestState>()(
       name: 'thanafus-store-v2-official',
       storage: createJSONStorage(() => guardedLocalStorage),
       partialize: (state) => {
-        // Photos go to their own budgeted key, never into this snapshot.
-        syncPhotoCache(state.participants)
+        // Photos go to their own budgeted key, never into this snapshot; the flush runs
+        // once the snapshot itself has been written.
+        pendingPhotoFlush = state.participants
         return {
           currentRole: state.currentRole,
           eventSectionVersion: state.eventSectionVersion,
