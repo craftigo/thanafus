@@ -68,12 +68,29 @@ export async function fetchLeaderSnapshot(): Promise<SyncableFestData | null> {
   if (!supabase) return null
   try {
     const { data, error } = await supabase.rpc('leader_snapshot')
-    if (error || !data || typeof data !== 'object') return null
+    if (error) {
+      // A refused read is not an empty college. Keep the reason so the page can say
+      // what went wrong instead of printing zeros as if they were the roster.
+      lastRemoteError = error.message || error.code || 'Leader view read failed'
+      console.warn('[Supabase] fetchLeaderSnapshot failed:', error)
+      return null
+    }
+    if (!data || typeof data !== 'object') {
+      lastRemoteError = 'The leader view came back empty'
+      return null
+    }
     const raw = data as SyncableFestData & { clearedAt?: unknown }
     const payload = { ...raw } as SyncableFestData
     payload.clearedAt = parseTimestamp(raw.clearedAt)
-    return Object.keys(payload).length > 0 ? payload : null
-  } catch {
+    if (Object.keys(payload).length === 0) {
+      lastRemoteError = 'The leader view came back empty'
+      return null
+    }
+    lastRemoteError = null
+    return payload
+  } catch (err) {
+    lastRemoteError = err instanceof Error ? err.message : 'Network error reading the leader view'
+    console.warn('[Supabase] fetchLeaderSnapshot exception:', err)
     return null
   }
 }
@@ -83,12 +100,27 @@ export async function fetchPublicSnapshot(): Promise<SyncableFestData | null> {
   if (!supabase) return null
   try {
     const { data, error } = await supabase.rpc('public_snapshot')
-    if (error || !data || typeof data !== 'object') return null
+    if (error) {
+      lastRemoteError = error.message || error.code || 'Public view read failed'
+      console.warn('[Supabase] fetchPublicSnapshot failed:', error)
+      return null
+    }
+    if (!data || typeof data !== 'object') {
+      lastRemoteError = 'The public view came back empty'
+      return null
+    }
     const raw = data as SyncableFestData & { clearedAt?: unknown }
     const payload = { ...raw } as SyncableFestData
     payload.clearedAt = parseTimestamp(raw.clearedAt)
-    return Object.keys(payload).length > 0 ? payload : null
-  } catch {
+    if (Object.keys(payload).length === 0) {
+      lastRemoteError = 'The public view came back empty'
+      return null
+    }
+    lastRemoteError = null
+    return payload
+  } catch (err) {
+    lastRemoteError = err instanceof Error ? err.message : 'Network error reading the public view'
+    console.warn('[Supabase] fetchPublicSnapshot exception:', err)
     return null
   }
 }
