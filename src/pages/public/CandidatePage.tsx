@@ -572,8 +572,16 @@ export const CandidatePage: React.FC = () => {
         {/* Profile Hero Card */}
         <div className="rounded-3xl border border-white/10 bg-[#17161B]/95 p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl">
           <div className="flex items-start sm:items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl border border-[#E45231]/40 bg-[#E45231]/10 flex items-center justify-center text-[#E45231] shrink-0">
-              <Users className="w-7 h-7" />
+            <div className="w-16 h-16 rounded-2xl border border-[#E45231]/40 bg-[#E45231]/10 flex items-center justify-center text-[#E45231] shrink-0 overflow-hidden">
+              {candidate.photoUrl ? (
+                <img
+                  src={candidate.photoUrl}
+                  alt={candidate.fullName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Users className="w-7 h-7" />
+              )}
             </div>
             <div className="space-y-2">
               <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
