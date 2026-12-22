@@ -35,6 +35,11 @@ begin
      set password = p_password, updated_at = now()
    where college_id = p_college_id;
 
+  -- Both halves must land, or the college is locked out while the admin is told it worked.
+  if not found then
+    raise exception 'no credentials row for college %', p_college_id;
+  end if;
+
   return true;
 end;
 $$;

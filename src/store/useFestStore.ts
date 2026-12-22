@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { adminSetJudgePassword, adminSetLeaderPassword, deleteRegistrationRemote, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
+import { adminSetLeaderPasswordResult, deleteRegistrationRemote, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
@@ -239,17 +239,27 @@ export interface ScheduleConflict {
   message: string
 }
 
+/** What asking the admin for a new password did, and why it failed when it did. */
+export interface ResetRequestOutcome {
+  ok: boolean
+  error?: string
+  /** True when this college already had a request waiting, so no second one was made. */
+  alreadyPending?: boolean
+}
+
+/**
+ * One row of public.password_reset_requests, as the admin panel reads it. The college
+ * only asks; the password itself is typed by the admin and never travels through this.
+ */
 export interface PasswordResetRequest {
   id: string
-  targetType: 'college' | 'judge'
-  targetId: string
+  collegeId: string
   username: string
   displayName: string
-  phone?: string
-  deviceId?: string
-  requestedPassword: string
-  status: 'pending' | 'approved' | 'dismissed'
-  createdAt: string
+  status: 'pending' | 'approved' | 'rejected'
+  requestedAt: string
+  resolvedAt: string | null
+  note: string | null
 }
 
 /** What a college leader may change on an entry they already submitted. */
@@ -345,6 +355,9 @@ interface FestState {
   tickets: SupportTicket[]
   incidents: IncidentReport[]
   passwordResetRequests: PasswordResetRequest[]
+  passwordResetsLoading: boolean
+  passwordResetsError: string | null
+  passwordResetsLoadedAt: string | null
 
   // Actions
   setRole: (role: DemoRole) => void
@@ -401,9 +414,14 @@ interface FestState {
   updateStageCall: (slotId: string, message: string) => void
   requestReplacement: (req: Omit<ReplacementRequest, 'id' | 'status' | 'submittedAt'>) => void
   publishNewsItem: (newsId: string) => void
-  requestPasswordReset: (input: Omit<PasswordResetRequest, 'id' | 'status' | 'createdAt'>) => void
-  approvePasswordReset: (requestId: string, customPassword?: string) => void
-  dismissPasswordReset: (requestId: string) => void
+  /** A college asks the Super Admin for a new password. Works from the signed-out login page. */
+  requestPasswordReset: (collegeId: string) => Promise<ResetRequestOutcome>
+  /** Admin: read pending and recent requests from the database. */
+  loadPasswordResetRequests: () => Promise<void>
+  /** Admin: set a new password for the college, then mark the request approved. */
+  approvePasswordReset: (requestId: string, newPassword: string) => Promise<ResetRequestOutcome>
+  /** Admin: mark the request rejected without changing any password. */
+  dismissPasswordReset: (requestId: string) => Promise<ResetRequestOutcome>
 
   // Registrations
   submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
@@ -580,6 +598,9 @@ const getInitialState = () => ({
   certificates: INITIAL_CERTIFICATES,
   auditLogs: INITIAL_AUDIT_LOGS,
   passwordResetRequests: [] as PasswordResetRequest[],
+  passwordResetsLoading: false,
+  passwordResetsError: null,
+  passwordResetsLoadedAt: null,
   announcements: INITIAL_ANNOUNCEMENTS,
   users: [
     { id: 'usr-1', name: 'Controller Imtiaz Ali', email: 'admin@demo.thanafus.edu', role: 'super_admin' as DemoRole, collegeOrUnit: 'University Secretariat', status: 'active' as const, lastActive: 'Just now' },
@@ -646,6 +667,8 @@ export const useFestStore = create<FestState>()(
         })
         // A fresh sign-in is exactly when the shared row should replace this browser's copy.
         void syncFestStateFromSupabase()
+        // Reset requests live in their own table, so they arrive with the sign-in too.
+        void get().loadPasswordResetRequests()
       },
       loginCollegeSession: (collegeId) => {
         set((state) => {
@@ -709,6 +732,9 @@ export const useFestStore = create<FestState>()(
           authenticatedUsername: null,
           lockedCollegeSession: null,
           lockedParticipantId: null,
+          // The reset list is admin-only; it must not linger for the next role.
+          passwordResetRequests: [],
+          passwordResetsLoadedAt: null,
           toastMessage: 'Signed out successfully',
         }),
       setCurrentJudge: (judgeId) => set({ currentJudgeId: judgeId }),
@@ -1946,57 +1972,105 @@ export const useFestStore = create<FestState>()(
           toastMessage: `Created demo user ${user.name}`,
         })),
 
-      requestPasswordReset: (input) =>
-        set((state) => ({
-          passwordResetRequests: [
-            {
-              ...input,
-              id: `pwr-${Date.now()}`,
-              status: 'pending',
-              createdAt: new Date().toISOString(),
-            },
-            ...state.passwordResetRequests.filter(
-              (r) => !(r.targetId === input.targetId && r.status === 'pending')
-            ),
-          ],
-          toastMessage: `Password reset request submitted for ${input.username}`,
-        })),
+      requestPasswordReset: async (collegeId) => {
+        const result = await requestPasswordResetRemote(collegeId)
+        if (!result.ok) {
+          set({ toastMessage: `Reset request not sent: ${result.error ?? 'unknown error'}` })
+          return { ok: false, error: result.error ?? 'The request could not be sent.' }
+        }
+        set({
+          toastMessage: result.alreadyPending
+            ? 'Your request is already with the Super Admin.'
+            : 'Request sent to the Super Admin. Your password stays the same until they set a new one.',
+        })
+        return { ok: true, alreadyPending: result.alreadyPending === true }
+      },
 
-      approvePasswordReset: (requestId, customPassword) => {
-        set((state) => {
-          const req = state.passwordResetRequests.find((r) => r.id === requestId)
-          if (!req) return state
-          const nextPwd = (customPassword ?? req.requestedPassword).trim()
-          // The password has to change in Supabase Auth as well, or the leader cannot sign in.
-          if (req.targetType === 'college') {
-            void adminSetLeaderPassword(req.targetId, nextPwd)
-          } else if (req.targetType === 'judge') {
-            void adminSetJudgePassword(req.targetId, nextPwd)
-          }
-          return {
-            colleges:
-              req.targetType === 'college'
-                ? state.colleges.map((c) => (c.id === req.targetId ? { ...c, password: nextPwd } : c))
-                : state.colleges,
-            judges:
-              req.targetType === 'judge'
-                ? state.judges.map((j) => (j.id === req.targetId ? { ...j, password: nextPwd } : j))
-                : state.judges,
-            passwordResetRequests: state.passwordResetRequests.map((r) =>
-              r.id === requestId ? { ...r, status: 'approved' } : r
-            ),
-            toastMessage: `Password updated for ${req.displayName} (${req.username})`,
-          }
+      loadPasswordResetRequests: async () => {
+        if (get().authenticatedRole !== 'super_admin') return
+        if (get().passwordResetsLoading) return
+        set({ passwordResetsLoading: true, passwordResetsError: null })
+        const result = await listPasswordResetRequests()
+        if (!result.ok) {
+          set({
+            passwordResetsLoading: false,
+            passwordResetsError: result.error ?? 'Could not load reset requests.',
+          })
+          return
+        }
+        set({
+          passwordResetsLoading: false,
+          passwordResetsError: null,
+          passwordResetsLoadedAt: new Date().toISOString(),
+          passwordResetRequests: result.requests.map((row) => ({
+            id: row.id,
+            collegeId: row.college_id,
+            username: row.username ?? '',
+            displayName: row.display_name || row.username || row.college_id,
+            status: row.status,
+            requestedAt: row.requested_at,
+            resolvedAt: row.resolved_at,
+            note: row.note,
+          })),
         })
       },
 
-      dismissPasswordReset: (requestId) =>
+      approvePasswordReset: async (requestId, newPassword) => {
+        const request = get().passwordResetRequests.find((r) => r.id === requestId)
+        if (!request) {
+          return { ok: false, error: 'That request is no longer listed. Press Refresh.' }
+        }
+        const password = newPassword.trim()
+        if (password.length < 4) {
+          return { ok: false, error: 'Enter a password of at least 4 characters.' }
+        }
+
+        // The password has to change in Supabase Auth as well, or the college cannot sign in.
+        const setResult = await adminSetLeaderPasswordResult(request.collegeId, password)
+        if (!setResult.ok) {
+          return { ok: false, error: setResult.error ?? 'The password could not be set.' }
+        }
+
+        const marked = await resolvePasswordResetRequest(requestId, 'approved')
+        if (!marked.ok) {
+          set({
+            toastMessage: `Password set for ${request.displayName}, but the request could not be marked approved.`,
+          })
+          return {
+            ok: false,
+            error: `The new password works for ${request.displayName}, but the request could not be marked approved: ${marked.error ?? 'unknown error'}`,
+          }
+        }
+
         set((state) => ({
           passwordResetRequests: state.passwordResetRequests.map((r) =>
-            r.id === requestId ? { ...r, status: 'dismissed' } : r
+            r.id === requestId
+              ? { ...r, status: 'approved' as const, resolvedAt: new Date().toISOString() }
+              : r,
           ),
-          toastMessage: 'Password reset request dismissed',
-        })),
+          toastMessage: `New password set for ${request.displayName} (${request.username})`,
+        }))
+        return { ok: true }
+      },
+
+      dismissPasswordReset: async (requestId) => {
+        const request = get().passwordResetRequests.find((r) => r.id === requestId)
+        const marked = await resolvePasswordResetRequest(requestId, 'rejected')
+        if (!marked.ok) {
+          return { ok: false, error: marked.error ?? 'The request could not be rejected.' }
+        }
+        set((state) => ({
+          passwordResetRequests: state.passwordResetRequests.map((r) =>
+            r.id === requestId
+              ? { ...r, status: 'rejected' as const, resolvedAt: new Date().toISOString() }
+              : r,
+          ),
+          toastMessage: request
+            ? `Request from ${request.displayName} rejected`
+            : 'Reset request rejected',
+        }))
+        return { ok: true }
+      },
 
       toggleUserStatus: (userId) =>
         set((state) => ({
