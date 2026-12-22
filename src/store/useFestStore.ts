@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants } from '@/lib/supabaseAuth'
+import { adminSetJudgePassword, adminSetLeaderPassword, hasSupabaseSession, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
@@ -68,23 +68,36 @@ import type {
   Venue,
 } from '@/types'
 
+/** How the last roster save to the shared row went, so the college can see it. */
+export interface RosterSyncState {
+  status: 'idle' | 'saving' | 'saved' | 'failed'
+  /** What went wrong, in words a college leader can act on. Null while all is well. */
+  message: string | null
+  at: string | null
+}
+
+const IDLE_ROSTER_SYNC: RosterSyncState = { status: 'idle', message: null, at: null }
+
 /**
  * A college's roster only ever lived in that college's browser, so an admin could
  * see an entry but never who was on it. This copies the roster into the shared row
  * when the college opens its panel and after every roster change. The server merges
  * it: other colleges are untouched, and nothing is dropped unless the college itself
  * removed it.
+ *
+ * It returns the save so the caller can report a failure: a roster that silently
+ * never reached the row is how a college lost its students for a day.
  */
 function pushCollegeRoster(
   session: { authenticatedRole: DemoRole | null; currentCollegeId: string },
   participants: Participant[],
-): void {
-  if (session.authenticatedRole !== 'college_leader') return
+): Promise<RosterSyncResult> | null {
+  if (session.authenticatedRole !== 'college_leader') return null
   const roster = participants.filter((p) => p.collegeId === session.currentCollegeId)
   const removed = [...loadDeletedIds('participants')]
   // An empty roster is still worth sending when the college deleted its last student.
-  if (roster.length === 0 && removed.length === 0) return
-  void syncCollegeParticipants(roster, removed)
+  if (roster.length === 0 && removed.length === 0) return null
+  return syncCollegeParticipants(roster, removed)
 }
 
 export interface ScheduleConflict {
@@ -147,6 +160,8 @@ interface FestState {
   registrationDeadline: string
   participationLimits: ParticipationLimits
   toastMessage: string | null
+  /** The last college-roster save to the shared row, shown to the college that made it. */
+  rosterSync: RosterSyncState
 
   // Domain entities
   colleges: College[]
@@ -200,6 +215,8 @@ interface FestState {
   updateParticipationLimits: (patch: Partial<ParticipationLimits>) => void
   showToast: (msg: string) => void
   clearToast: () => void
+  /** Send this college's roster again after a failed save. */
+  retryRosterSync: () => Promise<void>
 
   // Participants & Colleges
   addParticipant: (
@@ -381,6 +398,7 @@ const getInitialState = () => ({
   registrationDeadline: '2026-12-18',
   participationLimits: DEFAULT_PARTICIPATION_LIMITS,
   toastMessage: null,
+  rosterSync: IDLE_ROSTER_SYNC,
   colleges: INITIAL_COLLEGES,
   participants: INITIAL_PARTICIPANTS,
   events: INITIAL_EVENTS,
@@ -424,7 +442,31 @@ const getInitialState = () => ({
 
 export const useFestStore = create<FestState>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+      /**
+       * Save this college's roster to the shared row and report the answer. The old
+       * code fired the save and dropped the result, so a college never learned that
+       * its roster stayed in its own browser.
+       */
+      const saveRoster = (participants: Participant[]): Promise<void> => {
+        const pending = pushCollegeRoster(get(), participants)
+        if (!pending) return Promise.resolve()
+        const startedAt = new Date().toISOString()
+        set({ rosterSync: { status: 'saving', message: null, at: startedAt } })
+        return pending.then((result) => {
+          const at = new Date().toISOString()
+          if (result.ok) {
+            set({ rosterSync: { status: 'saved', message: null, at } })
+            return
+          }
+          set({
+            rosterSync: { status: 'failed', message: result.message, at },
+            toastMessage: `Roster not saved: ${result.message}`,
+          })
+        })
+      }
+
+      return {
       ...getInitialState(),
 
       setRole: (role) =>
@@ -458,7 +500,7 @@ export const useFestStore = create<FestState>()(
         })
         // Opening the panel puts this college's roster in the shared row, so the
         // admin can read the names on entries that are already registered.
-        pushCollegeRoster({ authenticatedRole: 'college_leader', currentCollegeId: collegeId }, get().participants)
+        void saveRoster(get().participants)
         // Signing in is exactly when the shared copy should replace this browser's own.
         void syncFestStateFromSupabase()
       },
@@ -552,6 +594,7 @@ export const useFestStore = create<FestState>()(
         })),
       showToast: (toastMessage) => set({ toastMessage }),
       clearToast: () => set({ toastMessage: null }),
+      retryRosterSync: () => saveRoster(get().participants),
 
       // One press renumbers every student in the fest from T11 upward, college by college
       // and by chest number inside a college. Entries and scores follow their student, and
@@ -601,7 +644,7 @@ export const useFestStore = create<FestState>()(
           toastMessage: `Added ${created.fullName} (${created.chestNumber})`,
         })
         saveRosterBackup(state.currentCollegeId, nextParticipants)
-        pushCollegeRoster(state, nextParticipants)
+        saveRoster(nextParticipants)
         return created
       },
 
@@ -621,31 +664,31 @@ export const useFestStore = create<FestState>()(
           toastMessage: `${added} student${added === 1 ? '' : 's'} put on the roster`,
         })
         saveRosterBackup(state.currentCollegeId, nextParticipants)
-        pushCollegeRoster(state, nextParticipants)
+        saveRoster(nextParticipants)
         return added
       },
 
-      updateParticipant: (id, patch) =>
-        set((state) => {
-          const nextParticipants = state.participants.map((p) => (p.id === id ? { ...p, ...patch } : p))
-          saveRosterBackup(state.currentCollegeId, nextParticipants)
-          pushCollegeRoster(state, nextParticipants)
-          return {
-            participants: nextParticipants,
-            toastMessage: 'Participant profile updated',
-          }
-        }),
+      updateParticipant: (id, patch) => {
+        const state = get()
+        const nextParticipants = state.participants.map((p) => (p.id === id ? { ...p, ...patch } : p))
+        saveRosterBackup(state.currentCollegeId, nextParticipants)
+        set({
+          participants: nextParticipants,
+          toastMessage: 'Participant profile updated',
+        })
+        saveRoster(nextParticipants)
+      },
 
-      deleteParticipant: (id) =>
-        set((state) => {
-          addDeletedId('participants', id)
-          const nextParticipants = state.participants.filter((p) => p.id !== id)
-          pushCollegeRoster(state, nextParticipants)
-          return {
-            participants: nextParticipants,
-            toastMessage: 'Participant removed from the roster',
-          }
-        }),
+      deleteParticipant: (id) => {
+        const state = get()
+        addDeletedId('participants', id)
+        const nextParticipants = state.participants.filter((p) => p.id !== id)
+        set({
+          participants: nextParticipants,
+          toastMessage: 'Participant removed from the roster',
+        })
+        saveRoster(nextParticipants)
+      },
 
       toggleCheckIn: (chestOrId) => {
         const state = get()
@@ -1811,7 +1854,8 @@ export const useFestStore = create<FestState>()(
         }
         void clearRemoteFestState(extractSyncPayload(get()))
       },
-    }),
+      }
+    },
     {
       name: 'thanafus-store-v2-official',
       partialize: (state) => ({
