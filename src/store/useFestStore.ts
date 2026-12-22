@@ -79,6 +79,36 @@ export interface RosterSyncState {
 const IDLE_ROSTER_SYNC: RosterSyncState = { status: 'idle', message: null, at: null }
 
 /**
+ * What the read of the shared database has done so far in this page load.
+ *
+ * A dashboard used to render the browser's own saved copy while the first read was
+ * still running (or after it had failed), so a college with 11 students on the board
+ * printed "Participants 0" and "0/45" as if those were the real numbers. Nothing that
+ * counts students, entries or colleges may be drawn until this says the data on screen
+ * came from the database.
+ */
+export interface RemoteSyncStatus {
+  phase: 'idle' | 'loading' | 'ready' | 'failed'
+  /** The view the data on screen came from. Null until a read succeeds. */
+  source: 'fest_state' | 'leader_snapshot' | 'public_snapshot' | null
+  /** True only when that view carries everything this role needs; the public view does not. */
+  authoritative: boolean
+  attempts: number
+  /** The last failure, kept even after a success so a stale refresh can be shown. */
+  error: string | null
+  lastSuccessAt: number | null
+}
+
+const INITIAL_REMOTE_SYNC: RemoteSyncStatus = {
+  phase: 'idle',
+  source: null,
+  authoritative: false,
+  attempts: 0,
+  error: null,
+  lastSuccessAt: null,
+}
+
+/**
  * A college's roster only ever lived in that college's browser, so an admin could
  * see an entry but never who was on it. This copies the roster into the shared row
  * when the college opens its panel and after every roster change. The server merges
@@ -336,6 +366,8 @@ interface FestState {
   toastMessage: string | null
   /** The last college-roster save to the shared row, shown to the college that made it. */
   rosterSync: RosterSyncState
+  /** Whether what is on screen came from the shared database, is still loading, or failed. */
+  remoteSync: RemoteSyncStatus
 
   // Domain entities
   colleges: College[]
@@ -588,6 +620,7 @@ const getInitialState = () => ({
   participationLimits: DEFAULT_PARTICIPATION_LIMITS,
   toastMessage: null,
   rosterSync: IDLE_ROSTER_SYNC,
+  remoteSync: INITIAL_REMOTE_SYNC,
   colleges: INITIAL_COLLEGES,
   participants: INITIAL_PARTICIPANTS,
   events: INITIAL_EVENTS,
@@ -2314,7 +2347,6 @@ export const useFestStore = create<FestState>()(
 )
 
 let isHydratingFromRemote = false
-let isSyncingFromRemote = false
 let isPushingToRemote = false
 let syncTimer: ReturnType<typeof setTimeout> | null = null
 let lastRemoteUpdatedAt = 0
@@ -2395,7 +2427,58 @@ function mergeCollegesWithSeeds(list: College[]): College[] {
 
 let syncGeneration = 0
 
-export async function syncFestStateFromSupabase(force = false): Promise<void> {
+/** The last read's state is what the dashboard gates on, so it is written here, once. */
+function noteSyncStart(): void {
+  const current = useFestStore.getState().remoteSync
+  // Only the first read shows the loading panel. A retry after a failure keeps the
+  // "could not load, retrying" panel on screen instead of flickering back and forth.
+  if (current.phase !== 'idle') return
+  useFestStore.setState({
+    remoteSync: { ...current, phase: 'loading', attempts: current.attempts + 1 },
+  })
+}
+
+function noteSyncSuccess(source: RemoteSyncStatus['source'], authoritative: boolean): void {
+  const current = useFestStore.getState().remoteSync
+  useFestStore.setState({
+    remoteSync: {
+      ...current,
+      phase: 'ready',
+      source,
+      authoritative,
+      error: null,
+      lastSuccessAt: Date.now(),
+    },
+  })
+}
+
+function noteSyncFailure(message: string): void {
+  const current = useFestStore.getState().remoteSync
+  useFestStore.setState({
+    remoteSync:
+      current.phase === 'ready'
+        ? // Data already on screen stays; the banner says the latest refresh failed.
+          { ...current, error: message }
+        : { ...current, phase: 'failed', error: message },
+  })
+}
+
+let syncRun: Promise<void> | null = null
+
+/**
+ * One read of the shared data at a time. Concurrent callers (boot, sign-in, the 12s
+ * tick, Retry) share the run in flight instead of piling up reads that each end in
+ * their own timeout.
+ */
+export function syncFestStateFromSupabase(force = false): Promise<void> {
+  if (syncRun) return syncRun
+  syncRun = syncOnce(force).finally(() => {
+    syncRun = null
+  })
+  return syncRun
+}
+
+async function syncOnce(force: boolean): Promise<void> {
   if (!isSupabaseConfigured) return
   if (force) {
     resetRemoteSyncError()
@@ -2405,10 +2488,13 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
     }
     lastRemoteUpdatedAt = 0
   }
-  if (!force && (isSyncingFromRemote || isPushingToRemote || syncTimer !== null)) return
+  // Judges, coordinators, media and participants read nothing from the shared row here,
+  // so their pages must never be gated on a read that is not going to happen.
+  const role = useFestStore.getState().authenticatedRole
+  const readsSharedData = role === null || role === 'super_admin' || role === 'college_leader'
+  if (!readsSharedData) return
+  noteSyncStart()
   const myGen = ++syncGeneration
-  isSyncingFromRemote = true
-  try {
     // Signed out: read the public view only, and never write.
     if (!(await hasSupabaseSession())) {
       const snapshot = await fetchPublicSnapshot()
@@ -2456,6 +2542,11 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
         } finally {
           isHydratingFromRemote = false
         }
+        // The public view is not this role's own data: it carries no registrations, so a
+        // leader signed out of the database must not read it as "your entries are 0".
+        noteSyncSuccess('public_snapshot', false)
+      } else {
+        noteSyncFailure(getLastRemoteSyncError() ?? 'The public view of the database did not answer')
       }
       return
     }
@@ -2505,6 +2596,11 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
         } finally {
           isHydratingFromRemote = false
         }
+        noteSyncSuccess('leader_snapshot', true)
+      } else {
+        // The read was refused (often a statement timeout under load) or came back
+        // empty. The page says so and offers Retry instead of printing zeros.
+        noteSyncFailure(getLastRemoteSyncError() ?? 'The leader view of the database did not answer')
       }
       return
     }
@@ -2523,6 +2619,7 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       if (force) {
         useFestStore.getState().showToast(`Database sync failed: ${fetchErr}`)
       }
+      noteSyncFailure(fetchErr)
       return
     }
 
@@ -2543,6 +2640,7 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
     if (!remote || (!remoteHasData && localHasData)) {
       if (!remote) {
         // Never blindly push from a browser when fest_state row couldn't be read.
+        noteSyncFailure('The shared board came back empty')
         return
       }
       if (!canRescueLocalEntries(remote.clearedAt)) return
@@ -2553,6 +2651,7 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       if (pushed.ok) {
         lastRemoteUpdatedAt = ts
         hasHydratedRemote = true
+        noteSyncSuccess('fest_state', true)
         lastRemoteCounts = {
           registrations: local.registrations.length,
           participants: local.participants.length,
@@ -2563,7 +2662,11 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       }
       return
     }
-    if (!force && remote.updatedAt && remote.updatedAt <= lastRemoteUpdatedAt && (remoteHasData === localHasData)) return
+    if (!force && remote.updatedAt && remote.updatedAt <= lastRemoteUpdatedAt && (remoteHasData === localHasData)) {
+      // The row was read and has not moved since the last read: the screen is current.
+      noteSyncSuccess('fest_state', true)
+      return
+    }
     lastRemoteUpdatedAt = remote.updatedAt || Date.now()
     hasHydratedRemote = true
     lastRemoteCounts = {
@@ -2647,6 +2750,9 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
       isHydratingFromRemote = false
     }
 
+    // The row was read and adopted: everything on screen is the shared data now.
+    noteSyncSuccess('fest_state', true)
+
     let published = rescuedCount === 0
     if (rescuedCount > 0) {
       const ts = Date.now()
@@ -2677,11 +2783,47 @@ export async function syncFestStateFromSupabase(force = false): Promise<void> {
         `Synced live: ${after.registrations.length} entries • ${after.participants.length} students • ${after.scores.length} scores`
       )
     }
-  } finally {
-    if (myGen === syncGeneration) {
-      isSyncingFromRemote = false
+}
+
+/**
+ * The first read of a page load, tried a few times with a short backoff before the
+ * page admits the database did not answer. This is what stops an empty saved copy
+ * from being painted as "Participants 0" while the read is still in flight.
+ */
+const FIRST_SYNC_DELAYS_MS = [0, 1200, 3500]
+let bootstrapRun: Promise<void> | null = null
+
+export function bootstrapFestSync(): Promise<void> {
+  if (!isSupabaseConfigured) return Promise.resolve()
+  if (bootstrapRun) return bootstrapRun
+  bootstrapRun = (async () => {
+    for (let attempt = 0; attempt < FIRST_SYNC_DELAYS_MS.length; attempt += 1) {
+      if (attempt > 0) {
+        await new Promise((resolve) => setTimeout(resolve, FIRST_SYNC_DELAYS_MS[attempt]))
+      }
+      await syncFestStateFromSupabase(attempt > 0)
+      // A successful read ends the retries, whether or not the view is this role's own.
+      if (useFestStore.getState().remoteSync.phase === 'ready') return
     }
-  }
+    const status = useFestStore.getState().remoteSync
+    if (status.phase !== 'failed') {
+      noteSyncFailure(status.error ?? 'The shared database did not answer')
+    }
+  })().finally(() => {
+    bootstrapRun = null
+  })
+  return bootstrapRun
+}
+
+/** The Retry button: a real refetch, never a repaint of the saved copy. */
+export function retryFestSync(): Promise<void> {
+  const current = useFestStore.getState().remoteSync
+  useFestStore.setState({
+    remoteSync: { ...current, phase: 'loading', error: null, attempts: 0 },
+  })
+  resetRemoteSyncError()
+  if (bootstrapRun) return bootstrapRun
+  return bootstrapFestSync()
 }
 
 useFestStore.subscribe((state, prevState) => {
