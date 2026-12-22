@@ -244,6 +244,11 @@ grant execute on function public.submit_registration(jsonb) to authenticated;
 
 -- A leader changes their own password. No rotation, just the path that used to compare
 -- against a password held in the browser.
+--
+-- A leader signs in twice: leader_login() checks public.college_credentials, then the app
+-- exchanges the same password for a Supabase Auth session. Writing only one of them locks
+-- the college out on its next sign-in, so this writes both, exactly as
+-- admin_set_leader_password does.
 create or replace function public.leader_change_password(p_current text, p_new text)
 returns boolean
 language plpgsql
@@ -252,6 +257,7 @@ set search_path = public
 as $$
 declare
   v_college text;
+  v_user uuid;
 begin
   v_college := public.current_college_id();
   if v_college is null then
@@ -261,12 +267,29 @@ begin
     return false;
   end if;
 
+  -- The credentials row decides whether the current password was right.
   update public.college_credentials
      set password = p_new, updated_at = now()
    where college_id = v_college
      and password = coalesce(p_current, '');
 
-  return found;
+  if not found then
+    return false;
+  end if;
+
+  -- Supabase Auth has to accept the same new password, or the next sign-in fails.
+  select user_id into v_user
+  from public.college_auth_users
+  where college_id = v_college;
+
+  if v_user is not null then
+    update auth.users
+       set encrypted_password = extensions.crypt(p_new, extensions.gen_salt('bf')),
+           updated_at = now()
+     where id = v_user;
+  end if;
+
+  return true;
 end;
 $$;
 

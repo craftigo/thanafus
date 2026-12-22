@@ -295,18 +295,30 @@ export async function adminListCredentials(): Promise<Record<string, string>> {
   }
 }
 
-export async function adminSetCredential(collegeId: string, username: string, password: string): Promise<boolean> {
-  if (!supabase) return false
+/** Admin side: username (and optionally password) on the credentials row. */
+export async function adminSetCredentialResult(
+  collegeId: string,
+  username: string,
+  password: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const sessionProblem = await adminSessionProblem()
+  if (sessionProblem) return { ok: false, error: sessionProblem }
+  if (!supabase) return { ok: false, error: 'This build is not connected to the shared database.' }
   try {
     const { error } = await supabase.rpc('admin_set_credential', {
       p_college_id: collegeId,
       p_username: username,
       p_password: password,
     })
-    return !error
-  } catch {
-    return false
+    if (error) return { ok: false, error: `${error.message ?? ''}`.trim() || 'The username could not be saved.' }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error while saving the username.' }
   }
+}
+
+export async function adminSetCredential(collegeId: string, username: string, password: string): Promise<boolean> {
+  return (await adminSetCredentialResult(collegeId, username, password)).ok
 }
 
 export async function adminSetJudgeCredential(judgeId: string, email: string, password: string): Promise<boolean> {
@@ -323,17 +335,160 @@ export async function adminSetJudgeCredential(judgeId: string, email: string, pa
   }
 }
 
-/** Sets a leader's password in Supabase Auth and in the credentials table together. */
-export async function adminSetLeaderPassword(collegeId: string, password: string): Promise<boolean> {
-  if (!supabase) return false
+/**
+ * An admin write with no live database session fails silently in the browser: the
+ * dashboard keeps working, the form still says saved, and the database never hears it.
+ * Every admin write asks this first and shows the answer instead of pretending.
+ */
+export const NO_ADMIN_SESSION =
+  'Your database session has ended, so nothing was saved. Sign in again at the login page, then try once more.'
+
+export async function adminSessionProblem(): Promise<string | null> {
+  if (!supabase || !isSupabaseConfigured) {
+    return 'This build is not connected to the shared database, so nothing was saved.'
+  }
+  return (await hasSupabaseSession()) ? null : NO_ADMIN_SESSION
+}
+
+/**
+ * Sets a leader's password in Supabase Auth and in the credentials table together.
+ * The caller needs the reason when this fails, so the admin is never told a password
+ * changed when it did not.
+ */
+export async function adminSetLeaderPasswordResult(
+  collegeId: string,
+  password: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const sessionProblem = await adminSessionProblem()
+  if (sessionProblem) return { ok: false, error: sessionProblem }
+  if (!supabase) return { ok: false, error: 'This build is not connected to the shared database.' }
   try {
     const { data, error } = await supabase.rpc('admin_set_leader_password', {
       p_college_id: collegeId,
       p_password: password,
     })
-    return !error && data === true
-  } catch {
-    return false
+    if (error) {
+      const raw = `${error.message ?? ''} ${error.details ?? ''}`.trim()
+      if (/could not find the function|does not exist/i.test(raw)) {
+        return { ok: false, error: 'The server does not have the password function yet. Ask for the database update to be applied.' }
+      }
+      if (/admin only/i.test(raw)) {
+        return { ok: false, error: 'Only the Super Admin can set a college password. Sign in again as admin.' }
+      }
+      return { ok: false, error: raw || 'The database refused the password change.' }
+    }
+    if (data !== true) {
+      return { ok: false, error: 'This college has no login account yet, so no password could be set.' }
+    }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error while setting the password.' }
+  }
+}
+
+/** Sets a leader's password in Supabase Auth and in the credentials table together. */
+export async function adminSetLeaderPassword(collegeId: string, password: string): Promise<boolean> {
+  return (await adminSetLeaderPasswordResult(collegeId, password)).ok
+}
+
+/** One row of public.password_reset_requests, as the admin panel reads it. */
+export interface PasswordResetRequestRow {
+  id: string
+  college_id: string
+  username: string | null
+  display_name: string | null
+  status: 'pending' | 'approved' | 'rejected'
+  requested_at: string
+  resolved_at: string | null
+  note: string | null
+}
+
+export type ResetActionResult = { ok: true; alreadyPending?: boolean } | { ok: false; error: string }
+
+/**
+ * A college asks the Super Admin for a new password from the signed-out login page.
+ * The request is a row in the database, so it reaches the admin on any device. The
+ * college sends only its college id: no password is sent, stored or needed.
+ */
+export async function requestPasswordResetRemote(collegeId: string): Promise<ResetActionResult> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, error: 'This build is not connected to the shared database, so the request was not sent.' }
+  }
+  try {
+    const { data, error } = await supabase.rpc('request_password_reset', { p_college_id: collegeId })
+    if (error) {
+      const raw = `${error.message ?? ''} ${error.details ?? ''}`.trim()
+      if (/could not find the function|does not exist/i.test(raw)) {
+        return { ok: false, error: 'The server is not ready for reset requests yet. Tell the admin.' }
+      }
+      return { ok: false, error: raw || 'The request could not be sent.' }
+    }
+    const result = data as { ok?: boolean; already_pending?: boolean; error?: string } | null
+    if (!result || result.ok === false) {
+      return { ok: false, error: result?.error === 'unknown college' ? 'That college is not registered.' : 'The request could not be sent.' }
+    }
+    return { ok: true, alreadyPending: result.already_pending === true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error while sending the request.' }
+  }
+}
+
+/** Admin side: every request, newest first. Only an admin may read these. */
+export async function listPasswordResetRequests(): Promise<{
+  ok: boolean
+  requests: PasswordResetRequestRow[]
+  error?: string
+}> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, requests: [], error: 'This build is not connected to the shared database.' }
+  }
+  try {
+    const { data, error } = await supabase
+      .from('password_reset_requests')
+      .select('id, college_id, username, display_name, status, requested_at, resolved_at, note')
+      .order('requested_at', { ascending: false })
+      .limit(200)
+    if (error) {
+      const raw = `${error.message ?? ''} ${error.details ?? ''}`.trim()
+      if (/does not exist|schema cache/i.test(raw)) {
+        return { ok: false, requests: [], error: 'The reset-request table is not on the server yet.' }
+      }
+      if (/permission denied|row-level security|policy/i.test(raw)) {
+        return { ok: false, requests: [], error: 'Only the Super Admin can see reset requests. Sign in again as admin.' }
+      }
+      return { ok: false, requests: [], error: raw || 'Could not load reset requests.' }
+    }
+    return { ok: true, requests: (data ?? []) as PasswordResetRequestRow[] }
+  } catch (err) {
+    return { ok: false, requests: [], error: err instanceof Error ? err.message : 'Network error while loading requests.' }
+  }
+}
+
+/** Admin side: mark one request approved or rejected. */
+export async function resolvePasswordResetRequest(
+  requestId: string,
+  status: 'approved' | 'rejected',
+  note?: string,
+): Promise<ResetActionResult> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, error: 'This build is not connected to the shared database.' }
+  }
+  try {
+    const { data, error } = await supabase
+      .from('password_reset_requests')
+      .update({ status, resolved_at: new Date().toISOString(), note: note ?? null })
+      .eq('id', requestId)
+      .eq('status', 'pending')
+      .select('id')
+    if (error) {
+      return { ok: false, error: `${error.message ?? ''}`.trim() || 'The request could not be updated.' }
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      return { ok: false, error: 'That request is no longer pending. Press Refresh.' }
+    }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error while updating the request.' }
   }
 }
 

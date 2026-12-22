@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
@@ -47,7 +47,8 @@ import {
   gatewayRegistrationCounts,
   type CollegeRegistrationState,
 } from '@/utils/registrationProgress'
-import { adminSetCredential, adminSetLeaderPassword } from '@/lib/supabaseAuth'
+import { adminSetCredentialResult, adminSetLeaderPasswordResult } from '@/lib/supabaseAuth'
+import { PasswordResetPanel } from '@/components/admin/PasswordResetPanel'
 import type { College, EventItem, EventSection, Participant, Registration } from '@/types'
 import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
@@ -171,9 +172,15 @@ export const AdminDashboardPage: React.FC = () => {
   const schedule = useFestStore((s) => s.schedule)
   const appeals = useFestStore((s) => s.appeals)
   const passwordResetRequests = useFestStore((s) => s.passwordResetRequests)
+  const loadPasswordResetRequests = useFestStore((s) => s.loadPasswordResetRequests)
   const getScheduleConflicts = useFestStore((s) => s.getScheduleConflicts)
   const showToast = useFestStore((s) => s.showToast)
   const conflicts = getScheduleConflicts()
+
+  // The reset requests live in their own table, so the tile count needs them loaded.
+  useEffect(() => {
+    void loadPasswordResetRequests()
+  }, [loadPasswordResetRequests])
 
   const [activeTab, setActiveTab] = useState<'overview' | 'operations' | 'insights'>('overview')
   const [syncing, setSyncing] = useState(false)
@@ -935,12 +942,12 @@ export const AdminCollegesPage: React.FC = () => {
   const updateCollege = useFestStore((s) => s.updateCollege)
   const deleteCollege = useFestStore((s) => s.deleteCollege)
   const extendCollegeDeadline = useFestStore((s) => s.extendCollegeDeadline)
-  const passwordResetRequests = useFestStore((s) => s.passwordResetRequests)
-  const approvePasswordReset = useFestStore((s) => s.approvePasswordReset)
-  const dismissPasswordReset = useFestStore((s) => s.dismissPasswordReset)
-  const pendingResets = passwordResetRequests.filter((r) => r.status === 'pending')
   const [showAdd, setShowAdd] = React.useState(false)
   const [editingCollegeId, setEditingCollegeId] = React.useState<string | null>(null)
+  // A save that the database refused must never look like a save that worked.
+  const [saveError, setSaveError] = React.useState<string | null>(null)
+  const [saving, setSaving] = React.useState(false)
+  const showToast = useFestStore((s) => s.showToast)
   const [name, setName] = React.useState('')
   const [shortName, setShortName] = React.useState('')
   const [city, setCity] = React.useState('')
@@ -1063,58 +1070,7 @@ export const AdminCollegesPage: React.FC = () => {
         </button>
       </div>
 
-      {pendingResets.length > 0 && (
-        <div
-          className={cn(
-            'rounded-2xl border-2 p-4 space-y-3',
-            light ? 'bg-amber-50 border-amber-400' : 'bg-[#F5A623]/10 border-[#F5A623]/40'
-          )}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[#F5A623]">
-              Pending Password Reset Requests ({pendingResets.length})
-            </h2>
-            <span className="text-[11px] opacity-75">Submitted from Login → Forgot Password</span>
-          </div>
-          <div className="space-y-2">
-            {pendingResets.map((req) => (
-              <div
-                key={req.id}
-                className={cn(
-                  'rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3',
-                  light ? 'bg-white border-amber-200' : 'bg-[#17161B] border-white/10'
-                )}
-              >
-                <div className="text-xs space-y-0.5">
-                  <p className="font-bold">
-                    <span className="font-mono text-[#38BDF8]">{req.username}</span> — {req.displayName}
-                  </p>
-                  <p className="opacity-75">
-                    Phone: <span className="font-mono">{req.phone}</span> • Requested New Password:{' '}
-                    <span className="font-mono text-[#F5A623]">{req.requestedPassword}</span>
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => approvePasswordReset(req.id)}
-                    className="rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 text-xs font-bold cursor-pointer"
-                  >
-                    Approve &amp; Set Password
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => dismissPasswordReset(req.id)}
-                    className="rounded-lg bg-rose-500/15 text-rose-400 px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <PasswordResetPanel light={light} compact />
 
       <div className="flex flex-wrap gap-2">
         {gateways.map((gw) => (
@@ -1138,23 +1094,42 @@ export const AdminCollegesPage: React.FC = () => {
 
       {showAdd && (
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
-            if (!name.trim()) return
+            if (!name.trim() || saving) return
             if (editingCollegeId) {
-              updateCollege(editingCollegeId, {
+              const id = editingCollegeId
+              const wantedPassword = password.trim()
+              const wantedUsername = username.trim().toUpperCase()
+              setSaveError(null)
+              setSaving(true)
+              // The database is written first. If it refuses, the form stays open and says
+              // why, and the college list is not updated, so nothing claims a save that
+              // did not happen.
+              let problem: string | null = null
+              if (wantedPassword) {
+                const result = await adminSetLeaderPasswordResult(id, wantedPassword)
+                if (!result.ok) problem = result.error ?? 'The password could not be saved.'
+              } else if (wantedUsername) {
+                const result = await adminSetCredentialResult(id, wantedUsername, '')
+                if (!result.ok) problem = result.error ?? 'The username could not be saved.'
+              }
+              setSaving(false)
+              if (problem) {
+                setSaveError(problem)
+                showToast(`Not saved: ${problem}`)
+                return
+              }
+              updateCollege(id, {
                 name: name.trim(),
                 shortName: shortName.trim() || name.slice(0, 10),
                 city: city.trim() || 'Kozhikode',
                 district: district.trim() || 'Gateway 1 · Azhiyur',
                 leaderName: leaderName.trim(),
-                ...(username.trim() ? { username: username.trim().toUpperCase() } : {}),
+                ...(wantedUsername ? { username: wantedUsername } : {}),
               })
-              // Passwords live in the database, not in the store.
-              if (password.trim()) {
-                void adminSetLeaderPassword(editingCollegeId, password.trim())
-              } else if (username.trim()) {
-                void adminSetCredential(editingCollegeId, username.trim().toUpperCase(), '')
+              if (wantedPassword) {
+                showToast(`Saved. ${wantedUsername || id} can sign in with the new password now.`)
               }
               setEditingCollegeId(null)
             } else {
@@ -1188,9 +1163,18 @@ export const AdminCollegesPage: React.FC = () => {
               <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs font-mono" />
             </>
           )}
-          <button type="submit" className="rounded-lg bg-[#2E4DFF] text-white px-4 py-2 text-xs font-bold cursor-pointer">
-            {editingCollegeId ? 'Update College' : 'Save College'}
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-[#2E4DFF] text-white px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
+          >
+            {saving ? 'Saving…' : editingCollegeId ? 'Update College' : 'Save College'}
           </button>
+          {saveError && (
+            <p className="sm:col-span-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500">
+              Nothing was saved. {saveError}
+            </p>
+          )}
         </form>
       )}
 

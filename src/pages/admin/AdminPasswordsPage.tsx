@@ -1,24 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import {
-  Building2,
-  Check,
-  CheckCircle2,
-  Copy,
-  Gavel,
-  KeyRound,
-  Lock,
-  Search,
-  ShieldCheck,
-  Unlock,
-  XCircle,
-} from 'lucide-react'
+import { Building2, Check, Copy, Gavel, KeyRound, Lock, Search, ShieldCheck, Unlock } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { adminListCredentials } from '@/lib/supabaseAuth'
 import { GATEWAYS, collegeGateway } from '@/utils/gateways'
 import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { PasswordResetPanel } from '@/components/admin/PasswordResetPanel'
 import { cn } from '@/utils/cn'
 
 // Verified via VITE_VAULT_PASSCODE when set, or exact SHA-256 hash — NEVER unlocks on empty/wrong input.
@@ -52,8 +41,6 @@ export const AdminPasswordsPage: React.FC = () => {
   const judges = useFestStore((s) => s.judges)
   const users = useFestStore((s) => s.users)
   const passwordResetRequests = useFestStore((s) => s.passwordResetRequests)
-  const approvePasswordReset = useFestStore((s) => s.approvePasswordReset)
-  const dismissPasswordReset = useFestStore((s) => s.dismissPasswordReset)
   const showToast = useFestStore((s) => s.showToast)
 
   const [vaultUnlocked, setVaultUnlocked] = useState(false)
@@ -88,7 +75,6 @@ export const AdminPasswordsPage: React.FC = () => {
     }
   }, [vaultUnlocked])
 
-  const pendingResets = passwordResetRequests.filter((r) => r.status === 'pending')
   const historyResets = passwordResetRequests.filter((r) => r.status !== 'pending')
 
   const allCredentials = useMemo<CredentialRow[]>(() => {
@@ -242,71 +228,7 @@ export const AdminPasswordsPage: React.FC = () => {
       {!vaultUnlocked ? (
         /* Default View: Password Change / Reset Approvals */
         <div className="space-y-5">
-          <div
-            className={cn(
-              'rounded-2xl border p-5 space-y-4',
-              light ? 'tf-card-light' : 'tf-card-dark'
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-heading text-base font-bold flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#F5A623]" />
-                Pending Requests ({pendingResets.length})
-              </h2>
-              <span className="text-[11px] opacity-65">
-                Approving updates the password &amp; notifies the requesting device
-              </span>
-            </div>
-
-            {pendingResets.length === 0 ? (
-              <p className="text-xs opacity-65 py-6 text-center">
-                No pending password reset requests right now.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {pendingResets.map((req) => (
-                  <div
-                    key={req.id}
-                    className={cn(
-                      'rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3',
-                      light ? 'bg-amber-50/70 border-amber-200' : 'bg-[#090F24] border-[#F5A623]/30'
-                    )}
-                  >
-                    <div className="space-y-1 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-bold px-2 py-0.5 rounded bg-[#38BDF8]/15 text-[#38BDF8]">
-                          {req.username}
-                        </span>
-                        <span className="font-heading font-bold text-sm">{req.displayName}</span>
-                        <StatusBadge label="Pending" variant="gold" />
-                      </div>
-                      <p className="opacity-75">
-                        Requested New Password:{' '}
-                        <span className="font-mono font-bold text-[#F5A623]">{req.requestedPassword}</span>
-                        {req.phone ? ` • Phone: ${req.phone}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => approvePasswordReset(req.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3.5 py-2 text-xs font-bold cursor-pointer hover:bg-emerald-500/30"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => dismissPasswordReset(req.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 text-rose-400 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-rose-500/25"
-                      >
-                        <XCircle className="w-3.5 h-3.5" /> Dismiss
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <PasswordResetPanel light={light} />
 
           {historyResets.length > 0 && (
             <div
@@ -332,7 +254,7 @@ export const AdminPasswordsPage: React.FC = () => {
                       <span className="font-semibold">{req.displayName}</span>
                     </div>
                     <StatusBadge
-                      label={req.status === 'approved' ? 'Approved' : 'Dismissed'}
+                      label={req.status === 'approved' ? 'Approved' : 'Rejected'}
                       variant={req.status === 'approved' ? 'green' : 'danger'}
                     />
                   </div>
