@@ -127,6 +127,15 @@ export const CandidatePage: React.FC = () => {
     return colleges.find((c) => c.id === candidate.collegeId)
   }, [colleges, candidate])
 
+  // The public view of the payload carries no photos any more, so the one student this
+  // page shows is read on its own when the page opens.
+  const ensurePhotoForParticipant = useFestStore((s) => s.ensurePhotoForParticipant)
+  const candidateId = candidate?.id
+  useEffect(() => {
+    if (!candidateId) return
+    void ensurePhotoForParticipant(candidateId)
+  }, [candidateId, ensurePhotoForParticipant])
+
   const profileUrl = useMemo(() => {
     if (!candidate) return ''
     return `${window.location.origin}/candidate/${encodeURIComponent(candidate.chestNumber)}`

@@ -35,6 +35,7 @@ import {
   Users,
 } from 'lucide-react'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
+import { useCollegePhotos } from '@/lib/useCollegePhotos'
 import { changeCollegePassword } from '@/lib/supabaseAuth'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
@@ -452,6 +453,8 @@ export const LeaderParticipantsPage: React.FC = () => {
   const updateParticipant = useFestStore((s) => s.updateParticipant)
   const setCurrentCollege = useFestStore((s) => s.setCurrentCollege)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
+  // Photos come from their own table, one college at a time, as the roster is drawn.
+  useCollegePhotos([currentCollegeId])
 
   const college = colleges.find((c) => c.id === currentCollegeId)
   if (!college) {
@@ -1165,6 +1168,7 @@ export const LeaderStudentsPage: React.FC = () => {
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const [openStudentId, setOpenStudentId] = useState<string | null>(null)
   const [loadingLive, setLoadingLive] = useState(false)
+  useCollegePhotos([currentCollegeId])
 
   const college = colleges.find((c) => c.id === currentCollegeId)
   if (!college) {
@@ -1901,6 +1905,7 @@ export const LeaderEntriesPage: React.FC = () => {
   const leaderDeleteEntry = useFestStore((s) => s.leaderDeleteEntry)
   const showToast = useFestStore((s) => s.showToast)
   const college = colleges.find((c) => c.id === currentCollegeId)
+  useCollegePhotos([currentCollegeId])
   const myRegs = registrations.filter((r) => r.collegeId === currentCollegeId)
   // One entry is being changed or removed at a time, so two dialogs can never fight
   // over the same row.
