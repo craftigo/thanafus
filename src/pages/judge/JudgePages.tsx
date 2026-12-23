@@ -20,6 +20,8 @@ const JudgeCommandCenter: React.FC = () => {
   const registrations = useFestStore((s) => s.registrations)
   const colleges = useFestStore((s) => s.colleges)
   const scores = useFestStore((s) => s.scores)
+  // A score the shared database has not accepted yet: shown on the row, never dropped.
+  const pendingScores = useFestStore((s) => s.pendingScores)
   const venues = useFestStore((s) => s.venues)
   const saveScore = useFestStore((s) => s.saveScore)
   const lockEventScores = useFestStore((s) => s.lockEventScores)
@@ -438,6 +440,19 @@ const JudgeCommandCenter: React.FC = () => {
                       <td className="px-4 py-3 text-right">
                         <span className="inline-flex items-center justify-center min-w-[44px] px-3 py-1 rounded-lg bg-[#111015] border border-[#1D9FD8]/30 font-display font-black text-sm text-[#F5A623]">
                           {calc}
+                          {(() => {
+                            const saved = scores.find((sc) => sc.eventId === event.id && sc.registrationId === entry.id)
+                            const pending = saved ? pendingScores.find((p) => p.id === saved.id) : undefined
+                            if (!pending) return null
+                            return (
+                              <span
+                                title={pending.message}
+                                className="mt-1 block rounded-md bg-[#E45231]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#FF6B4A]"
+                              >
+                                Not saved yet
+                              </span>
+                            )
+                          })()}
                         </span>
                       </td>
                     </tr>
@@ -497,6 +512,10 @@ export const JudgeHistoryPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const scores = useFestStore((s) => s.scores)
   const events = useFestStore((s) => s.events)
+  // A score the shared database has not accepted yet: shown, never dropped.
+  const pendingScores = useFestStore((s) => s.pendingScores)
+  const saveScoreNow = useFestStore((s) => s.saveScoreNow)
+  const [retryingId, setRetryingId] = React.useState<string | null>(null)
 
   return (
     <div className="space-y-6">
@@ -524,6 +543,30 @@ export const JudgeHistoryPage: React.FC = () => {
                   <p className="text-xs opacity-65">Updated {s.updatedAt}</p>
                 </div>
                 <span className="font-display font-extrabold text-lg text-[#F5A623]">{s.totalScore} pts</span>
+                {(() => {
+                  const pending = pendingScores.find((p) => p.id === s.id)
+                  if (!pending) return null
+                  return (
+                    <div className="w-full rounded-xl border border-[#E45231]/45 bg-[#E45231]/12 px-3 py-2 space-y-1.5">
+                      <p className="text-[10px] font-black uppercase tracking-wide text-[#FF6B4A]">
+                        Not saved to the shared database yet
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-[#FF6B4A]/90">{pending.message}</p>
+                      <button
+                        type="button"
+                        disabled={retryingId === s.id}
+                        onClick={async () => {
+                          setRetryingId(s.id)
+                          await saveScoreNow(s.id)
+                          setRetryingId(null)
+                        }}
+                        className="rounded-lg border border-[#E45231]/50 bg-[#E45231]/20 px-2.5 py-1 text-[11px] font-bold text-[#FF6B4A] disabled:opacity-60 cursor-pointer"
+                      >
+                        {retryingId === s.id ? 'Saving...' : 'Retry save'}
+                      </button>
+                    </div>
+                  )
+                })()}
               </div>
             )
           })}
