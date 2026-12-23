@@ -143,11 +143,15 @@ export const LeaderDashboardPage: React.FC = () => {
   }
   const myParticipants = participants.filter((p) => p.collegeId === college.id)
   const myRegs = registrations.filter((r) => r.collegeId === college.id)
+  // The quota counts live entries, the way every rule counts them. A rejected entry is
+  // still a row on the Entries page, where it can be replaced or removed, but it is not
+  // an entry the college holds against the event list.
+  const myLiveRegs = myRegs.filter((r) => r.status !== 'rejected')
   // One entry per event is the rule, so the events on the board are the quota: it follows
   // the event list instead of a fixed number. A college read from the public view carries
   // no quota of its own, and the count is never printed as "undefined".
   const entryQuota = entryQuotaOf(college, events.length)
-  const overQuota = Math.max(0, myRegs.length - entryQuota)
+  const overQuota = Math.max(0, myLiveRegs.length - entryQuota)
 
   // Rank is gateway-wise: the leader is ranked only against the colleges competing in their gateway.
   const myGateway = collegeGateway(college)
@@ -155,7 +159,7 @@ export const LeaderDashboardPage: React.FC = () => {
 
   const card = cn('rounded-3xl p-5', light ? 'tf-card-light' : 'tf-card-dark')
   const mutedText = light ? 'text-zinc-500' : 'text-zinc-400'
-  const quotaPct = entryQuota > 0 ? Math.min(100, Math.round((myRegs.length / entryQuota) * 100)) : 0
+  const quotaPct = entryQuota > 0 ? Math.min(100, Math.round((myLiveRegs.length / entryQuota) * 100)) : 0
 
   return (
     <div className="space-y-6">
@@ -208,7 +212,7 @@ export const LeaderDashboardPage: React.FC = () => {
           { label: 'Participants', val: myParticipants.length, badge: 'Roster', to: '/leader/participants' },
           {
             label: 'Events',
-            val: `${myRegs.length}/${entryQuota}`,
+            val: `${myLiveRegs.length}/${entryQuota}`,
             badge: overQuota > 0 ? `${overQuota} over` : `${quotaPct}% used`,
             to: '/leader/register',
           },
@@ -290,7 +294,7 @@ export const LeaderDashboardPage: React.FC = () => {
               </p>
             </div>
             <span className="text-xs font-semibold text-[#C9A7F5] tabular-nums">
-              {myRegs.length} / {entryQuota}
+              {myLiveRegs.length} / {entryQuota}
             </span>
           </div>
           <div className="space-y-2">
@@ -307,7 +311,7 @@ export const LeaderDashboardPage: React.FC = () => {
               <span>
                 {overQuota > 0
                   ? `${overQuota} over the ${entryQuota}-event quota`
-                  : `${Math.max(0, entryQuota - myRegs.length)} slots remaining`}
+                  : `${Math.max(0, entryQuota - myLiveRegs.length)} slots remaining`}
               </span>
             </div>
           </div>
