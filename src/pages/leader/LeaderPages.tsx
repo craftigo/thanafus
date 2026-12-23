@@ -29,6 +29,7 @@ import {
   Lock,
   Pencil,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -1952,6 +1953,11 @@ export const LeaderEntriesPage: React.FC = () => {
   const college = colleges.find((c) => c.id === currentCollegeId)
   useCollegePhotos([currentCollegeId])
   const myRegs = registrations.filter((r) => r.collegeId === currentCollegeId)
+  // An entry the shared database has not accepted yet. It stays on this page, with the
+  // reason and a retry, until it is saved or the leader removes it.
+  const pendingRegistrations = useFestStore((s) => s.pendingRegistrations)
+  const saveRegistrationNow = useFestStore((s) => s.saveRegistrationNow)
+  const [retryingId, setRetryingId] = useState<string | null>(null)
   // One entry is being changed or removed at a time, so two dialogs can never fight
   // over the same row.
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -2223,6 +2229,32 @@ export const LeaderEntriesPage: React.FC = () => {
                       variant={r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'danger' : 'gold'}
                     />
                   </div>
+
+                  {(() => {
+                    const pending = pendingRegistrations.find((p) => p.id === r.id)
+                    if (!pending) return null
+                    return (
+                      <div className="rounded-xl border border-[#E45231]/45 bg-[#E45231]/12 px-3 py-2.5 space-y-2">
+                        <p className="text-[11px] font-black uppercase tracking-wide text-[#FF6B4A]">
+                          Not saved to the shared database yet
+                        </p>
+                        <p className="text-[11px] leading-relaxed text-[#FF6B4A]/90">{pending.message}</p>
+                        <button
+                          type="button"
+                          disabled={retryingId === r.id}
+                          onClick={async () => {
+                            setRetryingId(r.id)
+                            await saveRegistrationNow(r.id)
+                            setRetryingId(null)
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E45231]/50 bg-[#E45231]/20 px-3 py-1.5 text-[11px] font-bold text-[#FF6B4A] disabled:opacity-60 cursor-pointer"
+                        >
+                          <RefreshCw className={cn('h-3 w-3', retryingId === r.id && 'animate-spin')} />
+                          {retryingId === r.id ? 'Saving...' : 'Retry save'}
+                        </button>
+                      </div>
+                    )
+                  })()}
 
                   <div className="rounded-xl border border-current/15 px-3 py-2.5 space-y-1">
                     <p className="text-[10px] font-semibold uppercase tracking-wide opacity-55">Participant</p>
