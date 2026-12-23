@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchJudgeSnapshot, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, fetchStateVersion, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { adminSetLeaderPasswordResult, deleteRegistrationRemote, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
+import { adminSetLeaderPasswordResult, deleteRegistrationRemote, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemoteDetailed, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
@@ -107,6 +107,23 @@ export interface RemoteSyncStatus {
   error: string | null
   lastSuccessAt: number | null
 }
+
+/**
+ * An entry that is on this screen but not in the shared row yet.
+ *
+ * A college believing an entry is saved when it is not is how a whole programme goes
+ * missing: the entry, its PDF and its code letter all look finished, and the admin never
+ * sees it. So an entry stays listed, marked with the reason, until the server accepts it.
+ */
+export interface PendingRegistrationInfo {
+  id: string
+  message: string
+  attempts: number
+  at: number
+}
+
+/** Two quick retries: a refused write is usually a lapsed session or a spike, not a rule. */
+const REGISTRATION_RETRY_DELAYS_MS = [1200, 3000]
 
 const INITIAL_REMOTE_SYNC: RemoteSyncStatus = {
   phase: 'idle',
@@ -535,6 +552,10 @@ interface FestState {
 
   // Registrations
   submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
+  /** Push one held entry to the shared database again, retries included. Never drops it. */
+  saveRegistrationNow: (registrationId: string) => Promise<{ ok: boolean; message?: string }>
+  /** Entries on this device that the shared row does not have yet, with the reason. */
+  pendingRegistrations: PendingRegistrationInfo[]
   deleteRegistration: (regId: string) => void
   updateRegistration: (
     regId: string,
@@ -697,6 +718,7 @@ const getInitialState = () => ({
   scheduleSettings: DEFAULT_SCHEDULE_SETTINGS,
   judges: INITIAL_JUDGES,
   scores: INITIAL_SCORES,
+  pendingRegistrations: [] as PendingRegistrationInfo[],
   resultVersions: INITIAL_RESULT_VERSIONS,
   penalties: INITIAL_PENALTIES,
   appeals: INITIAL_APPEALS,
@@ -1170,12 +1192,56 @@ export const useFestStore = create<FestState>()(
           status: 'approved',
           submittedAt: new Date().toLocaleString(),
         }
+        // The entry is on screen, and the toast says only that. Whether it is live is the
+        // server's answer, and it is not assumed any more.
         set({
           registrations: [newReg, ...state.registrations],
-          toastMessage: `Registration approved & live for ${event.title} (Code ${codeLetter})`,
+          pendingRegistrations: [
+            ...state.pendingRegistrations.filter((p) => p.id !== newReg.id),
+            { id: newReg.id, message: 'Saving to the shared database...', attempts: 0, at: Date.now() },
+          ],
+          toastMessage: `Entry added for ${event.title} (Code ${codeLetter}) - saving to the shared database`,
         })
-        void submitRegistrationRemote(newReg)
+        void get().saveRegistrationNow(newReg.id)
         return { ok: true }
+      },
+
+      saveRegistrationNow: async (registrationId) => {
+        const findReg = () => get().registrations.find((r) => r.id === registrationId)
+        const mark = (message: string, attempts: number) =>
+          set({
+            pendingRegistrations: [
+              ...get().pendingRegistrations.filter((p) => p.id !== registrationId),
+              { id: registrationId, message, attempts, at: Date.now() },
+            ],
+          })
+        const clear = () =>
+          set({ pendingRegistrations: get().pendingRegistrations.filter((p) => p.id !== registrationId) })
+        if (!findReg()) return { ok: false, message: 'That entry is no longer on this device.' }
+        mark('Saving to the shared database...', 0)
+        let last = { ok: false, message: 'The entry has not reached the shared database yet.' }
+        for (let attempt = 0; attempt <= REGISTRATION_RETRY_DELAYS_MS.length; attempt += 1) {
+          if (attempt > 0) {
+            await new Promise((resolve) => setTimeout(resolve, REGISTRATION_RETRY_DELAYS_MS[attempt - 1]))
+          }
+          const reg = findReg()
+          if (!reg) return { ok: false, message: 'That entry is no longer on this device.' }
+          const result = await submitRegistrationRemoteDetailed(reg)
+          if (result.ok) {
+            clear()
+            set({
+              toastMessage: `Entry saved to the shared database${reg.codeLetter ? ` (Code ${reg.codeLetter})` : ''}`,
+            })
+            return { ok: true }
+          }
+          last = { ok: false, message: result.message }
+          mark(result.message, attempt + 1)
+        }
+        // Still held: say so in plain words and keep the row until it is saved or discarded.
+        set({
+          toastMessage: `Entry not saved: ${last.message} It is still on this device - Retry when you are ready.`,
+        })
+        return last
       },
 
       reviewRegistration: (regId, status, remarks) =>
@@ -2369,6 +2435,7 @@ export const useFestStore = create<FestState>()(
           participationLimits: state.participationLimits,
           colleges: state.colleges,
           judges: state.judges,
+          pendingRegistrations: state.pendingRegistrations,
           participants: state.participants.map((person) =>
             person.photoUrl ? { ...person, photoUrl: '' } : person,
           ),
@@ -2530,6 +2597,25 @@ function adoptRemoteClear(clearedMs: number, remoteHasData = false): void {
   } finally {
     isHydratingFromRemote = false
   }
+}
+
+/**
+ * A read replaces this browser's entries with the shared row's. An entry this browser
+ * holds but the row does not have is never deleted here: it stays, marked unsaved, until
+ * it is saved or the leader discards it.
+ */
+function keepUnsentRegistrations(
+  remote: Registration[],
+  pending: PendingRegistrationInfo[],
+  local: Registration[],
+): Registration[] {
+  if (pending.length === 0) return remote
+  const remoteIds = new Set(remote.map((r) => r.id))
+  const unsent = pending
+    .filter((p) => !remoteIds.has(p.id))
+    .map((p) => local.find((r) => r.id === p.id))
+    .filter((r): r is Registration => Boolean(r))
+  return unsent.length === 0 ? remote : [...unsent, ...remote]
 }
 
 function mergeCollegesWithSeeds(list: College[]): College[] {
@@ -2733,7 +2819,13 @@ async function syncOnce(force: boolean): Promise<void> {
               ? { participants: withoutDeleted(snapshot.participants as Participant[], 'participants') }
               : {}),
             ...(Array.isArray(snapshot.registrations)
-              ? { registrations: withoutDeleted(snapshot.registrations as Registration[], 'registrations') }
+              ? {
+                  registrations: keepUnsentRegistrations(
+                    withoutDeleted(snapshot.registrations as Registration[], 'registrations'),
+                    prev.pendingRegistrations,
+                    prev.registrations,
+                  ),
+                }
               : {}),
             ...(Array.isArray(snapshot.scores) ? { scores: snapshot.scores as ScoreEntry[] } : {}),
             ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),

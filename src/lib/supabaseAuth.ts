@@ -120,17 +120,74 @@ export async function signOutSupabase(): Promise<void> {
 }
 
 /** Leader submission: adds one registration for the signed-in college. */
-export async function submitRegistrationRemote(registration: unknown): Promise<boolean> {
-  if (!supabase || !isSupabaseConfigured) return false
+/**
+ * Why an entry did not reach the shared database, in the words the college reads.
+ *
+ * The entry is on their screen either way. Saying "approved and live" when the write was
+ * refused is how a college loses a whole programme without noticing, so every refusal
+ * comes back with a reason a leader can act on.
+ */
+export type RegistrationSyncFailure =
+  | 'not-configured'
+  | 'not-signed-in'
+  | 'pre-clear'
+  | 'timeout'
+  | 'wrong-college'
+  | 'server'
+
+export type RegistrationSyncResult = { ok: true } | { ok: false; reason: RegistrationSyncFailure; message: string }
+
+export function registrationFailureMessage(reason: RegistrationSyncFailure, serverMessage?: string): string {
+  switch (reason) {
+    case 'not-configured':
+      return 'This build is not connected to the shared database, so the entry is only on this device.'
+    case 'not-signed-in':
+      return 'This browser is not signed in to the shared database (or the sign-in has expired), so the entry is only on this device. Sign in again, then retry.'
+    case 'pre-clear':
+      return 'This page was loaded before the board was last cleared. Reload the page, then save the entry again.'
+    case 'timeout':
+      return 'The shared database did not answer in time, so the entry is only on this device. It usually clears in a moment - retry.'
+    case 'wrong-college':
+      return 'The database refused the entry because it is not filed under your college. Sign in again, then retry.'
+    default:
+      return serverMessage
+        ? `The shared database refused the entry: ${serverMessage}`
+        : 'The shared database refused the entry, so it is only on this device.'
+  }
+}
+
+function registrationFailureReason(error: { message?: string; code?: string } | null): RegistrationSyncFailure {
+  const message = error?.message ?? ''
+  if (error?.code === '57014' || /statement timeout|canceling statement/i.test(message)) return 'timeout'
+  if (/before the last clear/i.test(message)) return 'pre-clear'
+  if (/does not belong to your college/i.test(message)) return 'wrong-college'
+  if (/not a college account/i.test(message)) return 'not-signed-in'
+  return 'server'
+}
+
+/** Submit one entry, and say exactly why when it is refused. Never throws. */
+export async function submitRegistrationRemoteDetailed(registration: unknown): Promise<RegistrationSyncResult> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, reason: 'not-configured', message: registrationFailureMessage('not-configured') }
+  }
   try {
     const { error } = await supabase.rpc('submit_registration', {
       p_registration: registration,
       p_client_cleared_at: clearStampForWrites(),
     })
-    return !error
-  } catch {
-    return false
+    if (!error) return { ok: true }
+    const reason = registrationFailureReason(error)
+    return { ok: false, reason, message: registrationFailureMessage(reason, error.message) }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : ''
+    const reason: RegistrationSyncFailure = /timeout|fetch failed|network/i.test(message) ? 'timeout' : 'server'
+    return { ok: false, reason, message: registrationFailureMessage(reason, message) }
   }
+}
+
+export async function submitRegistrationRemote(registration: unknown): Promise<boolean> {
+  const result = await submitRegistrationRemoteDetailed(registration)
+  return result.ok
 }
 
 /** What a roster save did, and — when it failed — the words the college should read. */
