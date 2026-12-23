@@ -1729,10 +1729,20 @@ export const AdminRegistrationsPage: React.FC = () => {
   }, [colleges, registrations, events, participants, gatewayFilter, collegeFilter, collegeCategoryFilter, searchQuery])
 
   // Photos are not in the shared payload any more: this page draws students from every
-  // college in view, so it asks for exactly those colleges' photos, one read each.
+  // college in view, so it asks for exactly those colleges' photos, one read each. A
+  // college with a roster but no entries still has students to draw, so it is asked for
+  // too - asking only for colleges with entries left those students without faces.
+  const collegesWithStudents = useMemo(() => {
+    const ids = new Set<string>()
+    for (const person of participants) if (person.collegeId) ids.add(person.collegeId)
+    return ids
+  }, [participants])
   const photoCollegeIds = useMemo(
-    () => collegeRows.filter((row) => row.items.length > 0).map((row) => row.college.id),
-    [collegeRows],
+    () =>
+      collegeRows
+        .filter((row) => row.items.length > 0 || collegesWithStudents.has(row.college.id))
+        .map((row) => row.college.id),
+    [collegeRows, collegesWithStudents],
   )
   useCollegePhotos(photoCollegeIds)
 
