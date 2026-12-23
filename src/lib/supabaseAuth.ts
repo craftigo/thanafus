@@ -313,14 +313,61 @@ export async function syncCollegeParticipants(
 }
 
 /** Judge submission: adds one score for one of the judge's own events. */
-export async function submitScoreRemote(score: unknown): Promise<boolean> {
-  if (!supabase || !isSupabaseConfigured) return false
+/**
+ * Why a score did not reach the shared database, in words a judge can act on.
+ *
+ * A judge believing a score is recorded when it is not is the same failure as a college
+ * losing an entry: the sheet looks finished and the result never exists.
+ */
+export type ScoreSyncFailure = 'not-configured' | 'not-signed-in' | 'not-assigned' | 'timeout' | 'server'
+
+export type ScoreSyncResult = { ok: true } | { ok: false; reason: ScoreSyncFailure; message: string }
+
+export function scoreFailureMessage(reason: ScoreSyncFailure, serverMessage?: string): string {
+  switch (reason) {
+    case 'not-configured':
+      return 'This build is not connected to the shared database, so the score is only on this device.'
+    case 'not-signed-in':
+      return 'This browser is not signed in to the shared database (or the sign-in has expired), so the score is only on this device. Sign in again, then retry.'
+    case 'not-assigned':
+      return 'The database refused the score because this event is not assigned to you. Ask the admin to assign it, then retry.'
+    case 'timeout':
+      return 'The shared database did not answer in time, so the score is only on this device. It usually clears in a moment - retry.'
+    default:
+      return serverMessage
+        ? `The shared database refused the score: ${serverMessage}`
+        : 'The shared database refused the score, so it is only on this device.'
+  }
+}
+
+function scoreFailureReason(error: { message?: string; code?: string } | null): ScoreSyncFailure {
+  const message = error?.message ?? ''
+  if (error?.code === '57014' || /statement timeout|canceling statement/i.test(message)) return 'timeout'
+  if (/not assigned to you/i.test(message)) return 'not-assigned'
+  if (/not a judge account/i.test(message)) return 'not-signed-in'
+  return 'server'
+}
+
+/** Submit one score, and say exactly why when it is refused. Never throws. */
+export async function submitScoreRemoteDetailed(score: unknown): Promise<ScoreSyncResult> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, reason: 'not-configured', message: scoreFailureMessage('not-configured') }
+  }
   try {
     const { error } = await supabase.rpc('submit_score', { p_score: score })
-    return !error
-  } catch {
-    return false
+    if (!error) return { ok: true }
+    const reason = scoreFailureReason(error)
+    return { ok: false, reason, message: scoreFailureMessage(reason, error.message) }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : ''
+    const reason: ScoreSyncFailure = /timeout|fetch failed|network/i.test(message) ? 'timeout' : 'server'
+    return { ok: false, reason, message: scoreFailureMessage(reason, message) }
   }
+}
+
+export async function submitScoreRemote(score: unknown): Promise<boolean> {
+  const result = await submitScoreRemoteDetailed(score)
+  return result.ok
 }
 
 export async function changeCollegePassword(currentPassword: string, newPassword: string): Promise<boolean> {

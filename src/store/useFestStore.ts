@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchJudgeSnapshot, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, fetchStateVersion, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { adminSetLeaderPasswordResult, deleteRegistrationRemote, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemoteDetailed, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
+import { adminSetLeaderPasswordResult, deleteRegistrationRemote, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemoteDetailed, submitScoreRemoteDetailed, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
@@ -124,6 +124,21 @@ export interface PendingRegistrationInfo {
 
 /** Two quick retries: a refused write is usually a lapsed session or a spike, not a rule. */
 const REGISTRATION_RETRY_DELAYS_MS = [1200, 3000]
+
+/**
+ * A score that is on the judge's screen but not in the shared row yet.
+ *
+ * A judge believing a score is recorded when it is not is the same failure as a college
+ * losing an entry: the sheet looks finished and the result never exists.
+ */
+export interface PendingScoreInfo {
+  id: string
+  message: string
+  attempts: number
+  at: number
+}
+
+const SCORE_RETRY_DELAYS_MS = [1200, 3000]
 
 const INITIAL_REMOTE_SYNC: RemoteSyncStatus = {
   phase: 'idle',
@@ -610,6 +625,10 @@ interface FestState {
 
   // Judging & Scoring
   saveScore: (entry: Omit<ScoreEntry, 'id' | 'updatedAt'>) => void
+  /** Push one held score to the shared database again, retries included. Never drops it. */
+  saveScoreNow: (scoreId: string) => Promise<{ ok: boolean; message?: string }>
+  /** Scores on this device that the shared row does not have yet, with the reason. */
+  pendingScores: PendingScoreInfo[]
   updateScoreEntry: (scoreId: string, patch: Partial<ScoreEntry>) => void
   deleteScoreEntry: (scoreId: string) => void
   lockEventScores: (eventId: string) => void
@@ -718,6 +737,7 @@ const getInitialState = () => ({
   scheduleSettings: DEFAULT_SCHEDULE_SETTINGS,
   judges: INITIAL_JUDGES,
   scores: INITIAL_SCORES,
+  pendingScores: [] as PendingScoreInfo[],
   pendingRegistrations: [] as PendingRegistrationInfo[],
   resultVersions: INITIAL_RESULT_VERSIONS,
   penalties: INITIAL_PENALTIES,
@@ -1706,15 +1726,57 @@ export const useFestStore = create<FestState>()(
 
           return {
             scores: nextScores,
-            toastMessage: `Score saved for Code ${entry.codeLetter} (${entry.status})`,
+            toastMessage: `Score for Code ${entry.codeLetter} saved on this device - sending to the shared database`,
           }
         })
 
-        // A signed-in judge writes through the security-definer submit_score().
+        // A signed-in judge writes through the security-definer submit_score(). Whether it
+        // landed is the server's answer, and it is not assumed any more.
         const saved = get().scores.find(
           (s) => s.eventId === entry.eventId && s.registrationId === entry.registrationId
         )
-        if (saved) void submitScoreRemote(saved)
+        if (!saved) return
+        set({
+          pendingScores: [
+            ...get().pendingScores.filter((p) => p.id !== saved.id),
+            { id: saved.id, message: 'Sending to the shared database...', attempts: 0, at: Date.now() },
+          ],
+        })
+        void get().saveScoreNow(saved.id)
+      },
+
+      saveScoreNow: async (scoreId) => {
+        const findScore = () => get().scores.find((s) => s.id === scoreId)
+        const mark = (message: string, attempts: number) =>
+          set({
+            pendingScores: [
+              ...get().pendingScores.filter((p) => p.id !== scoreId),
+              { id: scoreId, message, attempts, at: Date.now() },
+            ],
+          })
+        const clear = () => set({ pendingScores: get().pendingScores.filter((p) => p.id !== scoreId) })
+        if (!findScore()) return { ok: false, message: 'That score is no longer on this device.' }
+        mark('Sending to the shared database...', 0)
+        let last = { ok: false, message: 'The score has not reached the shared database yet.' }
+        for (let attempt = 0; attempt <= SCORE_RETRY_DELAYS_MS.length; attempt += 1) {
+          if (attempt > 0) {
+            await new Promise((resolve) => setTimeout(resolve, SCORE_RETRY_DELAYS_MS[attempt - 1]))
+          }
+          const score = findScore()
+          if (!score) return { ok: false, message: 'That score is no longer on this device.' }
+          const result = await submitScoreRemoteDetailed(score)
+          if (result.ok) {
+            clear()
+            set({ toastMessage: `Score saved to the shared database${score.codeLetter ? ` (Code ${score.codeLetter})` : ''}` })
+            return { ok: true }
+          }
+          last = { ok: false, message: result.message }
+          mark(result.message, attempt + 1)
+        }
+        set({
+          toastMessage: `Score not saved: ${last.message} It is still on this device - Retry when you are ready.`,
+        })
+        return last
       },
 
 
@@ -2445,6 +2507,7 @@ export const useFestStore = create<FestState>()(
           programs: state.programs,
           scheduleSettings: state.scheduleSettings,
           scores: state.scores,
+          pendingScores: state.pendingScores,
           resultVersions: state.resultVersions,
           penalties: state.penalties,
           appeals: state.appeals,
@@ -2615,6 +2678,21 @@ function keepUnsentRegistrations(
     .filter((p) => !remoteIds.has(p.id))
     .map((p) => local.find((r) => r.id === p.id))
     .filter((r): r is Registration => Boolean(r))
+  return unsent.length === 0 ? remote : [...unsent, ...remote]
+}
+
+/** A read never deletes a score this browser holds but the row does not have yet. */
+function keepUnsentScores(
+  remote: ScoreEntry[],
+  pending: PendingScoreInfo[],
+  local: ScoreEntry[],
+): ScoreEntry[] {
+  if (pending.length === 0) return remote
+  const remoteIds = new Set(remote.map((s) => s.id))
+  const unsent = pending
+    .filter((p) => !remoteIds.has(p.id))
+    .map((p) => local.find((s) => s.id === p.id))
+    .filter((s): s is ScoreEntry => Boolean(s))
   return unsent.length === 0 ? remote : [...unsent, ...remote]
 }
 
@@ -2827,7 +2905,9 @@ async function syncOnce(force: boolean): Promise<void> {
                   ),
                 }
               : {}),
-            ...(Array.isArray(snapshot.scores) ? { scores: snapshot.scores as ScoreEntry[] } : {}),
+            ...(Array.isArray(snapshot.scores)
+              ? { scores: keepUnsentScores(snapshot.scores as ScoreEntry[], prev.pendingScores, prev.scores) }
+              : {}),
             ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),
             ...(snapshot.participationLimits ? { participationLimits: snapshot.participationLimits as ParticipationLimits } : {}),
             ...(typeof snapshot.registrationOpen === 'boolean' ? { registrationOpen: snapshot.registrationOpen } : {}),
@@ -2868,7 +2948,9 @@ async function syncOnce(force: boolean): Promise<void> {
             ...(Array.isArray(snapshot.registrations)
               ? { registrations: snapshot.registrations as Registration[] }
               : {}),
-            ...(Array.isArray(snapshot.scores) ? { scores: snapshot.scores as ScoreEntry[] } : {}),
+            ...(Array.isArray(snapshot.scores)
+              ? { scores: keepUnsentScores(snapshot.scores as ScoreEntry[], prev.pendingScores, prev.scores) }
+              : {}),
             ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0
               ? { judges: snapshot.judges as Judge[] }
               : {}),
