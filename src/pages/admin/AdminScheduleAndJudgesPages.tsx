@@ -55,7 +55,7 @@ const SortableSlotRow: React.FC<{
       style={style}
       className={cn(
         'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4',
-        light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+        light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
       )}
     >
       <div className="flex items-center gap-3 min-w-0">
@@ -80,7 +80,7 @@ const SortableSlotRow: React.FC<{
           aria-label="Slot day"
           className="rounded-lg border border-current/20 bg-transparent px-2.5 py-1.5"
         >
-          {[1, 2, 3, 4].map((d) => <option key={d} value={d} className="text-black">Day {d}</option>)}
+          {[1, 2, 3, 4].map((d) => <option key={d} value={d} className="text-[#231F20]">Day {d}</option>)}
         </select>
         <select
           value={slot.venueId}
@@ -88,7 +88,7 @@ const SortableSlotRow: React.FC<{
           aria-label="Slot venue"
           className="rounded-lg border border-current/20 bg-transparent px-2.5 py-1.5"
         >
-          {venues.map((v) => <option key={v.id} value={v.id} className="text-black">{v.name}</option>)}
+          {venues.map((v) => <option key={v.id} value={v.id} className="text-[#231F20]">{v.name}</option>)}
         </select>
         <input
           type="time"
@@ -105,7 +105,7 @@ const SortableSlotRow: React.FC<{
         />
         {slot.lockedDate && (
           <span
-            className="inline-flex items-center gap-1 rounded-full border border-[#F5A623]/50 bg-[#F5A623]/15 px-2 py-0.5 text-[10px] font-bold text-[#F5A623]"
+            className="inline-flex items-center gap-1 rounded-full border border-[#F5A21F]/50 bg-[#F5A21F]/15 px-2 py-0.5 text-[10px] font-bold text-[#2B388E]"
             title="Date locked: re-generating keeps this slot on its day"
           >
             <Lock className="w-3 h-3" /> Date locked
@@ -113,7 +113,7 @@ const SortableSlotRow: React.FC<{
         )}
         {slot.lockedTime && (
           <span
-            className="inline-flex items-center gap-1 rounded-full border border-[#38BDF8]/50 bg-[#38BDF8]/15 px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]"
+            className="inline-flex items-center gap-1 rounded-full border border-[#389AC4]/50 bg-[#389AC4]/15 px-2 py-0.5 text-[10px] font-bold text-[#2B388E]"
             title="Time locked: re-generating never moves this slot"
           >
             <Lock className="w-3 h-3" /> Time locked
@@ -125,7 +125,7 @@ const SortableSlotRow: React.FC<{
             type="button"
             onClick={() => onEdit(slot)}
             aria-label={`Edit slot for ${ev?.title ?? slot.eventId}`}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#38BDF8]/20 text-[#38BDF8] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#389AC4]/20 text-[#2B388E] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" /> Edit
           </button>
@@ -410,7 +410,7 @@ export const AdminSchedulePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-4 h-4" /> {showAdd ? 'Close form' : 'Add slot'}
           </button>
@@ -422,7 +422,7 @@ export const AdminSchedulePage: React.FC = () => {
         aria-label="Gateways"
         className={cn(
           'flex w-full items-center gap-1 rounded-2xl border p-1 md:w-fit',
-          light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#080F26] border-[#38BDF8]/15',
+          light ? 'bg-[#FFFFFF] border-[#231F20]/10' : 'bg-[#080F26] border-[#389AC4]/15',
         )}
       >
         {[{ key: 'all', label: 'All', count: schedule.length }, ...GATEWAYS.map((gw) => ({
@@ -441,9 +441,9 @@ export const AdminSchedulePage: React.FC = () => {
               className={cn(
                 'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors cursor-pointer md:flex-none md:px-4',
                 selected
-                  ? 'bg-[#38BDF8] text-[#111015]'
+                  ? 'bg-[#389AC4] text-[#231F20]'
                   : light
-                    ? 'text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                    ? 'text-[#231F20]/70 hover:bg-[#231F20]/5'
                     : 'text-[#F5F2EA]/70 hover:bg-white/5',
               )}
             >
@@ -451,7 +451,7 @@ export const AdminSchedulePage: React.FC = () => {
               <span
                 className={cn(
                   'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                  selected ? 'bg-[#111015]/15' : 'border border-current/25',
+                  selected ? 'bg-[#231F20]/15' : 'border border-current/25',
                 )}
               >
                 {tab.count}
@@ -465,7 +465,7 @@ export const AdminSchedulePage: React.FC = () => {
         <div
           className={cn(
             'rounded-2xl border p-4 space-y-3',
-            light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+            light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
           )}
         >
           <p className="text-xs opacity-70">
@@ -480,7 +480,7 @@ export const AdminSchedulePage: React.FC = () => {
                 className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
               >
                 {events.map((ev) => (
-                  <option key={ev.id} value={ev.id} className="text-black">
+                  <option key={ev.id} value={ev.id} className="text-[#231F20]">
                     {ev.code} — {ev.title}
                   </option>
                 ))}
@@ -494,7 +494,7 @@ export const AdminSchedulePage: React.FC = () => {
                 className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
               >
                 {[1, 2, 3, 4].map((d) => (
-                  <option key={d} value={d} className="text-black">Day {d}</option>
+                  <option key={d} value={d} className="text-[#231F20]">Day {d}</option>
                 ))}
               </select>
             </div>
@@ -506,7 +506,7 @@ export const AdminSchedulePage: React.FC = () => {
                 className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
               >
                 {venues.map((v) => (
-                  <option key={v.id} value={v.id} className="text-black">{v.name}</option>
+                  <option key={v.id} value={v.id} className="text-[#231F20]">{v.name}</option>
                 ))}
               </select>
             </div>
@@ -546,7 +546,7 @@ export const AdminSchedulePage: React.FC = () => {
             <button
               type="button"
               onClick={handleAddSlot}
-              className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
+              className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               Add slot
             </button>
@@ -557,8 +557,8 @@ export const AdminSchedulePage: React.FC = () => {
       {isAll ? (
         <>
           {conflicts.length > 0 && (
-            <div className="rounded-2xl border border-[#FF4D2E]/50 bg-[#FF4D2E]/15 p-4 space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#E5987B] flex items-center gap-2">
+            <div className="rounded-2xl border border-[#EF4E26]/50 bg-[#EF4E26]/15 p-4 space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#C13C1B] flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4" /> Conflict Alerts ({conflicts.length})
               </p>
               {conflicts.map((c, idx) => (
@@ -571,7 +571,7 @@ export const AdminSchedulePage: React.FC = () => {
             <div
               className={cn(
                 'rounded-2xl border p-6 text-center space-y-3',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+                light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
               )}
             >
               <CalendarClock className="w-9 h-9 mx-auto opacity-60" />
@@ -616,7 +616,7 @@ export const AdminSchedulePage: React.FC = () => {
         <div
           className={cn(
             'rounded-2xl border p-6 text-center space-y-3',
-            light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+            light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
           )}
         >
           <CalendarClock className="w-9 h-9 mx-auto opacity-60" />
@@ -638,7 +638,7 @@ export const AdminSchedulePage: React.FC = () => {
           <div
             className={cn(
               'rounded-2xl border p-4 space-y-3',
-              light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+              light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
             )}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -653,7 +653,7 @@ export const AdminSchedulePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleGenerate}
-                  className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
+                  className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
                   {gatewaySlots.length > 0 ? 'Re-generate schedule' : 'Generate schedule'}
                 </button>
@@ -724,8 +724,8 @@ export const AdminSchedulePage: React.FC = () => {
           </div>
 
           {conflicts.length > 0 && (
-            <div className="rounded-2xl border border-[#FF4D2E]/50 bg-[#FF4D2E]/15 p-4 space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#E5987B] flex items-center gap-2">
+            <div className="rounded-2xl border border-[#EF4E26]/50 bg-[#EF4E26]/15 p-4 space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#C13C1B] flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4" /> Conflict Alerts ({conflicts.length})
               </p>
               {conflicts.map((c, idx) => (
@@ -735,8 +735,8 @@ export const AdminSchedulePage: React.FC = () => {
           )}
 
           {(lastResult[activeTab]?.kept ?? 0) > 0 && (
-            <div className="rounded-2xl border border-[#F5A623]/40 bg-[#F5A623]/10 p-4 space-y-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#F5A623] flex items-center gap-2">
+            <div className="rounded-2xl border border-[#F5A21F]/40 bg-[#F5A21F]/10 p-4 space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#2B388E] flex items-center gap-2">
                 <Lock className="w-4 h-4" /> {lastResult[activeTab].kept} locked slot
                 {lastResult[activeTab].kept === 1 ? '' : 's'} kept
               </p>
@@ -747,8 +747,8 @@ export const AdminSchedulePage: React.FC = () => {
           )}
 
           {(lastResult[activeTab]?.avoided.length ?? 0) > 0 && (
-            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-2">
+            <div className="rounded-2xl border border-[#2B388E]/40 bg-[#2B388E]/10 p-4 space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#2B388E] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4" /> Student clashes avoided ({lastResult[activeTab].avoided.length})
               </p>
               {lastResult[activeTab].avoided.map((item, idx) => (
@@ -764,7 +764,7 @@ export const AdminSchedulePage: React.FC = () => {
             <div
               className={cn(
                 'rounded-2xl border p-5 text-center space-y-2',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+                light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
               )}
             >
               <CalendarClock className="w-8 h-8 mx-auto opacity-60" />
@@ -805,7 +805,7 @@ export const AdminSchedulePage: React.FC = () => {
                 className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
               >
                 {[1, 2, 3, 4].map((d) => (
-                  <option key={d} value={d} className="text-black">Day {d}</option>
+                  <option key={d} value={d} className="text-[#231F20]">Day {d}</option>
                 ))}
               </select>
             </div>
@@ -817,7 +817,7 @@ export const AdminSchedulePage: React.FC = () => {
                 className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
               >
                 {venues.map((v) => (
-                  <option key={v.id} value={v.id} className="text-black">{v.name}</option>
+                  <option key={v.id} value={v.id} className="text-[#231F20]">{v.name}</option>
                 ))}
               </select>
             </div>
@@ -867,7 +867,7 @@ export const AdminSchedulePage: React.FC = () => {
                 className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
               >
                 {(['scheduled', 'ongoing', 'completed', 'delayed'] as const).map((st) => (
-                  <option key={st} value={st} className="text-black">{st}</option>
+                  <option key={st} value={st} className="text-[#231F20]">{st}</option>
                 ))}
               </select>
             </div>
@@ -882,7 +882,7 @@ export const AdminSchedulePage: React.FC = () => {
                 aria-pressed={editLockDate}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer',
-                  editLockDate ? 'border-[#F5A623] bg-[#F5A623]/20 text-[#F5A623]' : 'border-current/20',
+                  editLockDate ? 'border-[#F5A21F] bg-[#F5A21F]/20 text-[#2B388E]' : 'border-current/20',
                 )}
               >
                 <Lock className="w-3.5 h-3.5" /> Lock date (Day {editDay})
@@ -893,7 +893,7 @@ export const AdminSchedulePage: React.FC = () => {
                 aria-pressed={editLockTime}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer',
-                  editLockTime ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8]' : 'border-current/20',
+                  editLockTime ? 'border-[#389AC4] bg-[#389AC4]/20 text-[#2B388E]' : 'border-current/20',
                 )}
               >
                 <Lock className="w-3.5 h-3.5" /> Lock time ({editStart})
@@ -919,7 +919,7 @@ export const AdminSchedulePage: React.FC = () => {
                     }
                     className={cn(
                       'rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer',
-                      on ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8]' : 'border-current/20',
+                      on ? 'border-[#389AC4] bg-[#389AC4]/20 text-[#2B388E]' : 'border-current/20',
                     )}
                   >
                     {jg.name}
@@ -936,7 +936,7 @@ export const AdminSchedulePage: React.FC = () => {
                 if (editingSlotId) deleteScheduleSlot(editingSlotId)
                 closeSlotEditor()
               }}
-              className="rounded-xl bg-rose-500/20 text-rose-400 px-4 py-2 text-xs font-semibold cursor-pointer"
+              className="rounded-xl bg-[#EF4E26]/20 text-[#C13C1B] px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               Remove slot
             </button>
@@ -951,7 +951,7 @@ export const AdminSchedulePage: React.FC = () => {
               <button
                 type="button"
                 onClick={saveSlotEditor}
-                className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Save slot
               </button>
@@ -1046,14 +1046,14 @@ export const AdminJudgesPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <Shield className="w-6 h-6 text-[#F4A629]" />
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#F4A629]">
+          <Shield className="w-6 h-6 text-[#2B388E]" />
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#2B388E]">
             Manage Judges
           </h1>
         </div>
         <Link
           to="/admin"
-          className="text-xs font-semibold text-slate-300 hover:text-white transition"
+          className="text-xs font-semibold text-[#4A4A52] hover:text-white transition"
         >
           Back to Dashboard
         </Link>
@@ -1064,11 +1064,11 @@ export const AdminJudgesPage: React.FC = () => {
         <div
           className={cn(
             'lg:col-span-4 rounded-2xl border p-5 sm:p-6 space-y-4',
-            light ? 'bg-white border-slate-200' : 'bg-[#17161B]/95 border-white/10'
+            light ? 'bg-white border-[#DCDEE7]' : 'bg-[#17161B]/95 border-white/10'
           )}
         >
           <h2 className="font-heading text-base font-bold flex items-center gap-2">
-            <Plus className="w-4 h-4 text-[#F4A629]" />
+            <Plus className="w-4 h-4 text-[#2B388E]" />
             <span>{editingId ? 'Edit Judge' : 'Add New Judge'}</span>
           </h2>
 
@@ -1084,7 +1084,7 @@ export const AdminJudgesPage: React.FC = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Judge's name"
-                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F4A629]"
+                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F5A21F]"
               />
             </div>
 
@@ -1099,7 +1099,7 @@ export const AdminJudgesPage: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="judge@example.com"
-                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F4A629]"
+                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F5A21F]"
               />
             </div>
 
@@ -1113,7 +1113,7 @@ export const AdminJudgesPage: React.FC = () => {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98765 43210"
-                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F4A629]"
+                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F5A21F]"
               />
             </div>
 
@@ -1129,20 +1129,20 @@ export const AdminJudgesPage: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 6 characters"
-                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F4A629]"
+                className="w-full rounded-xl border border-current/15 bg-white/[0.04] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F5A21F]"
               />
               <p className="text-[11px] opacity-60">Password must be at least 6 characters</p>
             </div>
 
             {formError && (
-              <p className="text-xs text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3 py-2">
+              <p className="text-xs text-[#C13C1B] bg-[#EF4E26]/10 border border-[#EF4E26]/30 rounded-xl px-3 py-2">
                 {formError}
               </p>
             )}
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#F4A629] hover:brightness-110 text-[#111015] font-extrabold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
+              className="w-full rounded-xl bg-[#F5A21F] hover:brightness-110 text-[#231F20] font-extrabold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
             >
               <Plus className="w-4 h-4" />
               <span>{editingId ? 'Save Judge' : 'Create Judge'}</span>
@@ -1154,13 +1154,13 @@ export const AdminJudgesPage: React.FC = () => {
         <div
           className={cn(
             'lg:col-span-8 rounded-2xl border p-5 sm:p-6 space-y-4 overflow-x-auto',
-            light ? 'bg-white border-slate-200' : 'bg-[#17161B]/95 border-white/10'
+            light ? 'bg-white border-[#DCDEE7]' : 'bg-[#17161B]/95 border-white/10'
           )}
         >
           <h2 className="font-heading text-base font-bold">Judge List ({judges.length})</h2>
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-current/10 text-slate-400">
+              <tr className="border-b border-current/10 text-[#5C5B63]">
                 <th className="py-2.5 pr-4 font-semibold">Name</th>
                 <th className="py-2.5 pr-4 font-semibold">Email / Username</th>
                 <th className="py-2.5 pr-4 font-semibold">Phone</th>
@@ -1173,17 +1173,17 @@ export const AdminJudgesPage: React.FC = () => {
                 <tr key={j.id} className="hover:bg-white/[0.02]">
                   <td className="py-3.5 pr-4 font-bold">
                     <div className="flex items-center gap-2">
-                      <Shield className="w-3.5 h-3.5 text-[#F4A629] shrink-0" />
+                      <Shield className="w-3.5 h-3.5 text-[#2B388E] shrink-0" />
                       <span>{j.name}</span>
                     </div>
                   </td>
-                  <td className="py-3.5 pr-4 text-slate-300">
+                  <td className="py-3.5 pr-4 text-[#4A4A52]">
                     {j.email || j.affiliation}
                   </td>
-                  <td className="py-3.5 pr-4 text-slate-300">
+                  <td className="py-3.5 pr-4 text-[#4A4A52]">
                     {j.phone || '—'}
                   </td>
-                  <td className="py-3.5 pr-4 text-slate-400">
+                  <td className="py-3.5 pr-4 text-[#5C5B63]">
                     {j.createdAt || 'Official Panel'}
                   </td>
                   <td className="py-3.5 text-right">
@@ -1197,7 +1197,7 @@ export const AdminJudgesPage: React.FC = () => {
                           setPhone(j.phone || '')
                           setPassword(j.password || '')
                         }}
-                        className="rounded-lg border border-[#1D9FD8]/30 bg-[#1D9FD8]/10 hover:bg-[#1D9FD8]/20 p-1.5 text-[#38BDF8] cursor-pointer transition"
+                        className="rounded-lg border border-[#2B388E]/30 bg-[#2B388E]/10 hover:bg-[#2B388E]/20 p-1.5 text-[#2B388E] cursor-pointer transition"
                         aria-label={`Edit ${j.name}`}
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -1205,7 +1205,7 @@ export const AdminJudgesPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => deleteJudge(j.id)}
-                        className="rounded-lg border border-[#E45231]/30 bg-[#E45231]/10 hover:bg-[#E45231]/20 p-1.5 text-[#FF6B4A] cursor-pointer transition"
+                        className="rounded-lg border border-[#EF4E26]/30 bg-[#EF4E26]/10 hover:bg-[#EF4E26]/20 p-1.5 text-[#C13C1B] cursor-pointer transition"
                         aria-label={`Delete ${j.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />

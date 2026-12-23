@@ -84,7 +84,7 @@ export const AdminResultsPage: React.FC = () => {
               onClick={() => setFilter(tab.id)}
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition',
-                filter === tab.id ? 'bg-[#38BDF8] text-[#111015]' : 'text-slate-300 hover:text-white'
+                filter === tab.id ? 'bg-[#389AC4] text-[#231F20]' : 'text-[#4A4A52] hover:text-white'
               )}
             >
               {tab.label}
@@ -95,7 +95,7 @@ export const AdminResultsPage: React.FC = () => {
 
       {/* Gateway Filter Bar */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C5B63] mr-1">
           Gateway:
         </span>
         {['all', 'Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'].map((gw) => (
@@ -106,8 +106,8 @@ export const AdminResultsPage: React.FC = () => {
             className={cn(
               'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
               gatewayFilter === gw
-                ? 'bg-[#F4A629] text-[#111015]'
-                : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                ? 'bg-[#F5A21F] text-[#231F20]'
+                : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
             )}
           >
             {gw === 'all' ? 'All Gateways (Combined)' : gw}
@@ -126,12 +126,12 @@ export const AdminResultsPage: React.FC = () => {
               key={ev.id}
               className={cn(
                 'rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+                light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
               )}
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-[#38BDF8]">{ev.code}</span>
+                  <span className="font-mono text-xs text-[#2B388E]">{ev.code}</span>
                   <StatusBadge label={ev.resultsPublished ? 'Published' : 'Unpublished'} variant={ev.resultsPublished ? 'green' : 'gold'} />
                 </div>
                 <h3 className="font-heading font-semibold text-base mt-1">{ev.title}</h3>
@@ -143,7 +143,7 @@ export const AdminResultsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setInspectEventId(ev.id)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1D9FD8]/40 bg-[#1D9FD8]/15 text-[#38BDF8] px-3 py-1.5 text-xs font-semibold cursor-pointer hover:bg-[#1D9FD8]/25 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#2B388E]/40 bg-[#2B388E]/15 text-[#2B388E] px-3 py-1.5 text-xs font-semibold cursor-pointer hover:bg-[#2B388E]/25 transition"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <Pencil className="w-3 h-3" />
@@ -171,7 +171,7 @@ export const AdminResultsPage: React.FC = () => {
                   onClick={() => publishEventResults(ev.id, !ev.resultsPublished)}
                   className={cn(
                     'rounded-xl px-4 py-1.5 text-xs font-semibold cursor-pointer',
-                    ev.resultsPublished ? 'bg-rose-500/20 text-rose-400' : 'bg-[#38BDF8] text-[#111015]'
+                    ev.resultsPublished ? 'bg-[#EF4E26]/20 text-[#C13C1B]' : 'bg-[#389AC4] text-[#231F20]'
                   )}
                 >
                   {ev.resultsPublished ? 'Unpublish' : 'Publish Results'}
@@ -193,7 +193,7 @@ export const AdminResultsPage: React.FC = () => {
         {inspectEvent && (
           <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
             {inspectScores.length === 0 ? (
-              <p className="text-xs text-slate-400 py-8 text-center">
+              <p className="text-xs text-[#5C5B63] py-8 text-center">
                 No judge scores submitted for this program yet.
               </p>
             ) : (
@@ -215,25 +215,25 @@ export const AdminResultsPage: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#38BDF8]">
+                          <span className="font-mono text-xs font-bold text-[#2B388E]">
                             {codeLabel(sc.codeLetter)}
                           </span>
                           <span className="text-xs font-bold text-white">
                             {names || reg?.teamName || 'Participant'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          {col?.name || sc.collegeId} • Judge: <strong className="text-[#F4A629]">{judge?.name || sc.judgeId}</strong> • Updated {sc.updatedAt}
+                        <p className="text-[11px] text-[#5C5B63] mt-0.5">
+                          {col?.name || sc.collegeId} • Judge: <strong className="text-[#2B388E]">{judge?.name || sc.judgeId}</strong> • Updated {sc.updatedAt}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded-lg bg-[#1D9FD8]/20 px-2.5 py-1 text-xs font-extrabold text-[#38BDF8]">
+                        <span className="rounded-lg bg-[#2B388E]/20 px-2.5 py-1 text-xs font-extrabold text-[#2B388E]">
                           {sc.pointsAwarded} pts
                         </span>
                         <button
                           type="button"
                           onClick={() => deleteScoreEntry(sc.id)}
-                          className="rounded-lg bg-rose-500/20 text-rose-400 p-1.5 cursor-pointer"
+                          className="rounded-lg bg-[#EF4E26]/20 text-[#C13C1B] p-1.5 cursor-pointer"
                           aria-label="Delete score"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -243,7 +243,7 @@ export const AdminResultsPage: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div>
-                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
+                        <label className="text-[10px] uppercase tracking-wider text-[#5C5B63] block mb-1">
                           Grade
                         </label>
                         <CustomSelect
@@ -268,7 +268,7 @@ export const AdminResultsPage: React.FC = () => {
                       </div>
 
                       <div>
-                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
+                        <label className="text-[10px] uppercase tracking-wider text-[#5C5B63] block mb-1">
                           Position / Place
                         </label>
                         <CustomSelect
@@ -291,7 +291,7 @@ export const AdminResultsPage: React.FC = () => {
                       </div>
 
                       <div>
-                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
+                        <label className="text-[10px] uppercase tracking-wider text-[#5C5B63] block mb-1">
                           Remarks / Judge Note
                         </label>
                         <div className="flex items-center gap-1">
@@ -306,7 +306,7 @@ export const AdminResultsPage: React.FC = () => {
                             placeholder="Remarks..."
                             className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white"
                           />
-                          <Save className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <Save className="w-3.5 h-3.5 text-[#5C5B63] shrink-0" />
                         </div>
                       </div>
                     </div>
@@ -346,7 +346,7 @@ export const AdminScannerPage: React.FC = () => {
         </div>
       </div>
 
-      <div className={cn('rounded-2xl border p-6 space-y-5', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+      <div className={cn('rounded-2xl border p-6 space-y-5', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
         {step === 'select' && (
           <div className="space-y-4">
             <label className="block text-sm font-medium">1. Select Sample Physical Result Sheet</label>
@@ -355,15 +355,15 @@ export const AdminScannerPage: React.FC = () => {
               onChange={(e) => setSheetName(e.target.value)}
               className="w-full max-w-md rounded-xl border border-current/20 bg-transparent px-4 py-2.5 text-sm"
             >
-              <option value="MUS-104_Sufi_Ensemble_Sheet.jpg" className="text-black">MUS-104 Sufi Ensemble Sheet (Sample)</option>
-              <option value="LIT-205_Extempore_Sheet.jpg" className="text-black">LIT-205 Extempore Sheet (Sample)</option>
+              <option value="MUS-104_Sufi_Ensemble_Sheet.jpg" className="text-[#231F20]">MUS-104 Sufi Ensemble Sheet (Sample)</option>
+              <option value="LIT-205_Extempore_Sheet.jpg" className="text-[#231F20]">LIT-205 Extempore Sheet (Sample)</option>
             </select>
-            <div className="rounded-2xl border border-dashed border-[#38BDF8]/40 p-8 text-center space-y-2">
-              <ScanLine className="w-8 h-8 text-[#38BDF8] mx-auto" />
+            <div className="rounded-2xl border border-dashed border-[#389AC4]/40 p-8 text-center space-y-2">
+              <ScanLine className="w-8 h-8 text-[#2B388E] mx-auto" />
               <p className="text-sm font-medium">Preview: {sheetName}</p>
               <p className="text-xs opacity-65">Simulated handwritten judge tally sheet ready for extraction.</p>
             </div>
-            <button type="button" onClick={runSimulation} className="rounded-xl bg-[#38BDF8] text-[#111015] px-5 py-2.5 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={runSimulation} className="rounded-xl bg-[#389AC4] text-[#231F20] px-5 py-2.5 text-xs font-semibold cursor-pointer">
               Run Simulated Extraction →
             </button>
           </div>
@@ -371,7 +371,7 @@ export const AdminScannerPage: React.FC = () => {
 
         {step === 'processing' && (
           <div className="py-12 text-center space-y-3">
-            <ScanLine className="w-10 h-10 text-[#38BDF8] mx-auto animate-pulse" />
+            <ScanLine className="w-10 h-10 text-[#2B388E] mx-auto animate-pulse" />
             <p className="font-heading text-lg font-semibold">Simulating Document OCR &amp; Code-Letter Matching...</p>
           </div>
         )}
@@ -383,7 +383,7 @@ export const AdminScannerPage: React.FC = () => {
               {rows.map((r) => (
                 <div key={r.id} className="rounded-xl border border-current/15 p-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
                   <div className="flex items-center gap-3">
-                    {r.matched ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <AlertCircle className="w-4 h-4 text-rose-400" />}
+                    {r.matched ? <CheckCircle2 className="w-4 h-4 text-[#2B388E]" /> : <AlertCircle className="w-4 h-4 text-[#C13C1B]" />}
                     <input
                       type="text"
                       value={r.code}
@@ -397,7 +397,7 @@ export const AdminScannerPage: React.FC = () => {
                     <span>Score: <strong>{r.score}</strong></span>
                     <StatusBadge label={`${r.confidence}% Confidence`} variant={r.confidence > 85 ? 'green' : 'danger'} />
                   </div>
-                  {!r.matched && <span className="text-xs text-rose-400">Code mismatch — edit code to verify</span>}
+                  {!r.matched && <span className="text-xs text-[#C13C1B]">Code mismatch — edit code to verify</span>}
                 </div>
               ))}
             </div>
@@ -408,7 +408,7 @@ export const AdminScannerPage: React.FC = () => {
                   setStep('imported')
                   showToast('Simulated AI scan import confirmed into demo log')
                 }}
-                className="rounded-xl bg-[#38BDF8] text-[#111015] px-5 py-2.5 text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-[#389AC4] text-[#231F20] px-5 py-2.5 text-xs font-semibold cursor-pointer"
               >
                 Confirm Simulated Import
               </button>
@@ -421,10 +421,10 @@ export const AdminScannerPage: React.FC = () => {
 
         {step === 'imported' && (
           <div className="py-8 text-center space-y-3">
-            <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
+            <CheckCircle2 className="w-10 h-10 text-[#2B388E] mx-auto" />
             <h3 className="font-heading text-xl font-bold">Simulated Import Recorded</h3>
             <p className="text-xs opacity-70">All extracted scores are tagged as Phase 01 simulated demonstration data.</p>
-            <button type="button" onClick={() => setStep('select')} className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={() => setStep('select')} className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer">
               Scan Another Sample
             </button>
           </div>
@@ -454,7 +454,7 @@ export const AdminVersionsPage: React.FC = () => {
               key={rv.id}
               className={cn(
                 'rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4',
-                light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+                light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
               )}
             >
               <div className="space-y-1">
@@ -464,12 +464,12 @@ export const AdminVersionsPage: React.FC = () => {
                 </div>
                 <p className="font-heading font-semibold">{ev?.title ?? rv.eventId}</p>
                 <p className="text-xs opacity-75">{rv.reason} — {rv.summary}</p>
-                <p className="text-xs text-[#38BDF8]">Impact: {rv.pointsImpact}</p>
+                <p className="text-xs text-[#2B388E]">Impact: {rv.pointsImpact}</p>
               </div>
               <button
                 type="button"
                 onClick={() => rollbackResultVersion(rv.id)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#38BDF8]/40 px-4 py-2 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/10 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#389AC4]/40 px-4 py-2 text-xs font-semibold text-[#2B388E] hover:bg-[#389AC4]/10 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Restore v{rv.versionNumber}
               </button>
@@ -514,11 +514,11 @@ export const AdminPenaltiesPage: React.FC = () => {
         <p className="text-xs opacity-70 mt-1">Apply or revoke point deductions. College earned, penalty, and net points update automatically.</p>
       </div>
 
-      <form onSubmit={handleAdd} className={cn('rounded-2xl border p-5 grid grid-cols-1 md:grid-cols-4 gap-3 items-end', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+      <form onSubmit={handleAdd} className={cn('rounded-2xl border p-5 grid grid-cols-1 md:grid-cols-4 gap-3 items-end', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
         <div>
           <label className="text-xs opacity-70 block mb-1">College</label>
           <select value={collegeId} onChange={(e) => setCollegeId(e.target.value)} className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs">
-            {colleges.slice(0, 20).map((c) => <option key={c.id} value={c.id} className="text-black">{c.shortName}</option>)}
+            {colleges.slice(0, 20).map((c) => <option key={c.id} value={c.id} className="text-[#231F20]">{c.shortName}</option>)}
           </select>
         </div>
         <div>
@@ -529,7 +529,7 @@ export const AdminPenaltiesPage: React.FC = () => {
           <label className="text-xs opacity-70 block mb-1">Reason</label>
           <input type="text" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Late stage reporting..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs" />
         </div>
-        <button type="submit" className="rounded-xl bg-[#FF4D2E] text-white px-4 py-2 text-xs font-semibold cursor-pointer">
+        <button type="submit" className="rounded-xl bg-[#EF4E26] text-white px-4 py-2 text-xs font-semibold cursor-pointer">
           Apply Deduction
         </button>
       </form>
@@ -538,11 +538,11 @@ export const AdminPenaltiesPage: React.FC = () => {
         {penalties.map((p) => {
           const col = colleges.find((c) => c.id === p.collegeId)
           return (
-            <div key={p.id} className={cn('rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+            <div key={p.id} className={cn('rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
               <div className="flex items-center gap-3">
-                <ShieldAlert className="w-5 h-5 text-[#E5987B]" />
+                <ShieldAlert className="w-5 h-5 text-[#C13C1B]" />
                 <div>
-                  <p className="font-semibold text-sm">{col?.name} <span className="text-rose-400">(-{p.points} pts)</span></p>
+                  <p className="font-semibold text-sm">{col?.name} <span className="text-[#C13C1B]">(-{p.points} pts)</span></p>
                   <p className="text-xs opacity-70">{p.reason} • {p.officerName} ({p.incidentDate})</p>
                 </div>
               </div>
@@ -571,7 +571,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
 
   const [selectedId, setSelectedId] = useState(participants[0]?.id ?? 'part-1')
   const [side, setSide] = useState<'front' | 'back'>('front')
-  const [accent, setAccent] = useState('#38BDF8')
+  const [accent, setAccent] = useState('#389AC4')
   const [nameY, setNameY] = useState(56)
 
   const person = participants.find((p) => p.id === selectedId) ?? participants[0]
@@ -584,7 +584,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
         <p className="text-xs opacity-70 mt-1">Customize badge layout, preview front/back, and simulate bulk export.</p>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className={cn('lg:col-span-5 rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+        <div className={cn('lg:col-span-5 rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
           <div>
             <label className="text-xs opacity-70 block mb-1">
               Preview Participant ({participants.length} in the roster)
@@ -597,7 +597,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
               >
                 {participants.length === 0 && <option value="">No participants yet</option>}
                 {participants.map((p) => (
-                  <option key={p.id} value={p.id} className="text-black">{p.chestNumber} — {p.fullName}</option>
+                  <option key={p.id} value={p.id} className="text-[#231F20]">{p.chestNumber} — {p.fullName}</option>
                 ))}
               </select>
               <button
@@ -608,7 +608,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
                   showToast(`${person.fullName} removed from the roster`)
                 }}
                 disabled={!person}
-                className="shrink-0 rounded-xl border border-red-500/40 px-3 py-2 text-xs text-red-400 cursor-pointer disabled:opacity-40"
+                className="shrink-0 rounded-xl border border-[#EF4E26]/40 px-3 py-2 text-xs text-[#C13C1B] cursor-pointer disabled:opacity-40"
               >
                 Remove
               </button>
@@ -619,10 +619,10 @@ export const AdminIdCardDesignerPage: React.FC = () => {
           </div>
           <div>
             <label className="text-xs opacity-70 block mb-1">Name Vertical Position ({nameY}%)</label>
-            <input type="range" min={35} max={75} value={nameY} onChange={(e) => setNameY(Number(e.target.value))} className="w-full accent-[#38BDF8]" />
+            <input type="range" min={35} max={75} value={nameY} onChange={(e) => setNameY(Number(e.target.value))} className="w-full accent-[#2B388E]" />
           </div>
           <div className="flex gap-2">
-            {['#38BDF8', '#FF4D2E', '#3E8E6E'].map((c) => (
+            {['#389AC4', '#EF4E26', '#3E8E6E'].map((c) => (
               <button key={c} type="button" onClick={() => setAccent(c)} className="w-7 h-7 rounded-full border border-white/30 cursor-pointer" style={{ backgroundColor: c }} aria-label={`Color ${c}`} />
             ))}
           </div>
@@ -630,7 +630,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
             <button type="button" onClick={() => setSide(side === 'front' ? 'back' : 'front')} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">
               Flip to {side === 'front' ? 'Back' : 'Front'}
             </button>
-            <button type="button" onClick={() => showToast('Simulated bulk ID card PDF pack generated for 50 colleges')} className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={() => showToast('Simulated bulk ID card PDF pack generated for 50 colleges')} className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer">
               Bulk Export (Simulated)
             </button>
           </div>
@@ -652,7 +652,7 @@ export const AdminIdCardDesignerPage: React.FC = () => {
                   <p className="text-xs opacity-75">{col?.shortName}</p>
                   <p className="font-mono text-sm font-bold pt-1" style={{ color: accent }}>{person?.chestNumber}</p>
                 </div>
-                <div className="rounded-xl bg-white text-[#111015] p-2.5 text-center text-[10px] font-mono">
+                <div className="rounded-xl bg-white text-[#231F20] p-2.5 text-center text-[10px] font-mono">
                   [ QR CODE PLACEHOLDER: {person?.chestNumber} ]
                 </div>
               </>
@@ -689,22 +689,22 @@ export const AdminAppealsPage: React.FC = () => {
       <div className="space-y-4">
         <h1 className="font-heading text-2xl font-bold">Appeals &amp; Participant Replacements</h1>
         {appeals.map((a) => (
-          <div key={a.id} className={cn('rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+          <div key={a.id} className={cn('rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
             <div>
               <StatusBadge label={a.status.replace('_', ' ')} variant={a.status === 'approved' ? 'green' : a.status === 'rejected' ? 'danger' : 'gold'} />
               <h3 className="font-heading font-semibold mt-2">{a.title}</h3>
               <p className="text-xs opacity-75">{colleges.find((c) => c.id === a.collegeId)?.shortName} • {events.find((e) => e.id === a.eventId)?.code} • {a.description}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => resolveAppeal(a.id, 'approved', 'Upheld by Jury Desk')} className="rounded-xl bg-emerald-500/20 text-emerald-400 px-3 py-1.5 text-xs cursor-pointer">Approve</button>
-              <button type="button" onClick={() => resolveAppeal(a.id, 'rejected', 'No rule violation found')} className="rounded-xl bg-rose-500/20 text-rose-400 px-3 py-1.5 text-xs cursor-pointer">Reject</button>
+              <button type="button" onClick={() => resolveAppeal(a.id, 'approved', 'Upheld by Jury Desk')} className="rounded-xl bg-[#2B388E]/20 text-[#2B388E] px-3 py-1.5 text-xs cursor-pointer">Approve</button>
+              <button type="button" onClick={() => resolveAppeal(a.id, 'rejected', 'No rule violation found')} className="rounded-xl bg-[#EF4E26]/20 text-[#C13C1B] px-3 py-1.5 text-xs cursor-pointer">Reject</button>
               {confirmDelete === `appeal-${a.id}` ? (
                 <>
-                  <button type="button" onClick={() => { deleteAppeal(a.id); setConfirmDelete(null) }} className="rounded-xl bg-red-600 text-white px-3 py-1.5 text-xs font-bold cursor-pointer">Delete for good</button>
+                  <button type="button" onClick={() => { deleteAppeal(a.id); setConfirmDelete(null) }} className="rounded-xl bg-[#EF4E26] text-white px-3 py-1.5 text-xs font-bold cursor-pointer">Delete for good</button>
                   <button type="button" onClick={() => setConfirmDelete(null)} className="rounded-xl border border-current/25 px-3 py-1.5 text-xs cursor-pointer">Cancel</button>
                 </>
               ) : (
-                <button type="button" onClick={() => setConfirmDelete(`appeal-${a.id}`)} className="rounded-xl border border-red-500/40 text-red-400 px-3 py-1.5 text-xs cursor-pointer">Delete</button>
+                <button type="button" onClick={() => setConfirmDelete(`appeal-${a.id}`)} className="rounded-xl border border-[#EF4E26]/40 text-[#C13C1B] px-3 py-1.5 text-xs cursor-pointer">Delete</button>
               )}
             </div>
           </div>
@@ -714,7 +714,7 @@ export const AdminAppealsPage: React.FC = () => {
       <div className="space-y-3">
         <h2 className="font-heading text-xl font-bold">Replacement Requests</h2>
         {replacements.map((r) => (
-          <div key={r.id} className={cn('rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+          <div key={r.id} className={cn('rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
             <div>
               <StatusBadge label={r.status} variant={r.status === 'approved' ? 'green' : 'gold'} />
               <p className="text-sm font-semibold mt-2">{r.reason}</p>
@@ -723,17 +723,17 @@ export const AdminAppealsPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               {r.status === 'pending' && (
                 <>
-                  <button type="button" onClick={() => resolveReplacement(r.id, 'approved')} className="rounded-xl bg-emerald-500/20 text-emerald-400 px-3 py-1.5 text-xs cursor-pointer">Approve</button>
-                  <button type="button" onClick={() => resolveReplacement(r.id, 'rejected')} className="rounded-xl bg-rose-500/20 text-rose-400 px-3 py-1.5 text-xs cursor-pointer">Reject</button>
+                  <button type="button" onClick={() => resolveReplacement(r.id, 'approved')} className="rounded-xl bg-[#2B388E]/20 text-[#2B388E] px-3 py-1.5 text-xs cursor-pointer">Approve</button>
+                  <button type="button" onClick={() => resolveReplacement(r.id, 'rejected')} className="rounded-xl bg-[#EF4E26]/20 text-[#C13C1B] px-3 py-1.5 text-xs cursor-pointer">Reject</button>
                 </>
               )}
               {confirmDelete === `replacement-${r.id}` ? (
                 <>
-                  <button type="button" onClick={() => { deleteReplacement(r.id); setConfirmDelete(null) }} className="rounded-xl bg-red-600 text-white px-3 py-1.5 text-xs font-bold cursor-pointer">Delete for good</button>
+                  <button type="button" onClick={() => { deleteReplacement(r.id); setConfirmDelete(null) }} className="rounded-xl bg-[#EF4E26] text-white px-3 py-1.5 text-xs font-bold cursor-pointer">Delete for good</button>
                   <button type="button" onClick={() => setConfirmDelete(null)} className="rounded-xl border border-current/25 px-3 py-1.5 text-xs cursor-pointer">Cancel</button>
                 </>
               ) : (
-                <button type="button" onClick={() => setConfirmDelete(`replacement-${r.id}`)} className="rounded-xl border border-red-500/40 text-red-400 px-3 py-1.5 text-xs cursor-pointer">Delete</button>
+                <button type="button" onClick={() => setConfirmDelete(`replacement-${r.id}`)} className="rounded-xl border border-[#EF4E26]/40 text-[#C13C1B] px-3 py-1.5 text-xs cursor-pointer">Delete</button>
               )}
             </div>
           </div>
@@ -832,18 +832,18 @@ export const AdminReportsPage: React.FC = () => {
         <p className="text-xs opacity-70 mt-1">Every export here reads the live festival data.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <button type="button" onClick={exportStandingsCsv} className="rounded-2xl border border-[#38BDF8]/30 bg-[#38BDF8]/15 p-5 text-left hover:bg-[#38BDF8]/25 cursor-pointer">
-          <Download className="w-5 h-5 text-[#38BDF8] mb-2" />
+        <button type="button" onClick={exportStandingsCsv} className="rounded-2xl border border-[#389AC4]/30 bg-[#389AC4]/15 p-5 text-left hover:bg-[#389AC4]/25 cursor-pointer">
+          <Download className="w-5 h-5 text-[#2B388E] mb-2" />
           <p className="font-heading font-semibold">College Points (Real CSV)</p>
           <p className="text-xs opacity-70 mt-1">Downloads 50-college standings</p>
         </button>
-        <button type="button" onClick={exportResultsPdf} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
-          <Download className="w-5 h-5 text-[#38BDF8] mb-2" />
+        <button type="button" onClick={exportResultsPdf} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
+          <Download className="w-5 h-5 text-[#2B388E] mb-2" />
           <p className="font-heading font-semibold">Published Results (PDF)</p>
           <p className="text-xs opacity-70 mt-1">{publishedResults.length} result lines from {publishedEvents.length} published items</p>
         </button>
-        <button type="button" onClick={exportCertificatesCsv} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
-          <Download className="w-5 h-5 text-[#38BDF8] mb-2" />
+        <button type="button" onClick={exportCertificatesCsv} className={cn('rounded-2xl border p-5 text-left cursor-pointer', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
+          <Download className="w-5 h-5 text-[#2B388E] mb-2" />
           <p className="font-heading font-semibold">Issued Certificates (CSV)</p>
           <p className="text-xs opacity-70 mt-1">{certificates.length} issued records</p>
         </button>
@@ -934,10 +934,10 @@ export const AdminSettingsPage: React.FC = () => {
       <h1 className="font-heading text-2xl font-bold">System Settings, Database Backup &amp; Audit Logs</h1>
 
       {/* Database Backup & Restore */}
-      <div className={cn('rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+      <div className={cn('rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-heading font-semibold text-[#38BDF8]">Supabase Cloud Sync &amp; JSON Backup</h2>
+            <h2 className="font-heading font-semibold text-[#2B388E]">Supabase Cloud Sync &amp; JSON Backup</h2>
             <p className="text-xs opacity-70 mt-0.5">
               Live Database: <strong>{colleges.length}</strong> colleges • <strong>{events.length}</strong> programs • <strong>{participants.length}</strong> participants • <strong>{registrations.length}</strong> registrations • <strong>{scores.length}</strong> scores • <strong>{judges.length}</strong> judges
             </p>
@@ -946,11 +946,11 @@ export const AdminSettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={handleExportBackup}
-              className="rounded-xl bg-[#F4A629] text-[#111015] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              className="rounded-xl bg-[#F5A21F] text-[#231F20] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> Download Backup (JSON)
             </button>
-            <label className="rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/15 text-[#38BDF8] px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+            <label className="rounded-xl border border-[#389AC4]/40 bg-[#389AC4]/15 text-[#2B388E] px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
               Restore Backup (JSON)
               <input type="file" accept=".json,application/json" onChange={handleImportBackup} className="hidden" />
             </label>
@@ -958,14 +958,14 @@ export const AdminSettingsPage: React.FC = () => {
         </div>
       </div>
 
-      <form onSubmit={handleBroadcast} className={cn('rounded-2xl border p-5 space-y-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+      <form onSubmit={handleBroadcast} className={cn('rounded-2xl border p-5 space-y-3', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
         <h2 className="font-heading font-semibold">Broadcast Live Announcement</h2>
         <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Announcement title..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
         <input type="text" required value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message for stages, TV display & dashboards..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer">Send Broadcast</button>
+        <button type="submit" className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer">Send Broadcast</button>
       </form>
-      <div className="rounded-2xl border border-red-500/40 bg-red-500/5 p-5 space-y-3">
-        <h2 className="font-heading font-semibold text-red-400">Danger zone: clear all fest data</h2>
+      <div className="rounded-2xl border border-[#EF4E26]/40 bg-[#EF4E26]/5 p-5 space-y-3">
+        <h2 className="font-heading font-semibold text-[#C13C1B]">Danger zone: clear all fest data</h2>
         <p className="text-xs opacity-80">
           Deletes every registration, participant, score, result version, penalty, appeal, replacement request and
           schedule slot, here and in the shared database, so every device sees it gone. Colleges, events, judges and
@@ -989,14 +989,14 @@ export const AdminSettingsPage: React.FC = () => {
               setClearConfirm('')
               showToast(ok ? 'All fest data cleared everywhere' : 'Cleared here, but the shared row refused it. Reload and try again.')
             }}
-            className="rounded-xl bg-red-500 text-white px-4 py-2 text-xs font-extrabold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="rounded-xl bg-[#EF4E26] text-white px-4 py-2 text-xs font-extrabold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             {clearing ? 'Clearing...' : 'Clear all data'}
           </button>
         </div>
       </div>
 
-      <div className={cn('rounded-2xl border p-5 space-y-2', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+      <div className={cn('rounded-2xl border p-5 space-y-2', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
         <h2 className="font-heading font-semibold mb-2">Immutable Audit Log (Demo)</h2>
         {auditLogs.map((l) => (
           <div key={l.id} className="text-xs py-2 border-b border-current/10 flex justify-between">

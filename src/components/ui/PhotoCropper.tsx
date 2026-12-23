@@ -111,14 +111,14 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
       <div
         className={cn(
           'relative max-h-[100dvh] w-full space-y-4 overflow-y-auto rounded-t-2xl border-2 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-sm sm:rounded-2xl',
-          light ? 'bg-white border-[#0D0D0D]/15 text-[#0D0D0D]' : 'bg-[#161616] border-[#F4A629]/60 text-[#F5F2EA]',
+          light ? 'bg-white border-[#231F20]/15 text-[#231F20]' : 'bg-[#161616] border-[#F5A21F]/60 text-[#F5F2EA]',
         )}
         role="dialog"
         aria-label="Crop profile photo"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Profile photo</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#2B388E]">Profile photo</p>
             <h3 className="mt-1 font-heading text-base font-extrabold">Crop the photo</h3>
             <p className="mt-1 text-[11px] leading-relaxed opacity-65">
               Drag the photo to move it, slide to zoom, or Centre to start again. What the square shows is what gets
@@ -163,7 +163,7 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
                 }}
               />
             ) : null}
-            <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-[#F4A629]/60" />
+            <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-[#F5A21F]/60" />
             <div className="pointer-events-none absolute inset-0 border border-white/10" />
             {/* A phone photo can be many megabytes; the browser takes a moment to decode it
                 before the square can be drawn. Say so instead of showing an empty box. */}
@@ -186,7 +186,7 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
             value={zoom}
             onChange={(e) => onZoom(Number(e.target.value))}
             aria-label="Zoom"
-            className="flex-1 min-w-0 h-11 accent-[#F4A629] cursor-pointer"
+            className="flex-1 min-w-0 h-11 accent-[#2B388E] cursor-pointer"
           />
           <span className="w-10 shrink-0 text-center text-[11px] font-semibold tabular-nums opacity-80" aria-live="polite">
             {zoom.toFixed(2).replace(/0$/, '')}x
@@ -215,7 +215,7 @@ export const PhotoCropper: React.FC<PhotoCropperProps> = ({ file, light = false,
             type="button"
             onClick={save}
             disabled={!natural.w || saving}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed sm:w-auto sm:py-2.5 sm:text-xs"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-4 py-3 text-sm font-extrabold text-[#231F20] transition hover:brightness-105 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed sm:w-auto sm:py-2.5 sm:text-xs"
           >
             <Check className="w-4 h-4" /> Use this photo
           </button>

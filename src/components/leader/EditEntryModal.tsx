@@ -180,7 +180,7 @@ export const EditEntryModal: React.FC<{
 
   const inputClass = cn(
     'w-full rounded-xl border px-3 py-2 text-sm',
-    light ? 'border-[#0D0D0D]/15 bg-white' : 'border-white/15 bg-white/[0.03]',
+    light ? 'border-[#231F20]/15 bg-white' : 'border-white/15 bg-white/[0.03]',
   )
 
   return (
@@ -195,7 +195,7 @@ export const EditEntryModal: React.FC<{
       footer={
         <div className="space-y-2">
           {error && (
-            <p className="flex items-start gap-1.5 rounded-xl border border-[#FF6B4A]/40 bg-[#FF6B4A]/10 px-3 py-2 text-[11px] font-semibold text-[#FF6B4A]">
+            <p className="flex items-start gap-1.5 rounded-xl border border-[#EF4E26]/40 bg-[#EF4E26]/10 px-3 py-2 text-[11px] font-semibold text-[#C13C1B]">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{error}</span>
             </p>
@@ -207,7 +207,7 @@ export const EditEntryModal: React.FC<{
               disabled={saving}
               className={cn(
                 'w-full rounded-xl border px-4 py-2.5 text-xs font-bold cursor-pointer disabled:opacity-50 sm:w-auto',
-                light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                light ? 'border-[#231F20]/15 hover:bg-[#231F20]/5' : 'border-white/15 hover:bg-white/5',
               )}
             >
               Cancel
@@ -216,7 +216,7 @@ export const EditEntryModal: React.FC<{
               type="button"
               onClick={handleSave}
               disabled={saving || selectedIds.length === 0}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs font-extrabold text-[#111015] cursor-pointer hover:brightness-105 disabled:opacity-50 sm:w-auto"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#389AC4] px-4 py-2.5 text-xs font-extrabold text-[#231F20] cursor-pointer hover:brightness-105 disabled:opacity-50 sm:w-auto"
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               {saving ? 'Saving…' : 'Save changes'}
@@ -231,7 +231,7 @@ export const EditEntryModal: React.FC<{
             <span className="text-[10px] font-semibold uppercase tracking-wide opacity-55">Event</span>
             <select value={eventId} onChange={(e) => changeEvent(e.target.value)} className={inputClass}>
               {events.map((ev) => (
-                <option key={ev.id} value={ev.id} className="text-black">
+                <option key={ev.id} value={ev.id} className="text-[#231F20]">
                   {ev.code} — {ev.title}
                 </option>
               ))}
@@ -280,10 +280,10 @@ export const EditEntryModal: React.FC<{
                       'flex items-center gap-2 rounded-xl border px-2.5 py-2',
                       chosen
                         ? light
-                          ? 'border-[#38BDF8] bg-[#38BDF8]/10'
-                          : 'border-[#38BDF8]/60 bg-[#38BDF8]/10'
+                          ? 'border-[#389AC4] bg-[#389AC4]/10'
+                          : 'border-[#389AC4]/60 bg-[#389AC4]/10'
                         : light
-                          ? 'border-[#0D0D0D]/10'
+                          ? 'border-[#231F20]/10'
                           : 'border-white/10',
                       reason && 'opacity-55',
                     )}
@@ -295,7 +295,7 @@ export const EditEntryModal: React.FC<{
                       aria-label={`${chosen ? 'Remove' : 'Add'} ${student.fullName}`}
                       className={cn(
                         'grid h-5 w-5 shrink-0 place-items-center rounded-md border cursor-pointer',
-                        chosen ? 'border-[#38BDF8] bg-[#38BDF8] text-[#111015]' : 'border-current/30',
+                        chosen ? 'border-[#389AC4] bg-[#389AC4] text-[#231F20]' : 'border-current/30',
                       )}
                     >
                       {chosen ? <Check className="h-3.5 w-3.5" /> : null}
@@ -317,7 +317,7 @@ export const EditEntryModal: React.FC<{
                         className={cn(
                           'inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold cursor-pointer',
                           captainId === student.id
-                            ? 'border-[#F4A629] bg-[#F4A629]/15 text-[#F4A629]'
+                            ? 'border-[#F5A21F] bg-[#F5A21F]/15 text-[#2B388E]'
                             : 'border-current/25 opacity-70 hover:opacity-100',
                         )}
                       >

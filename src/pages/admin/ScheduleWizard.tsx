@@ -496,19 +496,19 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
 
   const panel = cn(
     'rounded-2xl border p-4 sm:p-5',
-    light ? 'bg-white border-[#0D0D0D]/10' : 'bg-[#17161B] border-white/[0.08]',
+    light ? 'bg-white border-[#231F20]/10' : 'bg-[#17161B] border-white/[0.08]',
   )
   const softCard = cn(
     'rounded-xl border',
-    light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]',
+    light ? 'bg-[#FFFFFF] border-[#231F20]/10' : 'bg-[#131216] border-white/[0.08]',
   )
   const field = cn(
     'rounded-lg border px-3 py-2 text-sm',
-    light ? 'border-[#0D0D0D]/15 bg-white' : 'border-white/15 bg-[#131216]',
+    light ? 'border-[#231F20]/15 bg-white' : 'border-white/15 bg-[#131216]',
   )
   const stepTitle = (n: number, title: string, help: string) => (
     <div className="space-y-1">
-      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Step {n} of 5</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#2B388E]">Step {n} of 5</p>
       <h2 className="font-heading text-lg font-extrabold sm:text-xl">{title}</h2>
       <p className="text-xs leading-relaxed opacity-70">{help}</p>
     </div>
@@ -541,7 +541,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
             }}
             className={cn(
               'rounded-xl border px-4 py-2.5 text-sm font-bold cursor-pointer',
-              light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+              light ? 'border-[#231F20]/15' : 'border-white/15',
             )}
           >
             {step === 1 ? 'Cancel' : 'Back'}
@@ -551,7 +551,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
               type="button"
               disabled={step === 2 && chosen.length === 0}
               onClick={() => setStep((current) => Math.min(5, current + 1) as 1 | 2 | 3 | 4 | 5)}
-              className="rounded-xl bg-[#F4A629] px-5 py-2.5 text-sm font-extrabold text-[#0D0D0D] cursor-pointer disabled:opacity-40"
+              className="rounded-xl bg-[#F5A21F] px-5 py-2.5 text-sm font-extrabold text-[#231F20] cursor-pointer disabled:opacity-40"
             >
               Next
             </button>
@@ -559,7 +559,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
             <button
               type="button"
               onClick={save}
-              className="rounded-xl bg-[#F4A629] px-5 py-2.5 text-sm font-extrabold text-[#0D0D0D] cursor-pointer"
+              className="rounded-xl bg-[#F5A21F] px-5 py-2.5 text-sm font-extrabold text-[#231F20] cursor-pointer"
             >
               OK · Save {chosen.length} program{chosen.length === 1 ? '' : 's'}
             </button>
@@ -579,11 +579,11 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 className={cn(
                   'flex items-center gap-2.5 rounded-xl border p-2.5 transition',
                   current
-                    ? 'border-[#F4A629]/60 bg-[#F4A629]/10'
+                    ? 'border-[#F5A21F]/60 bg-[#F5A21F]/10'
                     : done
-                      ? 'border-emerald-500/30 bg-emerald-500/10'
+                      ? 'border-[#2B388E]/30 bg-[#2B388E]/10'
                       : light
-                        ? 'border-[#0D0D0D]/10 bg-white'
+                        ? 'border-[#231F20]/10 bg-white'
                         : 'border-white/10 bg-white/[0.02]',
                 )}
               >
@@ -591,11 +591,11 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                   className={cn(
                     'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black',
                     done
-                      ? 'bg-emerald-500/20 text-emerald-400'
+                      ? 'bg-[#2B388E]/20 text-[#2B388E]'
                       : current
-                        ? 'bg-[#F4A629] text-[#0D0D0D]'
+                        ? 'bg-[#F5A21F] text-[#231F20]'
                         : light
-                          ? 'bg-[#0D0D0D]/10 text-[#0D0D0D]/60'
+                          ? 'bg-[#231F20]/10 text-[#231F20]/60'
                           : 'bg-white/10 text-[#F5F2EA]/70',
                   )}
                 >
@@ -632,9 +632,9 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                     className={cn(
                       'rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer',
                       gateway === each.gateway
-                        ? 'bg-[#F4A629] text-[#0D0D0D]'
+                        ? 'bg-[#F5A21F] text-[#231F20]'
                         : light
-                          ? 'border border-[#0D0D0D]/15'
+                          ? 'border border-[#231F20]/15'
                           : 'border border-white/15',
                     )}
                   >
@@ -709,9 +709,9 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                     className={cn(
                       'rounded-xl border p-3 transition',
                       pick
-                        ? 'border-[#F4A629] bg-[#F4A629]/10'
+                        ? 'border-[#F5A21F] bg-[#F5A21F]/10'
                         : light
-                          ? 'border-[#0D0D0D]/10 bg-white'
+                          ? 'border-[#231F20]/10 bg-white'
                           : 'border-white/10 bg-[#131216]',
                     )}
                   >
@@ -729,7 +729,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       <span
                         className={cn(
                           'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border',
-                          pick ? 'border-[#F4A629] bg-[#F4A629] text-[#0D0D0D]' : 'border-current/30',
+                          pick ? 'border-[#F5A21F] bg-[#F5A21F] text-[#231F20]' : 'border-current/30',
                         )}
                       >
                         {pick && <Check className="h-3.5 w-3.5" />}
@@ -738,7 +738,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                     <div
                       className={cn(
                         'mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 rounded-xl border px-2.5 py-2',
-                        light ? 'border-[#0D0D0D]/12 bg-[#F2F1EA]' : 'border-white/10 bg-white/[0.03]',
+                        light ? 'border-[#231F20]/12 bg-[#F7F8FC]' : 'border-white/10 bg-white/[0.03]',
                       )}
                     >
                       <input
@@ -764,7 +764,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         aria-label={`Contestants for ${program.title}: ${contestantsFor(program, settings)}, from the entries`}
                         className={cn(
                           'w-16 select-none rounded-lg px-2 py-2 text-center text-sm font-bold tabular-nums',
-                          light ? 'bg-[#0D0D0D]/6 text-[#0D0D0D]' : 'bg-white/[0.07] text-white',
+                          light ? 'bg-[#231F20]/6 text-[#231F20]' : 'bg-white/[0.07] text-white',
                         )}
                       >
                         {contestantsFor(program, settings)}
@@ -783,8 +783,8 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                           className={cn(
                             'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
                             source === 'final'
-                              ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'bg-amber-500/15 text-amber-400',
+                              ? 'bg-[#2B388E]/15 text-[#2B388E]'
+                              : 'bg-[#F5A21F]/15 text-[#B26A0B]',
                           )}
                         >
                           {source === 'final' ? 'final' : 'provisional'}
@@ -799,7 +799,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 )
               })}
               {visible.length === 0 && (
-                <p className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3 text-xs text-[#F4A629]">
+                <p className="rounded-xl border border-[#F5A21F]/50 bg-[#F5A21F]/10 p-3 text-xs text-[#2B388E]">
                   No programs for {gatewayShort(gateway)} on this day. Add them from the board, or
                   switch the day in step 1.
                 </p>
@@ -839,7 +839,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                   onClick={addStage}
                   className={cn(
                     'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
-                    light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                    light ? 'border-[#231F20]/15' : 'border-white/15',
                   )}
                 >
                   <Plus className="h-3 w-3" /> Add stage
@@ -854,7 +854,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                     className={cn(field, 'min-w-[160px] flex-1')}
                   />
                   {stage.id.startsWith('new-stage-') && (
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#F4A629]">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#2B388E]">
                       New
                     </span>
                   )}
@@ -864,14 +864,14 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                     onClick={() => removeStage(stage.id)}
                     disabled={stages.length <= 1}
                     aria-label={`Remove stage ${stage.name}`}
-                    className="rounded-lg border border-[#FF4D2E]/40 p-1.5 text-[#FF4D2E] cursor-pointer disabled:opacity-30"
+                    className="rounded-lg border border-[#EF4E26]/40 p-1.5 text-[#C13C1B] cursor-pointer disabled:opacity-30"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
               {removedStages.length > 0 && (
-                <p className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3 text-[11px] text-[#F4A629]">
+                <p className="rounded-xl border border-[#F5A21F]/50 bg-[#F5A21F]/10 p-3 text-[11px] text-[#2B388E]">
                   Removing {removedStages.map((stage) => stage.name).join(', ')} on save. Any program
                   sitting on a removed stage goes back to the unplaced queue, so nothing is lost.
                 </p>
@@ -907,9 +907,9 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                           className={cn(
                             'rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer',
                             pick.venueId === venue.id
-                              ? 'bg-[#38BDF8] text-[#111015]'
+                              ? 'bg-[#389AC4] text-[#231F20]'
                               : light
-                                ? 'border border-[#0D0D0D]/15'
+                                ? 'border border-[#231F20]/15'
                                 : 'border border-white/15',
                           )}
                         >
@@ -941,7 +941,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                   className={cn(softCard, 'flex flex-wrap items-center justify-between gap-2 p-2.5')}
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#F4A629] text-[11px] font-black text-[#0D0D0D]">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#F5A21F] text-[11px] font-black text-[#231F20]">
                       {index + 1}
                     </span>
                     <div className="min-w-0">
@@ -962,9 +962,9 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         className={cn(
                           'inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[10px] font-bold cursor-pointer',
                           picks[row.id]?.locked
-                            ? 'border-[#F4A629] bg-[#F4A629]/15 text-[#F4A629]'
+                            ? 'border-[#F5A21F] bg-[#F5A21F]/15 text-[#2B388E]'
                             : light
-                              ? 'border-[#0D0D0D]/15'
+                              ? 'border-[#231F20]/15'
                               : 'border-white/15',
                         )}
                       >
@@ -979,7 +979,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       aria-label={`Move ${row.title} earlier`}
                       className={cn(
                         'rounded-lg border p-1.5 cursor-pointer disabled:opacity-30',
-                        light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                        light ? 'border-[#231F20]/15' : 'border-white/15',
                       )}
                     >
                       <ChevronUp className="h-3.5 w-3.5" />
@@ -991,7 +991,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       aria-label={`Move ${row.title} later`}
                       className={cn(
                         'rounded-lg border p-1.5 cursor-pointer disabled:opacity-30',
-                        light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                        light ? 'border-[#231F20]/15' : 'border-white/15',
                       )}
                     >
                       <ChevronDown className="h-3.5 w-3.5" />
@@ -1015,7 +1015,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       type="button"
                       onClick={() => removeCustom(row.id)}
                       aria-label={`Remove custom program ${index + 1}`}
-                      className="rounded-lg border border-[#FF4D2E]/40 p-2 text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+                      className="rounded-lg border border-[#EF4E26]/40 p-2 text-[#C13C1B] cursor-pointer hover:border-[#EF4E26]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1058,9 +1058,9 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                         className={cn(
                           'rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer',
                           row.venueId === venue.id
-                            ? 'bg-[#38BDF8] text-[#111015]'
+                            ? 'bg-[#389AC4] text-[#231F20]'
                             : light
-                              ? 'border border-[#0D0D0D]/15'
+                              ? 'border border-[#231F20]/15'
                               : 'border border-white/15',
                         )}
                       >
@@ -1075,7 +1075,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                 onClick={addCustom}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer',
-                  light ? 'border-[#0D0D0D]/15' : 'border-white/15',
+                  light ? 'border-[#231F20]/15' : 'border-white/15',
                 )}
               >
                 <Plus className="h-3.5 w-3.5" /> Add custom program
@@ -1109,7 +1109,7 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
             </div>
 
             {chosenClashes.length > 0 && (
-              <div className="space-y-1 rounded-xl border border-[#FF4D2E]/50 bg-[#FF4D2E]/10 p-3 text-xs text-[#FF4D2E]">
+              <div className="space-y-1 rounded-xl border border-[#EF4E26]/50 bg-[#EF4E26]/10 p-3 text-xs text-[#C13C1B]">
                 {Array.from(new Set(chosenClashes.map((conflict) => conflict.message))).map((message) => (
                   <p key={message} className="flex items-start gap-1.5">
                     <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {message}
@@ -1132,9 +1132,9 @@ export const ScheduleWizard: React.FC<ScheduleWizardProps> = ({
                       className={cn(
                         'rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer',
                         active
-                          ? 'bg-[#38BDF8] text-[#111015]'
+                          ? 'bg-[#389AC4] text-[#231F20]'
                           : light
-                            ? 'border border-[#0D0D0D]/15'
+                            ? 'border border-[#231F20]/15'
                             : 'border border-white/15',
                       )}
                     >

@@ -225,11 +225,11 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const published = gatewayPrograms.filter((program) => program.status === 'Published')
   const unplaced = gatewayPrograms.filter((program) => program.placement === null)
 
-  const panel = light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
-  const muted = light ? 'text-[#5B5B54]' : 'text-[#8E8E86]'
+  const panel = light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
+  const muted = light ? 'text-[#5B5B54]' : 'text-[#83828C]'
   const field = light
-    ? 'rounded-lg border border-[#0D0D0D]/15 bg-white px-3 py-2 text-sm'
-    : 'rounded-lg border border-[#38BDF8]/25 bg-[#131216] px-3 py-2 text-sm'
+    ? 'rounded-lg border border-[#231F20]/15 bg-white px-3 py-2 text-sm'
+    : 'rounded-lg border border-[#389AC4]/25 bg-[#131216] px-3 py-2 text-sm'
 
   const openPlaceModal = (program: FestProgram) => {
     setPlacing(program)
@@ -491,8 +491,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
         key={program.id}
         className={cn(
           'rounded-xl border p-3 space-y-1.5',
-          light ? 'bg-[#FBFAF6] border-[#0D0D0D]/12' : 'bg-[#131216] border-[#38BDF8]/15',
-          clash && 'border-[#FF4D2E]/60',
+          light ? 'bg-[#FBFAF6] border-[#231F20]/12' : 'bg-[#131216] border-[#389AC4]/15',
+          clash && 'border-[#EF4E26]/60',
         )}
       >
         <div className="flex items-start justify-between gap-2">
@@ -516,7 +516,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         <div
           className={cn(
             'inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2 py-1 text-[10px] font-semibold',
-            light ? 'border-[#0D0D0D]/12 bg-[#F2F1EA]' : 'border-white/10 bg-white/[0.03]',
+            light ? 'border-[#231F20]/12 bg-[#F7F8FC]' : 'border-white/10 bg-white/[0.03]',
           )}
         >
           <span>{programMinutes(program, settings)} min</span>
@@ -536,7 +536,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           {program.isLocked && <StatusBadge label="Locked" variant="gold" />}
           {clash && (
             <span
-              className="inline-flex items-center gap-1 rounded-md border border-[#FF4D2E] bg-[#FF4D2E]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#FF4D2E]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#EF4E26] bg-[#EF4E26]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#C13C1B]"
               title={programConflicts.map((conflict) => conflict.message).join(' · ')}
             >
               <AlertTriangle className="h-3 w-3" /> Clash
@@ -544,7 +544,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           )}
           {!clash && warning && (
             <span
-              className="inline-flex items-center gap-1 rounded-md border border-[#F4A629] bg-[#F4A629]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#F4A629]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#F5A21F] bg-[#F5A21F]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#2B388E]"
               title={programConflicts.map((conflict) => conflict.message).join(' · ')}
             >
               <AlertTriangle className="h-3 w-3" /> Check
@@ -557,11 +557,11 @@ export const AdminScheduleManagerPage: React.FC = () => {
           )}
         </div>
         {clash && (
-          <p className="rounded-lg border border-[#FF4D2E]/50 bg-[#FF4D2E]/10 px-2 py-1 text-[11px] font-semibold text-[#FF4D2E]">
+          <p className="rounded-lg border border-[#EF4E26]/50 bg-[#EF4E26]/10 px-2 py-1 text-[11px] font-semibold text-[#C13C1B]">
             {clash.message}
           </p>
         )}
-        {!clash && warning && <p className="text-[11px] text-[#F4A629]">{warning.message}</p>}
+        {!clash && warning && <p className="text-[11px] text-[#2B388E]">{warning.message}</p>}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <button
             type="button"
@@ -599,7 +599,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <button
             type="button"
             onClick={() => deleteProgram(program.id)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#FF4D2E]/40 px-2 py-1 text-[11px] text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#EF4E26]/40 px-2 py-1 text-[11px] text-[#C13C1B] cursor-pointer hover:border-[#EF4E26]"
             aria-label={`Delete ${program.title}`}
           >
             <Trash2 className="h-3 w-3" />
@@ -613,7 +613,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className={cn('text-xs uppercase tracking-[0.25em]', light ? 'text-[#0D0D0D]/50' : 'text-[#38BDF8]')}>
+          <p className={cn('text-xs uppercase tracking-[0.25em]', light ? 'text-[#231F20]/50' : 'text-[#2B388E]')}>
             Gateway Scheduling
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold sm:text-3xl">Schedule Manager</h1>
@@ -625,7 +625,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setWizardOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#F5A21F] px-4 py-2 text-xs font-bold text-[#231F20] cursor-pointer"
           >
             <Plus className="h-4 w-4" /> Manual scheduling
           </button>
@@ -634,7 +634,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             onClick={openSettings}
             className={cn(
               'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
-              light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+              light ? 'border-[#231F20]/20' : 'border-[#389AC4]/35',
             )}
           >
             <Settings className="h-4 w-4" /> Settings
@@ -642,7 +642,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <button
             type="button"
             onClick={runAutoSchedule}
-            className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#389AC4] px-4 py-2 text-xs font-bold text-[#231F20] cursor-pointer"
           >
             <CalendarClock className="h-4 w-4" /> Auto-Schedule Day
           </button>
@@ -651,7 +651,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             onClick={() => setGatewayProgramStatus(gateway, 'Draft')}
             className={cn(
               'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
-              light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+              light ? 'border-[#231F20]/20' : 'border-[#389AC4]/35',
             )}
           >
             <Clock className="h-4 w-4" /> Save Draft
@@ -659,7 +659,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setPublishOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#F5A21F] px-4 py-2 text-xs font-bold text-[#231F20] cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" /> Publish Schedule
           </button>
@@ -683,10 +683,10 @@ export const AdminScheduleManagerPage: React.FC = () => {
               className={cn(
                 'rounded-full px-4 py-2 text-xs font-semibold cursor-pointer',
                 active
-                  ? 'bg-[#38BDF8] text-[#111015]'
+                  ? 'bg-[#389AC4] text-[#231F20]'
                   : light
-                    ? 'border border-[#0D0D0D]/15 text-[#0D0D0D]/70'
-                    : 'border border-[#38BDF8]/25 text-[#8E8E86]',
+                    ? 'border border-[#231F20]/15 text-[#231F20]/70'
+                    : 'border border-[#389AC4]/25 text-[#83828C]',
               )}
             >
               {gatewayShort(each)} · {meta.dateLabel} ({count})
@@ -709,7 +709,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <p
               className={cn(
                 'font-heading text-2xl font-bold',
-                item.label === 'Conflicts' && item.value > 0 && 'text-[#FF4D2E]',
+                item.label === 'Conflicts' && item.value > 0 && 'text-[#C13C1B]',
               )}
             >
               {item.value}
@@ -761,7 +761,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           aria-label={`Export ${gatewayShort(gateway)} programs`}
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
-            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+            light ? 'border-[#231F20]/20' : 'border-[#389AC4]/35',
           )}
         >
           <ArrowRight className="h-4 w-4 rotate-90" /> Export
@@ -772,7 +772,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           aria-label={`Export ${gatewayShort(gateway)} schedule as PDF`}
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
-            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+            light ? 'border-[#231F20]/20' : 'border-[#389AC4]/35',
           )}
         >
           <FileText className="h-4 w-4" /> Export PDF
@@ -780,7 +780,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         <label
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
-            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+            light ? 'border-[#231F20]/20' : 'border-[#389AC4]/35',
           )}
         >
           <Upload className="h-4 w-4" /> Import
@@ -800,7 +800,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           onClick={openAdd}
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
-            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+            light ? 'border-[#231F20]/20' : 'border-[#389AC4]/35',
           )}
         >
           <Plus className="h-4 w-4" /> Add program
@@ -810,7 +810,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           onClick={() => setCopyOpen(true)}
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
-            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+            light ? 'border-[#231F20]/20' : 'border-[#389AC4]/35',
           )}
         >
           <ArrowRight className="h-4 w-4" /> Copy day to
@@ -821,7 +821,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         <p
           className={cn(
             'rounded-2xl border p-3 text-xs',
-            light ? 'border-[#0D0D0D]/15' : 'border-[#38BDF8]/25',
+            light ? 'border-[#231F20]/15' : 'border-[#389AC4]/25',
           )}
         >
           {importNote}
@@ -847,7 +847,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                     : 'The standard program list is already there.',
                 )
               }}
-              className="inline-flex items-center gap-2 rounded-full bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#F5A21F] px-4 py-2 text-xs font-bold text-[#231F20] cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" /> Restore the standard list
             </button>
@@ -902,7 +902,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <button
               type="button"
               onClick={openAdd}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#38BDF8]/40 px-2.5 py-1 text-[11px] font-semibold text-[#38BDF8] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#389AC4]/40 px-2.5 py-1 text-[11px] font-semibold text-[#2B388E] cursor-pointer"
             >
               <Plus className="h-3 w-3" /> Add program
             </button>
@@ -921,21 +921,21 @@ export const AdminScheduleManagerPage: React.FC = () => {
               return (
                 <div
                   key={program.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F4A629]/40 bg-[#F4A629]/10 p-3"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5A21F]/40 bg-[#F5A21F]/10 p-3"
                 >
                   <div>
                     <p className="text-sm font-semibold">{program.title}</p>
                     <p className={cn('text-[11px]', muted)}>
                       {program.collegeName} · {program.categoryGroup} · {program.type}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#F4A629]">{reason}</p>
+                    <p className="mt-0.5 text-[11px] text-[#2B388E]">{reason}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {!noEntries && (
                       <button
                         type="button"
                         onClick={() => openPlaceModal(program)}
-                        className="rounded-lg border border-[#F4A629]/60 px-2.5 py-1 text-[11px] font-semibold text-[#F4A629] cursor-pointer"
+                        className="rounded-lg border border-[#F5A21F]/60 px-2.5 py-1 text-[11px] font-semibold text-[#2B388E] cursor-pointer"
                       >
                         Place it
                       </button>
@@ -951,7 +951,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => deleteProgram(program.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#FF4D2E]/40 px-2 py-1 text-[11px] font-semibold text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#EF4E26]/40 px-2 py-1 text-[11px] font-semibold text-[#C13C1B] cursor-pointer hover:border-[#EF4E26]"
                       aria-label={`Delete ${program.title}`}
                     >
                       <Trash2 className="h-3 w-3" /> Delete
@@ -962,9 +962,9 @@ export const AdminScheduleManagerPage: React.FC = () => {
             })}
             {unplaced.length === 0 &&
               lastRun.map((entry) => (
-                <div key={entry.programId} className="rounded-xl border border-[#F4A629]/30 p-3">
+                <div key={entry.programId} className="rounded-xl border border-[#F5A21F]/30 p-3">
                   <p className="text-sm font-semibold">{entry.title}</p>
-                  <p className="text-[11px] text-[#F4A629]">{entry.reason}</p>
+                  <p className="text-[11px] text-[#2B388E]">{entry.reason}</p>
                 </div>
               ))}
           </div>
@@ -990,7 +990,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <button
               type="button"
               onClick={savePlacement}
-              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
+              className="rounded-lg bg-[#389AC4] px-4 py-2 text-xs font-bold text-[#231F20] cursor-pointer"
             >
               Save placement
             </button>
@@ -1008,7 +1008,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   onClick={() => setPlaceVenue(venue.id)}
                   className={cn(
                     'rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer',
-                    placeVenue === venue.id ? 'bg-[#38BDF8] text-[#111015]' : 'border border-current/25',
+                    placeVenue === venue.id ? 'bg-[#389AC4] text-[#231F20]' : 'border border-current/25',
                   )}
                 >
                   {venue.name}
@@ -1068,7 +1068,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <button
               type="button"
               onClick={saveNewProgram}
-              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
+              className="rounded-lg bg-[#389AC4] px-4 py-2 text-xs font-bold text-[#231F20] cursor-pointer"
             >
               {editingId ? 'Save changes' : 'Add program'}
             </button>
@@ -1210,7 +1210,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                     if (added > 0) setImportNote(`${added} items copied to ${gatewayShort(each)}. Place them with Auto-Schedule Day.`)
                   }}
                   disabled={missing === 0}
-                  className="rounded-lg bg-[#38BDF8] px-3 py-1.5 text-xs font-bold text-[#111015] cursor-pointer disabled:opacity-40"
+                  className="rounded-lg bg-[#389AC4] px-3 py-1.5 text-xs font-bold text-[#231F20] cursor-pointer disabled:opacity-40"
                 >
                   {missing === 0 ? 'Already complete' : `Add ${missing}`}
                 </button>
@@ -1240,7 +1240,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <button
               type="button"
               onClick={saveSettings}
-              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
+              className="rounded-lg bg-[#389AC4] px-4 py-2 text-xs font-bold text-[#231F20] cursor-pointer"
             >
               Save settings
             </button>
@@ -1339,7 +1339,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   type="button"
                   onClick={() => removeDraftVenue(venue.id)}
                   aria-label={`Remove ${venue.name}`}
-                  className="rounded-lg border border-[#FF4D2E]/40 p-1.5 text-[#FF4D2E] cursor-pointer hover:border-[#FF4D2E]"
+                  className="rounded-lg border border-[#EF4E26]/40 p-1.5 text-[#C13C1B] cursor-pointer hover:border-[#EF4E26]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -1371,7 +1371,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                 setGatewayProgramStatus(gateway, 'Published')
                 setPublishOpen(false)
               }}
-              className="rounded-lg bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] cursor-pointer"
+              className="rounded-lg bg-[#F5A21F] px-4 py-2 text-xs font-bold text-[#231F20] cursor-pointer"
             >
               Publish {placed.length} programs
             </button>
@@ -1384,7 +1384,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             program{unplaced.length === 1 ? '' : 's'} stay off it.
           </p>
           {clashCount > 0 && (
-            <p className="text-[#FF4D2E]">
+            <p className="text-[#C13C1B]">
               {clashCount} clash{clashCount === 1 ? '' : 'es'} are still on the board. You can publish
               anyway, or fix them first.
             </p>

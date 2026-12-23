@@ -76,20 +76,20 @@ const RegistrationStateBadge: React.FC<{
 }> = ({ progress }) => {
   if (progress.state === 'complete') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
+      <span className="inline-flex items-center gap-1 rounded-lg bg-[#2B388E]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#2B388E]">
         <CheckCircle2 className="h-3 w-3" /> Registered
       </span>
     )
   }
   if (progress.state === 'started') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#F4A629]">
+      <span className="inline-flex items-center gap-1 rounded-lg bg-[#F5A21F]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#2B388E]">
         <Clock className="h-3 w-3" /> Registration started
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg bg-[#E45231]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF6B4A]">
+    <span className="inline-flex items-center gap-1 rounded-lg bg-[#EF4E26]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#C13C1B]">
       <Clock className="h-3 w-3" /> Not registered
     </span>
   )
@@ -155,7 +155,7 @@ function PersonBadge({
     <span
       className={cn(
         size,
-        'grid shrink-0 place-items-center rounded-full bg-[#F4A629]/15 text-[9px] font-bold text-[#F4A629]',
+        'grid shrink-0 place-items-center rounded-full bg-[#F5A21F]/15 text-[9px] font-bold text-[#2B388E]',
       )}
       aria-hidden="true"
     >
@@ -206,7 +206,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   const gatewayStats = useMemo(() => {
     const names = ['Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode']
-    const colors = ['#C9A7F5', '#6CD2F5', '#FCE08B']
+    const colors = ['#2B388E', '#389AC4', '#F5A21F']
     return names.map((name, idx) => {
       const gwColleges = colleges.filter((c) => collegeGateway(c) === name)
       const gwCollegeIds = new Set(gwColleges.map((c) => c.id))
@@ -295,16 +295,16 @@ export const AdminDashboardPage: React.FC = () => {
     'rounded-3xl p-5 min-w-0',
     light ? 'tf-card-light' : 'tf-card-dark'
   )
-  const mutedText = light ? 'text-[#66636b]' : 'text-zinc-400'
+  const mutedText = light ? 'text-[#6B6A73]' : 'text-[#5C5B63]'
   const pillSurface = light
-    ? 'bg-[#e3e0d9] border-[#1c1b1f]/[0.08]'
+    ? 'bg-[#EDEFF5] border-[#231F20]/[0.08]'
     : 'bg-[#1f1d24] border-white/[0.08]'
 
   const quickModules = [
-    { label: 'Colleges', tag: 'Gateways', tagBg: '#C9A7F5', count: colleges.length, to: '/admin/colleges', icon: Building2 },
-    { label: 'Registrations', tag: pendingRegs > 0 ? `${pendingRegs} pending` : 'Live', tagBg: '#FCE08B', count: registrations.length, to: '/admin/registrations', icon: ClipboardList },
-    { label: 'Schedule', tag: conflicts.length > 0 ? `${conflicts.length} alert` : 'Clear', tagBg: '#7FE5A8', count: schedule.length, to: '/admin/schedule-manager', icon: Calendar },
-    { label: 'Password Vault', tag: pendingResets > 0 ? `${pendingResets} req` : 'Locked', tagBg: '#6CD2F5', count: pendingResets, to: '/admin/passwords', icon: KeyRound },
+    { label: 'Colleges', tag: 'Gateways', tagBg: '#2B388E', count: colleges.length, to: '/admin/colleges', icon: Building2 },
+    { label: 'Registrations', tag: pendingRegs > 0 ? `${pendingRegs} pending` : 'Live', tagBg: '#F5A21F', count: registrations.length, to: '/admin/registrations', icon: ClipboardList },
+    { label: 'Schedule', tag: conflicts.length > 0 ? `${conflicts.length} alert` : 'Clear', tagBg: '#2B388E', count: schedule.length, to: '/admin/schedule-manager', icon: Calendar },
+    { label: 'Password Vault', tag: pendingResets > 0 ? `${pendingResets} req` : 'Locked', tagBg: '#389AC4', count: pendingResets, to: '/admin/passwords', icon: KeyRound },
   ]
 
   return (
@@ -340,8 +340,8 @@ export const AdminDashboardPage: React.FC = () => {
                   'relative px-4 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer',
                   active
                     ? light
-                      ? 'text-[#1c1b1f]'
-                      : 'text-[#131118]'
+                      ? 'text-[#231F20]'
+                      : 'text-[#231F20]'
                     : mutedText
                 )}
               >
@@ -351,7 +351,7 @@ export const AdminDashboardPage: React.FC = () => {
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     className={cn(
                       'absolute inset-0 rounded-full shadow-xs',
-                      light ? 'bg-[#f8f6f2] border border-[#1c1b1f]/12' : 'bg-[#f4f3f6]'
+                      light ? 'bg-[#FFFFFF] border border-[#231F20]/12' : 'bg-[#f4f3f6]'
                     )}
                   />
                 )}
@@ -395,8 +395,8 @@ export const AdminDashboardPage: React.FC = () => {
               className={cn(
                 'flex-1 min-w-[240px] rounded-2xl border px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-medium',
                 light
-                  ? 'border-rose-300/70 bg-rose-100/70 text-rose-900'
-                  : 'border-rose-400/25 bg-rose-500/12 text-rose-200'
+                  ? 'border-[#EF4E26]/70 bg-rose-100/70 text-[#C13C1B]'
+                  : 'border-[#EF4E26]/25 bg-[#EF4E26]/12 text-[#C13C1B]'
               )}
             >
               <span className="flex items-center gap-2">
@@ -412,8 +412,8 @@ export const AdminDashboardPage: React.FC = () => {
               className={cn(
                 'flex-1 min-w-[240px] rounded-2xl border px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-medium',
                 light
-                  ? 'border-amber-400/60 bg-amber-100/80 text-amber-900'
-                  : 'border-[#FCE08B]/30 bg-[#FCE08B]/10 text-[#FCE08B]'
+                  ? 'border-[#F5A21F]/60 bg-[#FDF1DC]/80 text-[#B26A0B]'
+                  : 'border-[#F5A21F]/30 bg-[#F5A21F]/10 text-[#B26A0B]'
               )}
             >
               <span className="flex items-center gap-2">
@@ -450,7 +450,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
                       <AnimatedNumber value={colleges.length} />
                     </span>
-                    <span className="rounded-full bg-[#7FE5A8] text-[#112017] px-2 py-0.5 text-[10px] font-bold">
+                    <span className="rounded-full bg-[#2B388E] text-white px-2 py-0.5 text-[10px] font-bold">
                       {approvedColleges} ok
                     </span>
                   </div>
@@ -461,7 +461,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
                       <AnimatedNumber value={counts.entries} />
                     </span>
-                    <span className="rounded-full bg-[#FCE08B] text-[#221b09] px-2 py-0.5 text-[10px] font-bold">
+                    <span className="rounded-full bg-[#F5A21F] text-[#B26A0B] px-2 py-0.5 text-[10px] font-bold">
                       {pendingRegs} pend
                     </span>
                   </div>
@@ -493,30 +493,30 @@ export const AdminDashboardPage: React.FC = () => {
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: light ? '#f3f1ec' : '#211f27',
+                        backgroundColor: light ? '#FFFFFF' : '#211f27',
                         borderColor: light ? 'rgba(28,27,31,0.12)' : 'rgba(201,167,245,0.35)',
                         borderRadius: 16,
                         fontSize: 12,
-                        color: light ? '#1c1b1f' : '#f4f3f6',
+                        color: light ? '#231F20' : '#f4f3f6',
                       }}
                     />
                     <Line
                       type="monotone"
                       dataKey="entries"
                       name="Entries"
-                      stroke="#C9A7F5"
+                      stroke="#2B388E"
                       strokeWidth={2.5}
-                      dot={{ r: 3.5, fill: '#C9A7F5', strokeWidth: 0 }}
-                      activeDot={{ r: 6, fill: '#C9A7F5', stroke: '#f4f3f6', strokeWidth: 2 }}
+                      dot={{ r: 3.5, fill: '#2B388E', strokeWidth: 0 }}
+                      activeDot={{ r: 6, fill: '#2B388E', stroke: '#f4f3f6', strokeWidth: 2 }}
                     />
                     <Line
                       type="monotone"
                       dataKey="colleges"
                       name="Colleges"
-                      stroke="#FCE08B"
+                      stroke="#F5A21F"
                       strokeWidth={2.2}
-                      dot={{ r: 3, fill: '#FCE08B', strokeWidth: 0 }}
-                      activeDot={{ r: 5.5, fill: '#FCE08B', stroke: '#f4f3f6', strokeWidth: 2 }}
+                      dot={{ r: 3, fill: '#F5A21F', strokeWidth: 0 }}
+                      activeDot={{ r: 5.5, fill: '#F5A21F', stroke: '#f4f3f6', strokeWidth: 2 }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -540,7 +540,7 @@ export const AdminDashboardPage: React.FC = () => {
                   className={cn(
                     'w-8 h-8 rounded-full border flex items-center justify-center transition',
                     pillSurface,
-                    'hover:border-[#C9A7F5]/60'
+                    'hover:border-[#2B388E]/60'
                   )}
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -557,15 +557,15 @@ export const AdminDashboardPage: React.FC = () => {
                       className={cn(
                         'h-7 rounded-lg flex flex-col items-center justify-center font-medium tabular-nums transition',
                         isFest
-                          ? 'bg-[#C9A7F5] text-[#171221] font-bold shadow-xs'
+                          ? 'bg-[#2B388E] text-[#231F20] font-bold shadow-xs'
                           : light
-                            ? 'text-[#555259] hover:bg-[#e3e0d9]'
-                            : 'text-zinc-400 hover:bg-white/[0.06]'
+                            ? 'text-[#5C5B63] hover:bg-[#EDEFF5]'
+                            : 'text-[#5C5B63] hover:bg-white/[0.06]'
                       )}
                     >
                       <span>{day}</span>
                       {hasSlot && !isFest && (
-                        <span className="w-1 h-1 rounded-full bg-[#FCE08B] -mt-0.5" />
+                        <span className="w-1 h-1 rounded-full bg-[#F5A21F] -mt-0.5" />
                       )}
                     </div>
                   )
@@ -575,7 +575,7 @@ export const AdminDashboardPage: React.FC = () => {
               <div
                 className={cn(
                   'rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-2',
-                  light ? 'bg-[#e5e2dc] border-[#1c1b1f]/[0.08]' : 'bg-[#0e0d12]/70 border-white/[0.06]'
+                  light ? 'bg-[#EEF0F6] border-[#231F20]/[0.08]' : 'bg-[#0e0d12]/70 border-white/[0.06]'
                 )}
               >
                 <div>
@@ -584,8 +584,8 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
                   <p className={cn('text-[10px] mt-1', mutedText)}>Registered students</p>
                 </div>
-                <div className="w-9 h-9 rounded-full bg-[#C9A7F5]/18 flex items-center justify-center">
-                  <BarChart3 className={cn('w-4 h-4', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')} />
+                <div className="w-9 h-9 rounded-full bg-[#2B388E]/18 flex items-center justify-center">
+                  <BarChart3 className={cn('w-4 h-4', light ? 'text-[#2B388E]' : 'text-[#2B388E]')} />
                 </div>
               </div>
             </motion.div>
@@ -619,8 +619,8 @@ export const AdminDashboardPage: React.FC = () => {
                     className={cn(
                       'rounded-2xl px-3 py-2 border text-center min-w-[72px]',
                       light
-                        ? 'bg-[#C9A7F5]/30 border-[#8f6ef5]/25'
-                        : 'bg-gradient-to-br from-[#C9A7F5]/22 to-[#1f1d24] border-[#C9A7F5]/25'
+                        ? 'bg-[#2B388E]/30 border-[#2B388E]/25'
+                        : 'bg-gradient-to-br from-[#2B388E]/22 to-[#1f1d24] border-[#2B388E]/25'
                     )}
                   >
                     <div className="font-display text-base font-bold tabular-nums">{stageCount}</div>
@@ -630,8 +630,8 @@ export const AdminDashboardPage: React.FC = () => {
                     className={cn(
                       'rounded-2xl px-3 py-2 border text-center min-w-[72px]',
                       light
-                        ? 'bg-[#FCE08B]/45 border-[#d9a62a]/30'
-                        : 'bg-gradient-to-br from-[#FCE08B]/20 to-[#1f1d24] border-[#FCE08B]/25'
+                        ? 'bg-[#F5A21F]/45 border-[#F5A21F]/30'
+                        : 'bg-gradient-to-br from-[#F5A21F]/20 to-[#1f1d24] border-[#F5A21F]/25'
                     )}
                   >
                     <div className="font-display text-base font-bold tabular-nums">{offStageCount}</div>
@@ -653,10 +653,10 @@ export const AdminDashboardPage: React.FC = () => {
                         className={cn(
                           'w-full rounded-xl flex items-start justify-center pt-1 text-[9px] font-bold tabular-nums',
                           bar.highlight
-                            ? 'bg-gradient-to-b from-[#C9A7F5] to-[#A58DF5] text-[#15111f]'
+                            ? 'bg-gradient-to-b from-[#2B388E] to-[#2B388E] text-[#231F20]'
                             : light
-                              ? 'bg-[#dcd9d2] text-[#454349]'
-                              : 'bg-white/[0.1] text-zinc-300'
+                              ? 'bg-[#dcd9d2] text-[#3A3A40]'
+                              : 'bg-white/[0.1] text-[#4A4A52]'
                         )}
                       >
                         {bar.highlight && bar.top > 0 ? bar.top : ''}
@@ -669,7 +669,7 @@ export const AdminDashboardPage: React.FC = () => {
                         className={cn(
                           'w-full rounded-xl flex items-start justify-center pt-1 text-[9px] font-bold tabular-nums',
                           bar.highlight
-                            ? 'bg-gradient-to-b from-[#FCE08B] to-[#F5C451] text-[#1f1907]'
+                            ? 'bg-gradient-to-b from-[#F5A21F] to-[#F5A21F] text-[#1f1907]'
                             : light
                               ? 'tf-hatched-light'
                               : 'tf-hatched-dark'
@@ -696,7 +696,7 @@ export const AdminDashboardPage: React.FC = () => {
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold">Quick Access</h2>
-                <Link to="/admin/code-letters" className={cn('text-[11px] font-semibold', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')}>
+                <Link to="/admin/code-letters" className={cn('text-[11px] font-semibold', light ? 'text-[#2B388E]' : 'text-[#2B388E]')}>
                   Code Letters →
                 </Link>
               </div>
@@ -710,8 +710,8 @@ export const AdminDashboardPage: React.FC = () => {
                       className={cn(
                         'flex items-center justify-between gap-3 rounded-2xl border p-2.5 transition group',
                         light
-                          ? 'bg-[#e7e4dc]/80 border-[#1c1b1f]/[0.07] hover:border-[#8f6ef5]/40'
-                          : 'bg-white/[0.03] border-white/[0.06] hover:border-[#C9A7F5]/35 hover:bg-white/[0.05]'
+                          ? 'bg-[#EDEFF5]/80 border-[#231F20]/[0.07] hover:border-[#2B388E]/40'
+                          : 'bg-white/[0.03] border-white/[0.06] hover:border-[#2B388E]/35 hover:bg-white/[0.05]'
                       )}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -724,7 +724,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <div className="min-w-0">
                           <p className="text-xs font-semibold truncate">{mod.label}</p>
                           <span
-                            className="inline-block mt-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold text-[#141219]"
+                            className="inline-block mt-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold text-[#231F20]"
                             style={{ backgroundColor: mod.tagBg }}
                           >
                             {mod.tag}
@@ -734,7 +734,7 @@ export const AdminDashboardPage: React.FC = () => {
                       <span
                         className={cn(
                           'rounded-xl px-2.5 py-1.5 text-xs font-bold tabular-nums shrink-0',
-                          light ? 'bg-[#dedbd3] text-[#1c1b1f]' : 'bg-white/[0.06] text-zinc-100'
+                          light ? 'bg-[#EEF0F6] text-[#231F20]' : 'bg-white/[0.06] text-[#2F3038]'
                         )}
                       >
                         {mod.count}
@@ -769,7 +769,7 @@ export const AdminDashboardPage: React.FC = () => {
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.24, type: 'spring', stiffness: 260, damping: 20 }}
-                  className="absolute left-2 top-10 w-32 h-32 rounded-full bg-gradient-to-br from-[#C9A7F5] to-[#A78BFA] text-[#171221] flex flex-col items-center justify-center shadow-lg"
+                  className="absolute left-2 top-10 w-32 h-32 rounded-full bg-gradient-to-br from-[#2B388E] to-[#A78BFA] text-[#231F20] flex flex-col items-center justify-center shadow-lg"
                 >
                   <span className="font-display text-2xl font-extrabold tabular-nums">{juniorPct}%</span>
                   <span className="text-[10px] font-bold opacity-80">Junior ({juniorCount})</span>
@@ -780,7 +780,7 @@ export const AdminDashboardPage: React.FC = () => {
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.3, type: 'spring', stiffness: 260, damping: 20 }}
-                  className="absolute left-16 top-1 w-24 h-24 rounded-full bg-gradient-to-br from-[#6CD2F5] to-[#3BA8F0] text-[#091c26] flex flex-col items-center justify-center shadow-lg"
+                  className="absolute left-16 top-1 w-24 h-24 rounded-full bg-gradient-to-br from-[#389AC4] to-[#3BA8F0] text-[#091c26] flex flex-col items-center justify-center shadow-lg"
                 >
                   <span className="font-display text-xl font-extrabold tabular-nums">{seniorPct}%</span>
                   <span className="text-[10px] font-bold opacity-80">Senior ({seniorCount})</span>
@@ -791,7 +791,7 @@ export const AdminDashboardPage: React.FC = () => {
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.36, type: 'spring', stiffness: 260, damping: 20 }}
-                  className="absolute right-2 bottom-2 w-28 h-28 rounded-full bg-gradient-to-br from-[#FCE08B] to-[#F5C451] text-[#211a08] flex flex-col items-center justify-center shadow-lg"
+                  className="absolute right-2 bottom-2 w-28 h-28 rounded-full bg-gradient-to-br from-[#F5A21F] to-[#F5A21F] text-[#211a08] flex flex-col items-center justify-center shadow-lg"
                 >
                   <span className="font-display text-xl font-extrabold tabular-nums">{generalPct}%</span>
                   <span className="text-[10px] font-bold opacity-80">General ({generalCount})</span>
@@ -802,7 +802,7 @@ export const AdminDashboardPage: React.FC = () => {
                   initial={{ scale: 0, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.42, type: 'spring', stiffness: 300, damping: 20 }}
-                  className="absolute right-1 top-10 w-12 h-12 rounded-full bg-[#7FE5A8] text-[#0e2016] flex flex-col items-center justify-center shadow-md"
+                  className="absolute right-1 top-10 w-12 h-12 rounded-full bg-[#2B388E] text-[#0e2016] flex flex-col items-center justify-center shadow-md"
                 >
                   <span className="font-display text-[11px] font-extrabold tabular-nums">{publishedPct}%</span>
                   <span className="text-[7px] font-bold uppercase">Pub</span>
@@ -827,7 +827,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
                 <Link
                   to="/leaderboard"
-                  className={cn('w-9 h-9 rounded-full border flex items-center justify-center shrink-0 transition hover:border-[#C9A7F5]/60', pillSurface)}
+                  className={cn('w-9 h-9 rounded-full border flex items-center justify-center shrink-0 transition hover:border-[#2B388E]/60', pillSurface)}
                   aria-label="Open Leaderboard"
                 >
                   <ArrowUpRight className="w-4 h-4" />
@@ -845,10 +845,10 @@ export const AdminDashboardPage: React.FC = () => {
                           <span className="truncate">{g.name}</span>
                         </span>
                         <span className={cn('text-[11px] tabular-nums shrink-0', mutedText)}>
-                          {g.colleges} col • <strong className={light ? 'text-[#1c1b1f]' : 'text-[#f4f3f6]'}>{g.entries}</strong> ent
+                          {g.colleges} col • <strong className={light ? 'text-[#231F20]' : 'text-[#f4f3f6]'}>{g.entries}</strong> ent
                         </span>
                       </div>
-                      <div className={cn('h-2.5 rounded-full overflow-hidden', light ? 'bg-[#dedbd3]' : 'bg-white/[0.06]')}>
+                      <div className={cn('h-2.5 rounded-full overflow-hidden', light ? 'bg-[#EEF0F6]' : 'bg-white/[0.06]')}>
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${pct}%` }}
@@ -864,10 +864,10 @@ export const AdminDashboardPage: React.FC = () => {
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-current/10 text-[11px]">
                 <span className={mutedText}>
-                  <strong className={light ? 'text-[#1c1b1f]' : 'text-white'}>{appeals.length}</strong> appeals •{' '}
-                  <strong className={light ? 'text-[#1c1b1f]' : 'text-white'}>{conflicts.length}</strong> conflicts
+                  <strong className={light ? 'text-[#231F20]' : 'text-white'}>{appeals.length}</strong> appeals •{' '}
+                  <strong className={light ? 'text-[#231F20]' : 'text-white'}>{conflicts.length}</strong> conflicts
                 </span>
-                <Link to="/admin/results" className={cn('font-semibold hover:underline', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')}>
+                <Link to="/admin/results" className={cn('font-semibold hover:underline', light ? 'text-[#2B388E]' : 'text-[#2B388E]')}>
                   Manage Results →
                 </Link>
               </div>
@@ -879,12 +879,12 @@ export const AdminDashboardPage: React.FC = () => {
       {activeTab === 'operations' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[
-            { title: 'Manage Colleges', desc: `${colleges.length} campuses across 3 gateways`, to: '/admin/colleges', icon: Building2, color: '#C9A7F5' },
-            { title: 'Registrations', desc: `${registrations.length} total entries (${pendingRegs} pending)`, to: '/admin/registrations', icon: ClipboardList, color: '#FCE08B' },
-            { title: 'Schedule Manager', desc: `${schedule.length} slots • ${conflicts.length} conflicts`, to: '/admin/schedule-manager', icon: Calendar, color: '#7FE5A8' },
-            { title: 'Code Letters', desc: 'Shuffle & assign anonymous letters', to: '/admin/code-letters', icon: QrCode, color: '#6CD2F5' },
-            { title: 'Scoring & Results', desc: `${publishedEvents} of ${events.length} published`, to: '/admin/results', icon: Trophy, color: '#C9A7F5' },
-            { title: 'Password Vault', desc: `${pendingResets} reset requests waiting`, to: '/admin/passwords', icon: KeyRound, color: '#FCE08B' },
+            { title: 'Manage Colleges', desc: `${colleges.length} campuses across 3 gateways`, to: '/admin/colleges', icon: Building2, color: '#2B388E' },
+            { title: 'Registrations', desc: `${registrations.length} total entries (${pendingRegs} pending)`, to: '/admin/registrations', icon: ClipboardList, color: '#F5A21F' },
+            { title: 'Schedule Manager', desc: `${schedule.length} slots • ${conflicts.length} conflicts`, to: '/admin/schedule-manager', icon: Calendar, color: '#2B388E' },
+            { title: 'Code Letters', desc: 'Shuffle & assign anonymous letters', to: '/admin/code-letters', icon: QrCode, color: '#389AC4' },
+            { title: 'Scoring & Results', desc: `${publishedEvents} of ${events.length} published`, to: '/admin/results', icon: Trophy, color: '#2B388E' },
+            { title: 'Password Vault', desc: `${pendingResets} reset requests waiting`, to: '/admin/passwords', icon: KeyRound, color: '#F5A21F' },
           ].map((item) => {
             const Icon = item.icon
             return (
@@ -909,7 +909,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {gatewayStats.map((g) => (
             <div key={g.name} className={cn(cardClass, 'space-y-2')}>
-              <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold text-[#141219]" style={{ backgroundColor: g.color }}>
+              <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold text-[#231F20]" style={{ backgroundColor: g.color }}>
                 {g.shortName}
               </span>
               <div className="font-display text-3xl font-bold tabular-nums">{g.colleges} Colleges</div>
@@ -996,7 +996,7 @@ export const AdminCollegesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => updateCollegeStatus(row.id, 'approved')}
-              className="rounded-lg bg-emerald-500/20 text-emerald-400 px-2.5 py-1 text-xs cursor-pointer"
+              className="rounded-lg bg-[#2B388E]/20 text-[#2B388E] px-2.5 py-1 text-xs cursor-pointer"
             >
               Approve
             </button>
@@ -1005,7 +1005,7 @@ export const AdminCollegesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => updateCollegeStatus(row.id, 'suspended')}
-              className="rounded-lg bg-amber-500/20 text-amber-300 px-2.5 py-1 text-xs cursor-pointer"
+              className="rounded-lg bg-[#F5A21F]/20 text-[#B26A0B] px-2.5 py-1 text-xs cursor-pointer"
             >
               Suspend
             </button>
@@ -1023,7 +1023,7 @@ export const AdminCollegesPage: React.FC = () => {
               setPassword(row.password || '')
               setShowAdd(true)
             }}
-            className="rounded-lg bg-[#1D9FD8]/20 text-[#38BDF8] px-2 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
+            className="rounded-lg bg-[#2B388E]/20 text-[#2B388E] px-2 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
             aria-label={`Edit ${row.name}`}
           >
             <Pencil className="w-3 h-3" /> Edit
@@ -1031,7 +1031,7 @@ export const AdminCollegesPage: React.FC = () => {
           <button
             type="button"
             onClick={() => deleteCollege(row.id)}
-            className="rounded-lg bg-rose-500/20 text-rose-400 px-2 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
+            className="rounded-lg bg-[#EF4E26]/20 text-[#C13C1B] px-2 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
             aria-label={`Delete ${row.name}`}
           >
             <Trash2 className="w-3 h-3" /> Delete
@@ -1065,7 +1065,7 @@ export const AdminCollegesPage: React.FC = () => {
             setPassword('')
             setShowAdd((v) => !v)
           }}
-          className="rounded-xl bg-[#38BDF8] text-[#111015] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
+          className="rounded-xl bg-[#389AC4] text-[#231F20] border-2 border-[#231F20] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
         >
           {showAdd ? 'Close Form' : '+ Add College'}
         </button>
@@ -1082,10 +1082,10 @@ export const AdminCollegesPage: React.FC = () => {
             className={cn(
               'px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition',
               activeGateway === gw
-                ? 'bg-[#38BDF8] text-[#111015]'
+                ? 'bg-[#389AC4] text-[#231F20]'
                 : light
-                  ? 'border border-[#0D0D0D]/20 bg-white text-[#0D0D0D] hover:bg-slate-100'
-                  : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                  ? 'border border-[#231F20]/20 bg-white text-[#231F20] hover:bg-[#F2F4F9]'
+                  : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
             )}
           >
             {gw} ({colleges.filter((c) => collegeGateway(c) === gw).length})
@@ -1170,7 +1170,7 @@ export const AdminCollegesPage: React.FC = () => {
             setPassword('')
             setShowAdd(false)
           }}
-          className={cn('rounded-xl border-2 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#17161B] border-[#2E2E2B]')}
+          className={cn('rounded-xl border-2 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3', light ? 'bg-white border-[#231F20]' : 'bg-[#17161B] border-[#2E2E2B]')}
         >
           <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="College Full Name" className="sm:col-span-2 rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
           <input type="text" value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="Short Name" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
@@ -1193,12 +1193,12 @@ export const AdminCollegesPage: React.FC = () => {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-[#2E4DFF] text-white px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
+            className="rounded-lg bg-[#2B388E] text-white px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
           >
             {saving ? 'Saving…' : editingCollegeId ? 'Update College' : 'Save College'}
           </button>
           {saveError && (
-            <p className="sm:col-span-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500">
+            <p className="sm:col-span-4 rounded-lg border border-[#EF4E26]/40 bg-[#EF4E26]/10 px-3 py-2 text-xs font-semibold text-[#C13C1B]">
               Nothing was saved. {saveError}
             </p>
           )}
@@ -1397,7 +1397,7 @@ export const AdminEventsPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-bold cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Add Program
           </button>
@@ -1415,10 +1415,10 @@ export const AdminEventsPage: React.FC = () => {
               className={cn(
                 'rounded-full px-4 py-2 text-xs font-bold cursor-pointer',
                 active
-                  ? 'bg-[#38BDF8] text-[#111015]'
+                  ? 'bg-[#389AC4] text-[#231F20]'
                   : light
-                    ? 'border border-[#0D0D0D]/15'
-                    : 'border border-[#38BDF8]/25',
+                    ? 'border border-[#231F20]/15'
+                    : 'border border-[#389AC4]/25',
               )}
             >
               {SECTION_LABELS[each]} ({inSection(each).length})
@@ -1436,11 +1436,11 @@ export const AdminEventsPage: React.FC = () => {
             key={ev.id}
             className={cn(
               'rounded-2xl border p-5 space-y-3',
-              light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18'
+              light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18'
             )}
           >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-[#38BDF8]">
+              <span className="font-mono text-xs text-[#2B388E]">
                 {ev.code} • {SECTION_LABELS[eventSection(ev)]}
               </span>
               <StatusBadge label={ev.resultsPublished ? 'Published' : ev.status.replace('_', ' ')} variant={ev.resultsPublished ? 'green' : 'gold'} />
@@ -1458,14 +1458,14 @@ export const AdminEventsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openEdit(ev)}
-                  className="rounded-lg bg-[#1D9FD8]/20 text-[#38BDF8] px-2.5 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
+                  className="rounded-lg bg-[#2B388E]/20 text-[#2B388E] px-2.5 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" /> Edit
                 </button>
                 <button
                   type="button"
                   onClick={() => deleteEvent(ev.id)}
-                  className="rounded-lg bg-rose-500/20 text-rose-400 px-2.5 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
+                  className="rounded-lg bg-[#EF4E26]/20 text-[#C13C1B] px-2.5 py-1 text-xs inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" /> Delete
                 </button>
@@ -1533,7 +1533,7 @@ export const AdminEventsPage: React.FC = () => {
               </span>
             </div>
           </div>
-          <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#111015] py-2.5 text-xs font-bold cursor-pointer">
+          <button type="submit" className="w-full rounded-xl bg-[#389AC4] text-[#231F20] py-2.5 text-xs font-bold cursor-pointer">
             {editingId ? 'Save Changes' : 'Create Program'}
           </button>
         </form>
@@ -1579,7 +1579,7 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [printEventId, setPrintEventId] = useState<string>('all')
   const [printBusy, setPrintBusy] = useState(false)
   const [syncingRegs, setSyncingRegs] = useState(false)
-  const softCard = cn('rounded-2xl border', light ? 'bg-white border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]')
+  const softCard = cn('rounded-2xl border', light ? 'bg-white border-[#231F20]/10' : 'bg-[#131216] border-white/[0.08]')
 
   const handleSyncRegistrations = async () => {
     setSyncingRegs(true)
@@ -2071,7 +2071,7 @@ export const AdminRegistrationsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Admin Command</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#2B388E]">Admin Command</p>
           <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Registration Control</h1>
           <p className="text-xs leading-relaxed opacity-70">
             Every college, what it entered and who is on each entry. A college reads as registered only once every
@@ -2082,20 +2082,20 @@ export const AdminRegistrationsPage: React.FC = () => {
           <div
             className={cn(
               'flex items-end gap-5 rounded-xl border px-4 py-2.5',
-              light ? 'border-[#6CD2F5]/45 bg-[#6CD2F5]/12' : 'border-[#6CD2F5]/30 bg-[#6CD2F5]/10',
+              light ? 'border-[#389AC4]/45 bg-[#389AC4]/12' : 'border-[#389AC4]/30 bg-[#389AC4]/10',
             )}
           >
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">Students</p>
-              <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">{counts.students}</p>
+              <p className="font-heading text-xl font-extrabold tabular-nums text-[#2B388E]">{counts.students}</p>
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">Entries</p>
-              <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">{counts.entries}</p>
+              <p className="font-heading text-xl font-extrabold tabular-nums text-[#2B388E]">{counts.entries}</p>
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">On an entry</p>
-              <p className="font-heading text-xl font-extrabold tabular-nums text-[#6CD2F5]">
+              <p className="font-heading text-xl font-extrabold tabular-nums text-[#2B388E]">
                 {counts.studentsOnEntries}
               </p>
             </div>
@@ -2104,7 +2104,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             type="button"
             onClick={() => void handleSyncRegistrations()}
             disabled={syncingRegs}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#6CD2F5]/35 bg-[#6CD2F5]/10 text-[#6CD2F5] hover:bg-[#6CD2F5]/20 px-3.5 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#389AC4]/35 bg-[#389AC4]/10 text-[#2B388E] hover:bg-[#389AC4]/20 px-3.5 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={cn('w-3.5 h-3.5', syncingRegs && 'animate-spin')} />
             {syncingRegs ? 'Syncing...' : 'Sync Live'}
@@ -2112,7 +2112,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setAssignLettersOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F4A629]/45 bg-[#F4A629]/10 px-3.5 py-2.5 text-xs font-semibold text-[#F4A629] hover:bg-[#F4A629]/20 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5A21F]/45 bg-[#F5A21F]/10 px-3.5 py-2.5 text-xs font-semibold text-[#2B388E] hover:bg-[#F5A21F]/20 cursor-pointer"
           >
             <Hash className="w-3.5 h-3.5" />
             Code letters
@@ -2122,7 +2122,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             onClick={toggleRegistrationOpen}
             className={cn(
               'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold cursor-pointer',
-              registrationOpen ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+              registrationOpen ? 'bg-[#2B388E]/20 text-[#2B388E] border border-[#2B388E]/30' : 'bg-[#EF4E26]/20 text-[#C13C1B] border border-[#EF4E26]/30'
             )}
           >
             {registrationOpen ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
@@ -2132,7 +2132,7 @@ export const AdminRegistrationsPage: React.FC = () => {
       </div>
 
       {gatewayFilter !== 'all' ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F4A629]/30 bg-[#F4A629]/5 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5A21F]/30 bg-[#F5A21F]/5 px-3 py-2">
           <button
             type="button"
             onClick={() => {
@@ -2170,8 +2170,8 @@ export const AdminRegistrationsPage: React.FC = () => {
                 className={cn(
                   'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
                   gatewayFilter === gw
-                    ? 'bg-[#F4A629] text-[#0D0D0D]'
-                    : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                    ? 'bg-[#F5A21F] text-[#231F20]'
+                    : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
                 )}
               >
                 {gw === 'all'
@@ -2192,7 +2192,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             }}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition',
-              registrationsTab === 'colleges' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
+              registrationsTab === 'colleges' ? 'bg-[#F5A21F] text-[#231F20]' : 'text-[#4A4A52] hover:text-white'
             )}
           >
             Colleges ({scopedCollegeIds.size})
@@ -2205,7 +2205,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             }}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition',
-              registrationsTab === 'programs' ? 'bg-[#F4A629] text-[#0D0D0D]' : 'text-slate-300 hover:text-white'
+              registrationsTab === 'programs' ? 'bg-[#F5A21F] text-[#231F20]' : 'text-[#4A4A52] hover:text-white'
             )}
           >
             Programs ({events.length})
@@ -2216,7 +2216,7 @@ export const AdminRegistrationsPage: React.FC = () => {
       {/* Program Search Bar + College Filter */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5C5B63]" />
           <input
             type="search"
             value={searchQuery}
@@ -2224,7 +2224,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             placeholder="Search program (e.g. Qira'ath, TF-01), student name, chest no, or college..."
             className={cn(
               'w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs outline-none',
-              light ? 'bg-white border-[#0D0D0D]/15 text-[#0D0D0D]' : 'bg-[#131216] border-white/15 text-white'
+              light ? 'bg-white border-[#231F20]/15 text-[#231F20]' : 'bg-[#131216] border-white/15 text-white'
             )}
           />
         </div>
@@ -2253,7 +2253,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                   </button>
                   <div className={cn(softCard, 'space-y-2 p-3.5')}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                      <span className="rounded-lg bg-[#F5A21F]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                         {openEvent?.code ?? 'PROG'}
                       </span>
                       <span className="text-sm font-bold">{openEvent?.title ?? 'Program'}</span>
@@ -2268,7 +2268,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void exportProgramPdf(openProgramId)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4A629] px-2.5 py-1.5 text-[10px] font-extrabold text-[#0D0D0D] cursor-pointer hover:brightness-105"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5A21F] px-2.5 py-1.5 text-[10px] font-extrabold text-[#231F20] cursor-pointer hover:brightness-105"
                       >
                         <FileDown className="h-3 w-3" /> Export PDF
                       </button>
@@ -2284,10 +2284,10 @@ export const AdminRegistrationsPage: React.FC = () => {
                         return (
                           <div
                             key={reg.id}
-                            className={cn('rounded-xl border p-2.5', light ? 'border-[#0D0D0D]/10 bg-slate-50' : 'border-white/10 bg-white/[0.03]')}
+                            className={cn('rounded-xl border p-2.5', light ? 'border-[#231F20]/10 bg-[#F2F4F9]' : 'border-white/10 bg-white/[0.03]')}
                           >
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono text-[10px] font-bold text-[#F4A629]">{college?.code ?? reg.collegeId}</span>
+                              <span className="font-mono text-[10px] font-bold text-[#2B388E]">{college?.code ?? reg.collegeId}</span>
                               <span className="text-xs font-semibold">{college?.name ?? 'College'}</span>
                               <span className="rounded-md bg-current/10 px-1.5 py-0.5 font-mono text-[10px]">{codeLabel(reg.codeLetter)}</span>
                               <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
@@ -2300,14 +2300,14 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   person ? (
                                     <span
                                       key={`${reg.id}-${person.id}`}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-[#F4A629]/25 bg-[#F4A629]/10 px-1.5 py-0.5 text-[11px]"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-[#F5A21F]/25 bg-[#F5A21F]/10 px-1.5 py-0.5 text-[11px]"
                                     >
                                       <PersonBadge
                                         person={'photoUrl' in person ? (person as Participant) : undefined}
                                         fallbackName={person.fullName}
                                       />
                                       <span className="font-semibold">{person.fullName}</span>
-                                      <span className="font-mono text-[10px] text-[#F4A629]">{person.chestNumber}</span>
+                                      <span className="font-mono text-[10px] text-[#2B388E]">{person.chestNumber}</span>
                                     </span>
                                   ) : (
                                     <span key={`${reg.id}-${index}`} className="text-[11px] opacity-60">participant name not synced</span>
@@ -2333,13 +2333,13 @@ export const AdminRegistrationsPage: React.FC = () => {
                     key={ev.id}
                     type="button"
                     onClick={() => setOpenProgramId(ev.id)}
-                    className={cn(softCard, 'p-3 text-left transition cursor-pointer hover:border-[#F4A629]/45')}
+                    className={cn(softCard, 'p-3 text-left transition cursor-pointer hover:border-[#F5A21F]/45')}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                      <span className="rounded-lg bg-[#F5A21F]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                         {ev.code}
                       </span>
-                      <span className={cn('rounded-lg px-1.5 py-0.5 text-[10px] font-bold', regs.length > 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-current/10 opacity-60')}>
+                      <span className={cn('rounded-lg px-1.5 py-0.5 text-[10px] font-bold', regs.length > 0 ? 'bg-[#2B388E]/15 text-[#2B388E]' : 'bg-current/10 opacity-60')}>
                         {regs.length > 0 ? `${studentCount} ${studentCount === 1 ? 'student' : 'students'}` : 'no entries'}
                       </span>
                     </div>
@@ -2357,7 +2357,7 @@ export const AdminRegistrationsPage: React.FC = () => {
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {collegeRows.length === 0 ? (
             <div className={cn(softCard, 'col-span-full flex flex-col items-center gap-2 px-4 py-10 text-center')}>
-              <Users className="h-6 w-6 text-[#F4A629]" />
+              <Users className="h-6 w-6 text-[#2B388E]" />
               <p className="text-sm font-bold">No colleges match this view</p>
               <p className="max-w-xs text-xs leading-relaxed opacity-65">Clear the search or pick a different gateway.</p>
             </div>
@@ -2370,10 +2370,10 @@ export const AdminRegistrationsPage: React.FC = () => {
                   key={row.college.id}
                   type="button"
                   onClick={() => setCollegeFilter(row.college.id)}
-                  className={cn(softCard, 'p-3 text-left transition cursor-pointer hover:border-[#F4A629]/45')}
+                  className={cn(softCard, 'p-3 text-left transition cursor-pointer hover:border-[#F5A21F]/45')}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                    <span className="rounded-lg bg-[#F5A21F]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                       {row.college.code}
                     </span>
                     <RegistrationStateBadge progress={progress} />
@@ -2458,7 +2458,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                           className="h-20 w-20 shrink-0 rounded-2xl border border-current/10 object-cover"
                         />
                       ) : (
-                        <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-[#F4A629]/15 font-heading text-2xl font-extrabold text-[#F4A629]">
+                        <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-[#F5A21F]/15 font-heading text-2xl font-extrabold text-[#2B388E]">
                           {studentInitials(openStudent.fullName || openStudent.avatarSeed || '')}
                         </div>
                       )}
@@ -2471,11 +2471,11 @@ export const AdminRegistrationsPage: React.FC = () => {
                             {openStudent.chestNumber || '—'}
                           </span>
                           {openStudent.codeLetter && (
-                            <span className="rounded-md bg-[#6CD2F5]/15 px-1.5 py-0.5 font-mono font-bold text-[#6CD2F5]">
+                            <span className="rounded-md bg-[#389AC4]/15 px-1.5 py-0.5 font-mono font-bold text-[#2B388E]">
                               {openStudent.codeLetter}
                             </span>
                           )}
-                          <span className="rounded-md bg-[#F4A629]/15 px-1.5 py-0.5 font-bold text-[#F4A629]">
+                          <span className="rounded-md bg-[#F5A21F]/15 px-1.5 py-0.5 font-bold text-[#2B388E]">
                             {AGE_CATEGORY_LABELS[openStudent.ageCategory as keyof typeof AGE_CATEGORY_LABELS] ?? 'General'}
                           </span>
                         </div>
@@ -2487,19 +2487,19 @@ export const AdminRegistrationsPage: React.FC = () => {
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-                      <div className={cn('rounded-xl border p-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}>
+                      <div className={cn('rounded-xl border p-2', light ? 'border-[#231F20]/10' : 'border-white/10')}>
                         <p className="text-[9px] font-black uppercase tracking-[0.14em] opacity-55">Date of birth</p>
                         <p className="mt-0.5 font-semibold">{openStudent.dob || '—'}</p>
                       </div>
-                      <div className={cn('rounded-xl border p-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}>
+                      <div className={cn('rounded-xl border p-2', light ? 'border-[#231F20]/10' : 'border-white/10')}>
                         <p className="text-[9px] font-black uppercase tracking-[0.14em] opacity-55">Course</p>
                         <p className="mt-0.5 font-semibold">{openStudent.course || '—'}</p>
                       </div>
-                      <div className={cn('rounded-xl border p-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}>
+                      <div className={cn('rounded-xl border p-2', light ? 'border-[#231F20]/10' : 'border-white/10')}>
                         <p className="text-[9px] font-black uppercase tracking-[0.14em] opacity-55">Programs</p>
                         <p className="mt-0.5 font-semibold">{theirRegs.length}</p>
                       </div>
-                      <div className={cn('rounded-xl border p-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}>
+                      <div className={cn('rounded-xl border p-2', light ? 'border-[#231F20]/10' : 'border-white/10')}>
                         <p className="text-[9px] font-black uppercase tracking-[0.14em] opacity-55">Scores</p>
                         <p className="mt-0.5 font-semibold">
                           {theirRegs.filter((reg) => scores.some((sc) => sc.registrationId === reg.id)).length}
@@ -2524,11 +2524,11 @@ export const AdminRegistrationsPage: React.FC = () => {
                             key={reg.id}
                             className={cn(
                               'rounded-xl border p-2.5',
-                              light ? 'border-[#0D0D0D]/10 bg-slate-50' : 'border-white/10 bg-white/[0.03]',
+                              light ? 'border-[#231F20]/10 bg-[#F2F4F9]' : 'border-white/10 bg-white/[0.03]',
                             )}
                           >
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono text-[11px] font-bold text-[#F4A629]">{ev?.code ?? 'PROG'}</span>
+                              <span className="font-mono text-[11px] font-bold text-[#2B388E]">{ev?.code ?? 'PROG'}</span>
                               <span className="min-w-0 text-xs font-semibold">{ev?.title ?? 'Unknown program'}</span>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -2541,7 +2541,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                 </span>
                               )}
                               {score ? (
-                                <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-400">
+                                <span className="rounded-md bg-[#2B388E]/15 px-1.5 py-0.5 font-bold text-[#2B388E]">
                                   Score {score.totalScore}
                                   {score.grade ? ` · ${score.grade}` : ''}
                                   {score.position ? ` · ${rankLabel(score.position)}` : ''}
@@ -2560,7 +2560,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                 aria-label={`Edit the ${ev?.title ?? 'program'} entry`}
                                 className={cn(
                                   'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold cursor-pointer',
-                                  light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                                  light ? 'border-[#231F20]/15 hover:bg-[#231F20]/5' : 'border-white/15 hover:bg-white/5',
                                 )}
                               >
                                 <Pencil className="h-3 w-3" /> Edit
@@ -2574,7 +2574,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   })
                                 }
                                 aria-label={`Delete the ${ev?.title ?? 'program'} entry`}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#E45231]/40 bg-[#E45231]/10 px-2 py-1 text-[10px] font-bold text-[#E45231] cursor-pointer hover:bg-[#E45231]/20"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#EF4E26]/40 bg-[#EF4E26]/10 px-2 py-1 text-[10px] font-bold text-[#C13C1B] cursor-pointer hover:bg-[#EF4E26]/20"
                               >
                                 <Trash2 className="h-3 w-3" /> Delete
                               </button>
@@ -2615,9 +2615,9 @@ export const AdminRegistrationsPage: React.FC = () => {
                       className={cn(
                         'rounded-full px-3 py-1.5 text-[11px] font-bold transition cursor-pointer',
                         collegeCategoryFilter === chip.id
-                          ? 'bg-[#6CD2F5] text-[#0D0D0D] shadow'
+                          ? 'bg-[#389AC4] text-[#231F20] shadow'
                           : light
-                            ? 'border border-[#0D0D0D]/12 text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                            ? 'border border-[#231F20]/12 text-[#231F20]/70 hover:bg-[#231F20]/5'
                             : 'border border-white/15 text-[#F5F2EA]/70 hover:bg-white/5',
                       )}
                     >
@@ -2638,7 +2638,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                           key={person.id}
                           type="button"
                           onClick={() => setOpenStudentId(person.id)}
-                          className={cn(softCard, 'p-3 text-left transition cursor-pointer hover:border-[#F4A629]/45')}
+                          className={cn(softCard, 'p-3 text-left transition cursor-pointer hover:border-[#F5A21F]/45')}
                           aria-label={`Open ${person.fullName}`}
                         >
                           <div className="flex items-start gap-3">
@@ -2649,7 +2649,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                 className="h-14 w-14 shrink-0 rounded-2xl border border-current/10 object-cover"
                               />
                             ) : (
-                              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#F4A629]/15 font-heading text-lg font-extrabold text-[#F4A629]">
+                              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#F5A21F]/15 font-heading text-lg font-extrabold text-[#2B388E]">
                                 {studentInitials(person.fullName || person.avatarSeed || '')}
                               </div>
                             )}
@@ -2662,7 +2662,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   {person.chestNumber || '—'}
                                 </span>
                                 {person.codeLetter && (
-                                  <span className="rounded-md bg-[#6CD2F5]/15 px-1.5 py-0.5 font-mono font-bold text-[#6CD2F5]">
+                                  <span className="rounded-md bg-[#389AC4]/15 px-1.5 py-0.5 font-mono font-bold text-[#2B388E]">
                                     {person.codeLetter}
                                   </span>
                                 )}
@@ -2687,7 +2687,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                     className="flex items-center justify-between gap-2 rounded-lg bg-current/[0.05] px-2 py-1"
                                   >
                                     <span className="min-w-0 truncate text-[11px] font-semibold">
-                                      <span className="font-mono text-[#F4A629]">{ev?.code ?? 'PROG'}</span>
+                                      <span className="font-mono text-[#2B388E]">{ev?.code ?? 'PROG'}</span>
                                       {' · '}
                                       {ev?.title ?? 'Unknown program'}
                                     </span>
@@ -2713,7 +2713,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPrintOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#F4A629]/45 px-4 py-2.5 text-xs font-bold text-[#F4A629] transition hover:bg-[#F4A629]/10 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#F5A21F]/45 px-4 py-2.5 text-xs font-bold text-[#2B388E] transition hover:bg-[#F5A21F]/10 cursor-pointer"
               >
                 <FileDown className="h-3.5 w-3.5" /> Print forms
               </button>
@@ -2723,7 +2723,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                 className={cn(
                   'inline-flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition cursor-pointer',
                   light
-                    ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5'
+                    ? 'border-[#231F20]/15 hover:bg-[#231F20]/5'
                     : 'border-white/15 hover:bg-white/5',
                 )}
               >
@@ -2732,7 +2732,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={exportCollegeWisePdf}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-4 py-2.5 text-xs font-extrabold text-[#231F20] transition hover:brightness-105 cursor-pointer"
               >
                 <FileDown className="h-3.5 w-3.5" /> Export PDF
               </button>
@@ -2741,7 +2741,7 @@ export const AdminRegistrationsPage: React.FC = () => {
 
           {collegeRows.length === 0 ? (
             <div className={cn(softCard, 'flex flex-col items-center gap-2 px-4 py-10 text-center')}>
-              <Users className="h-6 w-6 text-[#F4A629]" />
+              <Users className="h-6 w-6 text-[#2B388E]" />
               <p className="text-sm font-bold">No colleges match this view</p>
               <p className="max-w-xs text-xs leading-relaxed opacity-65">
                 Clear the search or pick a different gateway to see the full list.
@@ -2759,7 +2759,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                          <span className="rounded-lg bg-[#F5A21F]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                             {row.college.code}
                           </span>
                           <span className="text-[10px] font-semibold opacity-55">
@@ -2795,12 +2795,12 @@ export const AdminRegistrationsPage: React.FC = () => {
                               key={reg.id}
                               className={cn(
                                 'rounded-xl border p-2.5',
-                                light ? 'border-[#0D0D0D]/10 bg-slate-50' : 'border-white/10 bg-white/[0.03]',
+                                light ? 'border-[#231F20]/10 bg-[#F2F4F9]' : 'border-white/10 bg-white/[0.03]',
                               )}
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                  <span className="font-mono text-[11px] font-bold text-[#F4A629]">
+                                  <span className="font-mono text-[11px] font-bold text-[#2B388E]">
                                     {ev?.code ?? 'PROG'}
                                   </span>
                                   <span className="text-xs font-semibold">{ev?.title ?? 'Unknown event'}</span>
@@ -2818,7 +2818,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => openEdit(reg)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[#F4A629]/40 px-2 py-1 text-[10px] font-semibold text-[#F4A629] cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#F5A21F]/40 px-2 py-1 text-[10px] font-semibold text-[#2B388E] cursor-pointer"
                                     aria-label={`Edit registration ${reg.codeLetter}`}
                                   >
                                     <Pencil className="h-3 w-3" /> Edit
@@ -2826,7 +2826,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => setPendingDeleteReg({ id: reg.id, label: `${ev?.code ?? 'Entry'} ${ev?.title ?? ''}${codeSuffix(reg.codeLetter)}` })}
-                                    className="rounded-lg p-1 text-[#FF6B4A] transition hover:bg-[#FF6B4A]/10 cursor-pointer"
+                                    className="rounded-lg p-1 text-[#C13C1B] transition hover:bg-[#EF4E26]/10 cursor-pointer"
                                     aria-label="Delete registration"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
@@ -2838,11 +2838,11 @@ export const AdminRegistrationsPage: React.FC = () => {
                                   regParticipants.map((p) => (
                                     <span
                                       key={p!.id}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-[#F4A629]/25 bg-[#F4A629]/10 px-1.5 py-0.5 text-[11px]"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-[#F5A21F]/25 bg-[#F5A21F]/10 px-1.5 py-0.5 text-[11px]"
                                     >
                                       <PersonBadge person={participants.find((x) => x.id === p!.id)} fallbackName={p!.fullName} />
                                       <span className="font-semibold">{p!.fullName}</span>
-                                      <span className="font-mono text-[10px] text-[#F4A629]">{p!.chestNumber}</span>
+                                      <span className="font-mono text-[10px] text-[#2B388E]">{p!.chestNumber}</span>
                                     </span>
                                   ))
                                 ) : (
@@ -2883,13 +2883,13 @@ export const AdminRegistrationsPage: React.FC = () => {
                 key={reg.id}
                 className={cn(
                   'rounded-2xl border p-5 flex flex-wrap items-start justify-between gap-4',
-                  light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#131216] border-white/[0.08]'
+                  light ? 'bg-white border-[#231F20]/12' : 'bg-[#131216] border-white/[0.08]'
                 )}
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-[#F4A629]">{codeLabel(reg.codeLetter)}</span>
-                    <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">{gw}</span>
+                    <span className="font-mono text-xs text-[#2B388E]">{codeLabel(reg.codeLetter)}</span>
+                    <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#4A4A52]">{gw}</span>
                     <StatusBadge label={reg.status} variant={reg.status === 'approved' ? 'green' : reg.status === 'rejected' ? 'danger' : 'gold'} />
                   </div>
                   <p className="font-heading font-semibold text-base">
@@ -2903,10 +2903,10 @@ export const AdminRegistrationsPage: React.FC = () => {
                       regParticipants.map((p) => (
                         <span
                           key={p!.id}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4A629]/10 border border-[#F4A629]/25 px-2.5 py-1 text-xs"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5A21F]/10 border border-[#F5A21F]/25 px-2.5 py-1 text-xs"
                         >
                           <span className="font-semibold">{p!.fullName}</span>
-                          <span className="font-mono text-[11px] text-[#F4A629]">({p!.chestNumber})</span>
+                          <span className="font-mono text-[11px] text-[#2B388E]">({p!.chestNumber})</span>
                         </span>
                       ))
                     ) : (
@@ -2920,7 +2920,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openEdit(reg)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#F4A629]/40 text-[#F4A629] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#F5A21F]/40 text-[#2B388E] px-3 py-1.5 text-xs font-semibold cursor-pointer"
                     aria-label={`Edit registration ${reg.codeLetter}`}
                   >
                     <Pencil className="w-3.5 h-3.5" /> Edit
@@ -2928,7 +2928,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPendingDeleteReg({ id: reg.id, label: `${ev?.code ?? 'Entry'} ${ev?.title ?? ''}${codeSuffix(reg.codeLetter)}` })}
-                    className="rounded-xl bg-white/5 hover:bg-rose-500/20 text-rose-400 px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="rounded-xl bg-white/5 hover:bg-[#EF4E26]/20 text-[#C13C1B] px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                     aria-label="Delete registration"
                   >
                     <Trash2 className="w-3.5 h-3.5" /> Delete
@@ -2945,7 +2945,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           <div
             className={cn(
               'w-full max-w-md space-y-3 rounded-2xl border p-5',
-              light ? 'border-[#0D0D0D]/12 bg-white' : 'border-white/10 bg-[#131216]',
+              light ? 'border-[#231F20]/12 bg-white' : 'border-white/10 bg-[#131216]',
             )}
           >
             <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Renumber code letters</p>
@@ -2960,7 +2960,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               {codeRenumber.blocks.map((block) => (
                 <div
                   key={block.gateway}
-                  className={cn('rounded-xl border px-3 py-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}
+                  className={cn('rounded-xl border px-3 py-2', light ? 'border-[#231F20]/10' : 'border-white/10')}
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="text-xs font-bold">{block.gateway}</p>
@@ -2983,7 +2983,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               ].map((box) => (
                 <div
                   key={box.label}
-                  className={cn('rounded-xl border p-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}
+                  className={cn('rounded-xl border p-2', light ? 'border-[#231F20]/10' : 'border-white/10')}
                 >
                   <p className="text-[9px] font-black uppercase tracking-[0.14em] opacity-55">{box.label}</p>
                   <p className="mt-0.5 font-heading text-lg font-extrabold">{box.value}</p>
@@ -2991,7 +2991,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               ))}
             </div>
 
-            <p className="rounded-xl border border-[#F4A629]/45 bg-[#F4A629]/10 px-3 py-2 text-[11px] leading-relaxed text-[#F4A629]">
+            <p className="rounded-xl border border-[#F5A21F]/45 bg-[#F5A21F]/10 px-3 py-2 text-[11px] leading-relaxed text-[#2B388E]">
               {codeRenumber.total === 0
                 ? 'There are no students to number yet. Nothing will change.'
                 : `${codeRenumber.total} student${codeRenumber.total === 1 ? '' : 's'} will be renumbered ${codeRenumber.blocks[0]?.from ?? ''} to ${codeRenumber.blocks[codeRenumber.blocks.length - 1]?.to ?? ''}. ${codeRenumber.existing} old letter${codeRenumber.existing === 1 ? '' : 's'} will be cleared first. Entries and scores follow their student, and the whole fest is saved in one write, so the row is never half-numbered.`}
@@ -3003,7 +3003,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                 onClick={() => setAssignLettersOpen(false)}
                 className={cn(
                   'rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer',
-                  light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                  light ? 'border-[#231F20]/15 hover:bg-[#231F20]/5' : 'border-white/15 hover:bg-white/5',
                 )}
               >
                 Cancel
@@ -3021,7 +3021,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                           .join(', ')}${result.cleared > 0 ? ` · ${result.cleared} old letter${result.cleared === 1 ? '' : 's'} cleared` : ''}`,
                   )
                 }}
-                className="rounded-xl bg-[#F4A629] px-3.5 py-2 text-xs font-extrabold text-[#0D0D0D] cursor-pointer hover:brightness-105"
+                className="rounded-xl bg-[#F5A21F] px-3.5 py-2 text-xs font-extrabold text-[#231F20] cursor-pointer hover:brightness-105"
               >
                 Renumber everyone
               </button>
@@ -3096,7 +3096,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               type="button"
               onClick={exportPrintForms}
               disabled={printBusy}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer disabled:opacity-50 sm:w-auto"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-5 py-3 text-sm font-extrabold text-[#231F20] transition hover:brightness-105 cursor-pointer disabled:opacity-50 sm:w-auto"
             >
               <FileDown className="h-4 w-4" /> {printBusy ? 'Building PDF...' : 'Download PDF'}
             </button>
@@ -3115,9 +3115,9 @@ export const AdminRegistrationsPage: React.FC = () => {
                   className={cn(
                     'rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer',
                     printGateway === gateway
-                      ? 'bg-[#F4A629] text-[#0D0D0D] shadow'
+                      ? 'bg-[#F5A21F] text-[#231F20] shadow'
                       : light
-                        ? 'border border-[#0D0D0D]/12 text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                        ? 'border border-[#231F20]/12 text-[#231F20]/70 hover:bg-[#231F20]/5'
                         : 'border border-white/15 text-[#F5F2EA]/70 hover:bg-white/5',
                   )}
                 >
@@ -3173,7 +3173,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                 className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
               >
                 {events.map((ev) => (
-                  <option key={ev.id} value={ev.id} className="text-black">
+                  <option key={ev.id} value={ev.id} className="text-[#231F20]">
                     {ev.code} — {ev.title} ({ev.ageCategories.join('/')})
                   </option>
                 ))}
@@ -3197,7 +3197,7 @@ export const AdminRegistrationsPage: React.FC = () => {
                       onClick={() => toggleEditParticipant(p.id)}
                       className={cn(
                         'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs cursor-pointer',
-                        selected ? 'border border-[#F4A629]/40 text-[#F4A629]' : 'hover:bg-current/5',
+                        selected ? 'border border-[#F5A21F]/40 text-[#2B388E]' : 'hover:bg-current/5',
                       )}
                     >
                       <span className="min-w-0 truncate">
@@ -3218,11 +3218,11 @@ export const AdminRegistrationsPage: React.FC = () => {
                   onChange={(e) => setEditCaptainId(e.target.value)}
                   className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
                 >
-                  <option value="" className="text-black">No captain</option>
+                  <option value="" className="text-[#231F20]">No captain</option>
                   {editParticipantIds.map((pid) => {
                     const p = participants.find((x) => x.id === pid)
                     return (
-                      <option key={pid} value={pid} className="text-black">
+                      <option key={pid} value={pid} className="text-[#231F20]">
                         {p?.fullName ?? pid}
                       </option>
                     )
@@ -3253,7 +3253,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               </div>
             )}
 
-            {editError && <p className="text-xs font-semibold text-rose-400">{editError}</p>}
+            {editError && <p className="text-xs font-semibold text-[#C13C1B]">{editError}</p>}
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
               <button
@@ -3266,7 +3266,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={saveEdit}
-                className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Save changes
               </button>

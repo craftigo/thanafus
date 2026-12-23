@@ -56,7 +56,7 @@ const JudgeCommandCenter: React.FC = () => {
 
   const event = events.find((e) => e.id === selectedEventId) ?? filteredEvents[0] ?? events[0]
   if (!event) {
-    return <div className="p-8 text-sm text-slate-400">No programs loaded yet.</div>
+    return <div className="p-8 text-sm text-[#5C5B63]">No programs loaded yet.</div>
   }
 
   const resolveRegGateway = (r: (typeof registrations)[number]) =>
@@ -135,17 +135,17 @@ const JudgeCommandCenter: React.FC = () => {
       >
         <div className="p-4 border-b border-white/10 space-y-3">
           <div className="flex items-center justify-between">
-            <Link to="/" className="inline-flex items-center gap-2 text-xs font-bold text-slate-300 hover:text-white">
+            <Link to="/" className="inline-flex items-center gap-2 text-xs font-bold text-[#4A4A52] hover:text-white">
               <ArrowLeft className="w-4 h-4" />
               <div>
                 <div className="text-[11px] font-black tracking-wider text-white">THANAFUS 7.0</div>
-                <div className="text-[9px] uppercase tracking-widest text-[#38BDF8]">Judge Command Center</div>
+                <div className="text-[9px] uppercase tracking-widest text-[#2B388E]">Judge Command Center</div>
               </div>
             </Link>
           </div>
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#38BDF8] block">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[#2B388E] block">
               Select Gateway
             </label>
             <CustomSelect
@@ -161,19 +161,19 @@ const JudgeCommandCenter: React.FC = () => {
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#5C5B63]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search programs..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[#1D9FD8]"
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-xs text-white placeholder:text-[#5C5B63] outline-none focus:border-[#2B388E]"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[9px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              <label className="text-[9px] font-bold uppercase tracking-wider text-[#5C5B63] block mb-1">
                 Category
               </label>
               <CustomSelect
@@ -188,7 +188,7 @@ const JudgeCommandCenter: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-[9px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Type</label>
+              <label className="text-[9px] font-bold uppercase tracking-wider text-[#5C5B63] block mb-1">Type</label>
               <CustomSelect
                 value={typeFilter}
                 onChange={(v) => setTypeFilter(v as typeof typeFilter)}
@@ -222,9 +222,9 @@ const JudgeCommandCenter: React.FC = () => {
                 className={cn(
                   'w-full text-left px-4 py-3 transition-all cursor-pointer',
                   active
-                    ? 'bg-[#C9A7F5]/14 border-l-2 border-[#C9A7F5]'
+                    ? 'bg-[#2B388E]/14 border-l-2 border-[#2B388E]'
                     : light
-                      ? 'hover:bg-[#e5e2dc]/80'
+                      ? 'hover:bg-[#EEF0F6]/80'
                       : 'hover:bg-white/[0.03]'
                 )}
               >
@@ -234,14 +234,14 @@ const JudgeCommandCenter: React.FC = () => {
                     className={cn(
                       'px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0',
                       ev.resultsPublished
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-[#F5A623]/15 text-[#F5A623] border border-[#F5A623]/30'
+                        ? 'bg-[#2B388E]/20 text-[#2B388E] border border-[#2B388E]/30'
+                        : 'bg-[#F5A21F]/15 text-[#2B388E] border border-[#F5A21F]/30'
                     )}
                   >
                     {ev.resultsPublished ? 'Published' : ev.status}
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-400 mt-1">
+                <div className="text-[10px] text-[#5C5B63] mt-1">
                   {ev.code} • {ev.ageCategories.join(', ')} • {ev.stageType === 'stage' ? 'Stage' : 'Off-Stage'} •{' '}
                   {count} entries
                 </div>
@@ -268,22 +268,22 @@ const JudgeCommandCenter: React.FC = () => {
               <h1 className="font-heading text-xl sm:text-2xl font-black uppercase tracking-tight text-white">
                 {event.title}
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#1E2A78] text-[#38BDF8] text-[10px] font-extrabold uppercase">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#1E2A78] text-[#2B388E] text-[10px] font-extrabold uppercase">
                 {event.participationType}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#F5A623]/20 text-[#F5A623] text-[10px] font-extrabold">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#F5A21F]/20 text-[#2B388E] text-[10px] font-extrabold">
                 {entries.length} Entries
               </span>
               <span
                 className={cn(
                   'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase',
-                  event.resultsPublished ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'
+                  event.resultsPublished ? 'bg-[#2B388E]/20 text-[#2B388E]' : 'bg-white/10 text-[#4A4A52]'
                 )}
               >
                 {event.resultsPublished ? 'Published' : event.status}
               </span>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#5C5B63]">
               Code: {event.code} | Category Level: {event.ageCategories.join(', ')} | Venue:{' '}
               {venue?.name ?? 'Main Stage'} | Duration: {event.timeSlot}
             </p>
@@ -291,7 +291,7 @@ const JudgeCommandCenter: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2">
             {isLocked ? (
-              <span className="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5">
+              <span className="px-4 py-2 rounded-xl bg-[#2B388E]/15 border border-[#2B388E]/35 text-[#2B388E] text-xs font-bold inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" /> Published &amp; live! Read-only for judges.
               </span>
             ) : (
@@ -300,7 +300,7 @@ const JudgeCommandCenter: React.FC = () => {
                   type="button"
                   disabled={entries.length === 0}
                   onClick={handleSaveAll}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40"
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1E2A78] to-[#2B388E] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40"
                 >
                   <Save className="w-3.5 h-3.5" /> Save Scores
                 </button>
@@ -308,7 +308,7 @@ const JudgeCommandCenter: React.FC = () => {
                   type="button"
                   disabled={entries.length === 0}
                   onClick={() => lockEventScores(event.id)}
-                  className="px-4 py-2 rounded-xl bg-[#E85432] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40"
+                  className="px-4 py-2 rounded-xl bg-[#EF4E26] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40"
                 >
                   <Lock className="w-3.5 h-3.5" /> Lock Event
                 </button>
@@ -321,11 +321,11 @@ const JudgeCommandCenter: React.FC = () => {
         <div
           className={cn(
             'rounded-2xl border p-4 grid grid-cols-1 sm:grid-cols-2 gap-3',
-            light ? 'bg-white border-slate-200' : 'bg-[#111015] border-[#F4A629]/25'
+            light ? 'bg-white border-[#DCDEE7]' : 'bg-[#231F20] border-[#F5A21F]/25'
           )}
         >
           <div className="space-y-1">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#F4A629] flex items-center gap-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[#2B388E] flex items-center gap-1.5">
               <User className="w-3 h-3" />
               <span>Judge Name ({event.code})</span>
             </label>
@@ -337,11 +337,11 @@ const JudgeCommandCenter: React.FC = () => {
                 setJudgeNameByEvent((prev) => ({ ...prev, [event.id]: e.target.value }))
               }
               placeholder="Type Judge Name..."
-              className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-semibold text-white placeholder:text-slate-400 outline-none focus:border-[#F4A629] disabled:opacity-50"
+              className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-semibold text-white placeholder:text-[#5C5B63] outline-none focus:border-[#F5A21F] disabled:opacity-50"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#38BDF8] flex items-center gap-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[#2B388E] flex items-center gap-1.5">
               <Phone className="w-3 h-3" />
               <span>Judge Phone Number</span>
             </label>
@@ -353,7 +353,7 @@ const JudgeCommandCenter: React.FC = () => {
                 setJudgePhoneByEvent((prev) => ({ ...prev, [event.id]: e.target.value }))
               }
               placeholder="+91 98765 43210"
-              className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-semibold text-white placeholder:text-slate-400 outline-none focus:border-[#38BDF8] disabled:opacity-50"
+              className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-semibold text-white placeholder:text-[#5C5B63] outline-none focus:border-[#389AC4] disabled:opacity-50"
             />
           </div>
         </div>
@@ -362,19 +362,19 @@ const JudgeCommandCenter: React.FC = () => {
         <div
           className={cn(
             'rounded-2xl border overflow-hidden',
-            light ? 'bg-white border-slate-200' : 'bg-[#0C101D] border-white/10 shadow-xl'
+            light ? 'bg-white border-[#DCDEE7]' : 'bg-[#0C101D] border-white/10 shadow-xl'
           )}
         >
           <div className="px-5 py-3.5 border-b border-white/10 flex items-center gap-2.5">
             <h2 className="text-sm font-bold text-white">Participants Scoring Sheet</h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#1D9FD8]/20 text-[#38BDF8] text-[10px] font-bold">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#2B388E]/20 text-[#2B388E] text-[10px] font-bold">
               {entries.length} Assigned Entries
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#111015] text-[10px] uppercase tracking-wider text-slate-400 border-b border-white/10">
+              <thead className="bg-[#231F20] text-[10px] uppercase tracking-wider text-[#5C5B63] border-b border-white/10">
                 <tr>
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">Code Letter</th>
@@ -393,18 +393,18 @@ const JudgeCommandCenter: React.FC = () => {
                   const calc = calcPoints(grade, pos)
                   return (
                     <tr key={entry.id} className="hover:bg-white/[0.03] transition">
-                      <td className="px-4 py-3 text-slate-400 font-semibold">{idx + 1}</td>
+                      <td className="px-4 py-3 text-[#5C5B63] font-semibold">{idx + 1}</td>
                       <td className="px-4 py-3">
-                        <span className="inline-flex items-center justify-center min-w-[36px] px-2.5 py-1 rounded-lg bg-[#1E2A78] border border-[#1D9FD8]/40 text-[#38BDF8] font-extrabold">
+                        <span className="inline-flex items-center justify-center min-w-[36px] px-2.5 py-1 rounded-lg bg-[#1E2A78] border border-[#2B388E]/40 text-[#2B388E] font-extrabold">
                           {entry.codeLetter}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded bg-[#F5A623]/15 border border-[#F5A623]/30 text-[#F5A623] font-mono font-bold text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-[#F5A21F]/15 border border-[#F5A21F]/30 text-[#2B388E] font-mono font-bold text-[11px]">
                             {entry.id.toUpperCase()}
                           </span>
-                          <span className="font-bold text-slate-200">
+                          <span className="font-bold text-[#3A3A40]">
                             Anonymous Entry ({entry.participantIds.length} pax)
                           </span>
                         </div>
@@ -438,7 +438,7 @@ const JudgeCommandCenter: React.FC = () => {
                         />
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <span className="inline-flex items-center justify-center min-w-[44px] px-3 py-1 rounded-lg bg-[#111015] border border-[#1D9FD8]/30 font-display font-black text-sm text-[#F5A623]">
+                        <span className="inline-flex items-center justify-center min-w-[44px] px-3 py-1 rounded-lg bg-[#231F20] border border-[#2B388E]/30 font-display font-black text-sm text-[#2B388E]">
                           {calc}
                           {(() => {
                             const saved = scores.find((sc) => sc.eventId === event.id && sc.registrationId === entry.id)
@@ -447,7 +447,7 @@ const JudgeCommandCenter: React.FC = () => {
                             return (
                               <span
                                 title={pending.message}
-                                className="mt-1 block rounded-md bg-[#E45231]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#FF6B4A]"
+                                className="mt-1 block rounded-md bg-[#EF4E26]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#C13C1B]"
                               >
                                 Not saved yet
                               </span>
@@ -460,7 +460,7 @@ const JudgeCommandCenter: React.FC = () => {
                 })}
                 {entries.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                    <td colSpan={6} className="px-4 py-10 text-center text-[#5C5B63]">
                       No participants registered for <strong>{event.title}</strong> yet. Entries added by Team Leaders will appear here by Code Letter.
                     </td>
                   </tr>
@@ -474,11 +474,11 @@ const JudgeCommandCenter: React.FC = () => {
         <div
           className={cn(
             'rounded-2xl border p-5 space-y-3',
-            light ? 'bg-white border-slate-200' : 'bg-[#0C101D] border-white/10 shadow-xl'
+            light ? 'bg-white border-[#DCDEE7]' : 'bg-[#0C101D] border-white/10 shadow-xl'
           )}
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-[#38BDF8] flex items-center gap-2">
+            <h3 className="text-xs font-extrabold text-[#2B388E] flex items-center gap-2">
               <MessageSquare className="w-4 h-4" /> Judge Feedback &amp; Performance Remarks
             </h3>
             <button
@@ -497,7 +497,7 @@ const JudgeCommandCenter: React.FC = () => {
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}
             placeholder="Provide constructive feedback, notes on tajweed, rhythm, expression, or evaluation remarks..."
-            className="w-full rounded-xl bg-[#111015] border border-white/10 p-3 text-xs text-white placeholder:text-slate-500 outline-none focus:border-[#1D9FD8]"
+            className="w-full rounded-xl bg-[#231F20] border border-white/10 p-3 text-xs text-white placeholder:text-[#6B6A73] outline-none focus:border-[#2B388E]"
           />
         </div>
       </div>
@@ -521,7 +521,7 @@ export const JudgeHistoryPage: React.FC = () => {
     <div className="space-y-6">
       <h1 className="font-heading text-2xl font-extrabold">Scoring History</h1>
       {scores.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-[#0C101D] p-8 text-center text-xs text-slate-400">
+        <div className="rounded-2xl border border-white/10 bg-[#0C101D] p-8 text-center text-xs text-[#5C5B63]">
           No scores submitted yet.
         </div>
       ) : (
@@ -533,7 +533,7 @@ export const JudgeHistoryPage: React.FC = () => {
                 key={s.id}
                 className={cn(
                   'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3',
-                  light ? 'bg-white border-slate-200' : 'bg-[#0C101D] border-white/10'
+                  light ? 'bg-white border-[#DCDEE7]' : 'bg-[#0C101D] border-white/10'
                 )}
               >
                 <div>
@@ -542,16 +542,16 @@ export const JudgeHistoryPage: React.FC = () => {
                   </p>
                   <p className="text-xs opacity-65">Updated {s.updatedAt}</p>
                 </div>
-                <span className="font-display font-extrabold text-lg text-[#F5A623]">{s.totalScore} pts</span>
+                <span className="font-display font-extrabold text-lg text-[#2B388E]">{s.totalScore} pts</span>
                 {(() => {
                   const pending = pendingScores.find((p) => p.id === s.id)
                   if (!pending) return null
                   return (
-                    <div className="w-full rounded-xl border border-[#E45231]/45 bg-[#E45231]/12 px-3 py-2 space-y-1.5">
-                      <p className="text-[10px] font-black uppercase tracking-wide text-[#FF6B4A]">
+                    <div className="w-full rounded-xl border border-[#EF4E26]/45 bg-[#EF4E26]/12 px-3 py-2 space-y-1.5">
+                      <p className="text-[10px] font-black uppercase tracking-wide text-[#C13C1B]">
                         Not saved to the shared database yet
                       </p>
-                      <p className="text-[11px] leading-relaxed text-[#FF6B4A]/90">{pending.message}</p>
+                      <p className="text-[11px] leading-relaxed text-[#C13C1B]/90">{pending.message}</p>
                       <button
                         type="button"
                         disabled={retryingId === s.id}
@@ -560,7 +560,7 @@ export const JudgeHistoryPage: React.FC = () => {
                           await saveScoreNow(s.id)
                           setRetryingId(null)
                         }}
-                        className="rounded-lg border border-[#E45231]/50 bg-[#E45231]/20 px-2.5 py-1 text-[11px] font-bold text-[#FF6B4A] disabled:opacity-60 cursor-pointer"
+                        className="rounded-lg border border-[#EF4E26]/50 bg-[#EF4E26]/20 px-2.5 py-1 text-[11px] font-bold text-[#C13C1B] disabled:opacity-60 cursor-pointer"
                       >
                         {retryingId === s.id ? 'Saving...' : 'Retry save'}
                       </button>

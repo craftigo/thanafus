@@ -41,13 +41,13 @@ const CATEGORIES: CommitteeMemberCategory[] = [
 ]
 
 const ACCENT_OPTIONS = [
-  { label: 'Default Blue (#026DC8)', value: '#026DC8' },
+  { label: 'Default Blue (#2B388E)', value: '#2B388E' },
   { label: 'Crimson Red (#E11D48)', value: '#E11D48' },
-  { label: 'Sky Cyan (#25A6CD)', value: '#25A6CD' },
-  { label: 'Royal Lavender (#C9A7F5)', value: '#C9A7F5' },
-  { label: 'Butter Gold (#F4A629)', value: '#F4A629' },
-  { label: 'Mint Green (#34D399)', value: '#34D399' },
-  { label: 'Coral Orange (#E45231)', value: '#E45231' },
+  { label: 'Sky Cyan (#389AC4)', value: '#389AC4' },
+  { label: 'Royal Lavender (#2B388E)', value: '#2B388E' },
+  { label: 'Butter Gold (#F5A21F)', value: '#F5A21F' },
+  { label: 'Mint Green (#2B388E)', value: '#2B388E' },
+  { label: 'Coral Orange (#EF4E26)', value: '#EF4E26' },
 ]
 
 function emptyDraft(): Omit<CommitteeMember, 'id' | 'createdAt' | 'slug'> {
@@ -57,7 +57,7 @@ function emptyDraft(): Omit<CommitteeMember, 'id' | 'createdAt' | 'slug'> {
     category: 'Advisors',
     displayOrder: 0,
     photoUrl: '',
-    accentColor: '#026DC8',
+    accentColor: '#2B388E',
     isPublic: true,
     socials: {
       instagram: { value: '', isPublic: true },
@@ -189,7 +189,7 @@ export const AdminCommitteesPage: React.FC = () => {
       category: member.category,
       displayOrder: member.displayOrder,
       photoUrl: member.photoUrl || '',
-      accentColor: member.accentColor || '#026DC8',
+      accentColor: member.accentColor || '#2B388E',
       isPublic: member.isPublic,
       socials: {
         instagram: { ...member.socials.instagram },
@@ -368,8 +368,8 @@ export const AdminCommitteesPage: React.FC = () => {
   const inputClass = cn(
     'w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition',
     light
-      ? 'bg-[#EAE6DE] border-[#D5CFC2] text-[#1D1B18] placeholder:text-[#6B675E] focus:border-[#026DC8]'
-      : 'bg-[#1D1C23] border-white/12 text-white placeholder:text-white/35 focus:border-[#38BDF8]',
+      ? 'bg-[#F2F4F9] border-[#DCDEE7] text-[#1D1B18] placeholder:text-[#6B6A73] focus:border-[#2B388E]'
+      : 'bg-[#1D1C23] border-white/12 text-white placeholder:text-white/35 focus:border-[#389AC4]',
   )
 
   return (
@@ -388,7 +388,7 @@ export const AdminCommitteesPage: React.FC = () => {
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div className="flex items-center gap-2.5">
-            <Users className="w-5 h-5 text-[#F4A629]" />
+            <Users className="w-5 h-5 text-[#2B388E]" />
             <h1 className="font-heading text-xl sm:text-2xl font-bold">Committee Manager</h1>
           </div>
         </div>
@@ -400,9 +400,9 @@ export const AdminCommitteesPage: React.FC = () => {
             className={cn(
               'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer',
               showTickets
-                ? 'bg-[#C9A7F5] text-[#14151C] border-transparent'
+                ? 'bg-[#2B388E] text-[#14151C] border-transparent'
                 : light
-                  ? 'bg-[#EAE6DE] border-[#D5CFC2] text-[#1D1B18]'
+                  ? 'bg-[#F2F4F9] border-[#DCDEE7] text-[#1D1B18]'
                   : 'bg-white/[0.04] border-white/12 text-white/80 hover:bg-white/10',
             )}
           >
@@ -414,7 +414,7 @@ export const AdminCommitteesPage: React.FC = () => {
             <button
               type="button"
               onClick={handleCloseForm}
-              className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#121318] px-4 py-2 text-xs font-extrabold transition cursor-pointer"
+              className="rounded-xl bg-[#F5A21F] hover:brightness-110 text-[#231F20] px-4 py-2 text-xs font-extrabold transition cursor-pointer"
             >
               Cancel
             </button>
@@ -422,7 +422,7 @@ export const AdminCommitteesPage: React.FC = () => {
             <button
               type="button"
               onClick={openAddForm}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F4A629] hover:brightness-110 text-[#121318] px-4 py-2 text-xs font-extrabold transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5A21F] hover:brightness-110 text-[#231F20] px-4 py-2 text-xs font-extrabold transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Add Member
@@ -447,7 +447,7 @@ export const AdminCommitteesPage: React.FC = () => {
           type="button"
           onClick={() => void handleDownloadAllZip()}
           disabled={downloadingZip || committeeMembers.length === 0}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B74DE] hover:bg-[#1684f2] text-white px-5 py-2.5 text-xs font-bold transition cursor-pointer disabled:opacity-50 shrink-0"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2B388E] hover:bg-[#2B388E] text-white px-5 py-2.5 text-xs font-bold transition cursor-pointer disabled:opacity-50 shrink-0"
         >
           <Download className="w-4 h-4" />
           {downloadingZip ? 'Generating ZIP...' : 'Download All QR Codes (ZIP)'}
@@ -459,7 +459,7 @@ export const AdminCommitteesPage: React.FC = () => {
         <div className={cn(surface, 'p-5 space-y-3')}>
           <div className="flex items-center justify-between">
             <h2 className="font-heading font-bold text-sm flex items-center gap-2">
-              <Ticket className="w-4 h-4 text-[#C9A7F5]" />
+              <Ticket className="w-4 h-4 text-[#2B388E]" />
               Helpdesk &amp; Support Tickets
             </h2>
             <button
@@ -479,7 +479,7 @@ export const AdminCommitteesPage: React.FC = () => {
                   key={t.id}
                   className={cn(
                     'rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3',
-                    light ? 'border-[#D5CFC2] bg-[#EAE6DE]/60' : 'border-white/10 bg-white/[0.02]',
+                    light ? 'border-[#DCDEE7] bg-[#F2F4F9]/60' : 'border-white/10 bg-white/[0.02]',
                   )}
                 >
                   <div>
@@ -494,7 +494,7 @@ export const AdminCommitteesPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => resolveTicket(t.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#7FE5A8] text-[#14151C] px-3 py-1.5 text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#2B388E] text-[#14151C] px-3 py-1.5 text-xs font-bold cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Mark Resolved
                     </button>
@@ -510,7 +510,7 @@ export const AdminCommitteesPage: React.FC = () => {
       {formOpen && (
         <form onSubmit={handleSave} className={cn(surface, 'p-5 sm:p-6 space-y-6')}>
           <div className="flex items-center gap-2 font-heading font-bold text-base">
-            <Plus className="w-4 h-4 text-[#F4A629]" />
+            <Plus className="w-4 h-4 text-[#2B388E]" />
             {editingId ? 'Edit Committee Member' : 'Add New Committee Member'}
           </div>
 
@@ -551,7 +551,7 @@ export const AdminCommitteesPage: React.FC = () => {
                   className={inputClass}
                 >
                   {CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat} className="text-black">
+                    <option key={cat} value={cat} className="text-[#231F20]">
                       {cat}
                     </option>
                   ))}
@@ -591,9 +591,9 @@ export const AdminCommitteesPage: React.FC = () => {
                 className={cn(
                   'flex-1 min-h-[240px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-4 cursor-pointer transition relative overflow-hidden',
                   dragActive
-                    ? 'border-[#38BDF8] bg-[#38BDF8]/10'
+                    ? 'border-[#389AC4] bg-[#389AC4]/10'
                     : light
-                      ? 'border-[#C8C2B5] bg-[#EAE6DE]/60 hover:border-[#026DC8]'
+                      ? 'border-[#D2D5E0] bg-[#F2F4F9]/60 hover:border-[#2B388E]'
                       : 'border-white/15 bg-[#1C1B22] hover:border-white/35',
                 )}
               >
@@ -612,7 +612,7 @@ export const AdminCommitteesPage: React.FC = () => {
                           e.stopPropagation()
                           setDraft((p) => ({ ...p, photoUrl: '' }))
                         }}
-                        className="text-[11px] font-semibold text-rose-400 hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-[#C13C1B] hover:underline cursor-pointer"
                       >
                         Remove
                       </button>
@@ -637,7 +637,7 @@ export const AdminCommitteesPage: React.FC = () => {
           </div>
 
           {/* Social & Contact Rows */}
-          <div className={cn('rounded-2xl border p-4 sm:p-5 space-y-4', light ? 'border-[#D5CFC2] bg-[#EAE6DE]/40' : 'border-white/10 bg-black/20')}>
+          <div className={cn('rounded-2xl border p-4 sm:p-5 space-y-4', light ? 'border-[#DCDEE7] bg-[#F2F4F9]/40' : 'border-white/10 bg-black/20')}>
             <div>
               <h3 className="text-sm font-bold">Social &amp; Contact Rows</h3>
               <p className="text-[11px] opacity-55 mt-0.5">
@@ -660,7 +660,7 @@ export const AdminCommitteesPage: React.FC = () => {
                   key={item.key}
                   className={cn(
                     'rounded-xl border p-3.5 space-y-2.5',
-                    light ? 'border-[#D5CFC2] bg-[#F3F1EC]' : 'border-white/10 bg-[#1C1B22]',
+                    light ? 'border-[#DCDEE7] bg-[#FFFFFF]' : 'border-white/10 bg-[#1C1B22]',
                   )}
                 >
                   <label className="block text-[11px] font-bold tracking-wider opacity-75">
@@ -678,7 +678,7 @@ export const AdminCommitteesPage: React.FC = () => {
                       type="checkbox"
                       checked={draft.socials[item.key].isPublic}
                       onChange={(e) => updateSocial(item.key, { isPublic: e.target.checked })}
-                      className="rounded accent-[#0B74DE] w-3.5 h-3.5"
+                      className="rounded accent-[#2B388E] w-3.5 h-3.5"
                     />
                     PUBLIC [ON/OFF]
                   </label>
@@ -688,7 +688,7 @@ export const AdminCommitteesPage: React.FC = () => {
           </div>
 
           {/* Custom Editorial Information Fields */}
-          <div className={cn('rounded-2xl border p-4 sm:p-5 space-y-3', light ? 'border-[#D5CFC2] bg-[#EAE6DE]/40' : 'border-white/10 bg-black/20')}>
+          <div className={cn('rounded-2xl border p-4 sm:p-5 space-y-3', light ? 'border-[#DCDEE7] bg-[#F2F4F9]/40' : 'border-white/10 bg-black/20')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold">Custom Editorial Information Fields</h3>
@@ -701,7 +701,7 @@ export const AdminCommitteesPage: React.FC = () => {
                 onClick={addCustomField}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition',
-                  light ? 'border-[#D5CFC2] bg-[#F3F1EC] hover:bg-[#E2DDD2]' : 'border-white/15 bg-white/5 hover:bg-white/10',
+                  light ? 'border-[#DCDEE7] bg-[#FFFFFF] hover:bg-[#E4E7EF]' : 'border-white/15 bg-white/5 hover:bg-white/10',
                 )}
               >
                 <Plus className="w-3.5 h-3.5" /> Add Field
@@ -719,7 +719,7 @@ export const AdminCommitteesPage: React.FC = () => {
                     key={field.id}
                     className={cn(
                       'rounded-xl border p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center',
-                      light ? 'border-[#D5CFC2] bg-[#F3F1EC]' : 'border-white/10 bg-[#1C1B22]',
+                      light ? 'border-[#DCDEE7] bg-[#FFFFFF]' : 'border-white/10 bg-[#1C1B22]',
                     )}
                   >
                     <input
@@ -741,14 +741,14 @@ export const AdminCommitteesPage: React.FC = () => {
                         type="checkbox"
                         checked={field.isPublic}
                         onChange={(e) => updateCustomField(field.id, { isPublic: e.target.checked })}
-                        className="accent-[#0B74DE]"
+                        className="accent-[#2B388E]"
                       />
                       Public
                     </label>
                     <button
                       type="button"
                       onClick={() => removeCustomField(field.id)}
-                      className="sm:col-span-1 justify-self-end text-rose-400 hover:bg-rose-500/10 rounded-lg p-1.5 cursor-pointer"
+                      className="sm:col-span-1 justify-self-end text-[#C13C1B] hover:bg-[#EF4E26]/10 rounded-lg p-1.5 cursor-pointer"
                       aria-label="Remove custom field"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -760,14 +760,14 @@ export const AdminCommitteesPage: React.FC = () => {
           </div>
 
           {/* Public Profile / Accent Color / Live Preview Bar */}
-          <div className={cn('rounded-2xl border p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center', light ? 'border-[#D5CFC2] bg-[#EAE6DE]/40' : 'border-white/10 bg-black/20')}>
+          <div className={cn('rounded-2xl border p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center', light ? 'border-[#DCDEE7] bg-[#F2F4F9]/40' : 'border-white/10 bg-black/20')}>
             <div className="md:col-span-4">
               <label className="inline-flex items-start gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={draft.isPublic}
                   onChange={(e) => setDraft((p) => ({ ...p, isPublic: e.target.checked }))}
-                  className="mt-0.5 rounded accent-[#0B74DE] w-4 h-4"
+                  className="mt-0.5 rounded accent-[#2B388E] w-4 h-4"
                 />
                 <span>
                   <span className="block text-xs font-bold uppercase tracking-wider">
@@ -790,7 +790,7 @@ export const AdminCommitteesPage: React.FC = () => {
                 className={cn(inputClass, 'py-2 text-xs')}
               >
                 {ACCENT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value} className="text-black">
+                  <option key={opt.value} value={opt.value} className="text-[#231F20]">
                     {opt.label}
                   </option>
                 ))}
@@ -804,7 +804,7 @@ export const AdminCommitteesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPreviewMember(draftPreviewMember())}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#0B74DE]/60 bg-[#0B74DE]/10 hover:bg-[#0B74DE]/20 text-[#38BDF8] py-2.5 px-4 text-xs font-bold transition cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#2B388E]/60 bg-[#2B388E]/10 hover:bg-[#2B388E]/20 text-[#2B388E] py-2.5 px-4 text-xs font-bold transition cursor-pointer"
               >
                 <Eye className="w-4 h-4" />
                 Preview Profile
@@ -819,14 +819,14 @@ export const AdminCommitteesPage: React.FC = () => {
               onClick={handleCloseForm}
               className={cn(
                 'rounded-xl px-5 py-2.5 text-xs font-bold transition cursor-pointer',
-                light ? 'bg-[#D8D3C8] text-[#1D1B18] hover:bg-[#CBC5B7]' : 'bg-white/10 text-white hover:bg-white/15',
+                light ? 'bg-[#DCDEE7] text-[#1D1B18] hover:bg-[#D2D5E0]' : 'bg-white/10 text-white hover:bg-white/15',
               )}
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F4A629] hover:brightness-110 text-[#121318] px-5 py-2.5 text-xs font-extrabold transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5A21F] hover:brightness-110 text-[#231F20] px-5 py-2.5 text-xs font-extrabold transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               {editingId ? 'Save Changes' : 'Add Member'}
@@ -838,7 +838,7 @@ export const AdminCommitteesPage: React.FC = () => {
       {/* Member Cards Grid (grouped by category) */}
       {groupedMembers.length === 0 ? (
         <div className={cn(surface, 'p-12 text-center space-y-3')}>
-          <div className="w-14 h-14 rounded-2xl bg-[#F4A629]/15 text-[#F4A629] flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 rounded-2xl bg-[#F5A21F]/15 text-[#2B388E] flex items-center justify-center mx-auto">
             <Users className="w-7 h-7" />
           </div>
           <h3 className="font-heading text-lg font-bold">
@@ -853,7 +853,7 @@ export const AdminCommitteesPage: React.FC = () => {
             <button
               type="button"
               onClick={openAddForm}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#F4A629] text-[#121318] px-5 py-2.5 text-xs font-extrabold cursor-pointer"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#F5A21F] text-[#231F20] px-5 py-2.5 text-xs font-extrabold cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Add First Member
@@ -873,13 +873,13 @@ export const AdminCommitteesPage: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {group.members.map((member) => {
-                  const accent = member.accentColor || '#026DC8'
+                  const accent = member.accentColor || '#2B388E'
                   return (
                     <div
                       key={member.id}
                       className={cn(
                         'rounded-2xl overflow-hidden border flex flex-col group transition-transform duration-200 hover:-translate-y-0.5',
-                        light ? 'bg-[#F3F1EC] border-[#D5CFC2] shadow-sm' : 'bg-[#16151A] border-white/10',
+                        light ? 'bg-[#FFFFFF] border-[#DCDEE7] shadow-sm' : 'bg-[#16151A] border-white/10',
                       )}
                     >
                       {/* Portrait Image with Center Hover Edit / Delete */}
@@ -909,7 +909,7 @@ export const AdminCommitteesPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEditForm(member)}
-                            className="w-10 h-10 rounded-full bg-[#0B74DE] hover:bg-[#1987f5] text-white flex items-center justify-center shadow-lg transition hover:scale-110 cursor-pointer"
+                            className="w-10 h-10 rounded-full bg-[#2B388E] hover:bg-[#2B388E] text-white flex items-center justify-center shadow-lg transition hover:scale-110 cursor-pointer"
                             aria-label={`Edit ${member.fullName}`}
                           >
                             <Pencil className="w-4 h-4" />
@@ -917,7 +917,7 @@ export const AdminCommitteesPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleDelete(member)}
-                            className="w-10 h-10 rounded-full bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center shadow-lg transition hover:scale-110 cursor-pointer"
+                            className="w-10 h-10 rounded-full bg-[#EF4E26] hover:bg-[#EF4E26] text-white flex items-center justify-center shadow-lg transition hover:scale-110 cursor-pointer"
                             aria-label={`Delete ${member.fullName}`}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -938,7 +938,7 @@ export const AdminCommitteesPage: React.FC = () => {
                             {member.role}
                           </p>
                           <div className="flex items-center justify-between text-[10px] mt-2">
-                            <span className={cn('font-bold uppercase tracking-wider', member.isPublic ? 'text-[#34D399]' : 'text-amber-400')}>
+                            <span className={cn('font-bold uppercase tracking-wider', member.isPublic ? 'text-[#2B388E]' : 'text-[#B26A0B]')}>
                               {member.isPublic ? 'PUBLIC' : 'PRIVATE'}
                             </span>
                             <span className="opacity-55">Order: {member.displayOrder}</span>
@@ -949,7 +949,7 @@ export const AdminCommitteesPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void handleOpenQr(member)}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white hover:bg-slate-100 text-[#0A0A0C] py-2 text-[11px] font-extrabold uppercase tracking-wide transition cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white hover:bg-[#F2F4F9] text-[#0A0A0C] py-2 text-[11px] font-extrabold uppercase tracking-wide transition cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5" />
                             QR Code
@@ -993,13 +993,13 @@ export const AdminCommitteesPage: React.FC = () => {
               {qrDataUrl ? (
                 <img src={qrDataUrl} alt={`QR code for ${qrMember.fullName}`} className="w-56 h-56" />
               ) : (
-                <div className="w-56 h-56 flex items-center justify-center text-black/50 text-xs">
+                <div className="w-56 h-56 flex items-center justify-center text-[#231F20]/50 text-xs">
                   Generating QR...
                 </div>
               )}
             </div>
 
-            <div className={cn('rounded-xl border px-3 py-2 text-xs break-all', light ? 'bg-[#EAE6DE] border-[#D5CFC2]' : 'bg-white/5 border-white/10')}>
+            <div className={cn('rounded-xl border px-3 py-2 text-xs break-all', light ? 'bg-[#F2F4F9] border-[#DCDEE7]' : 'bg-white/5 border-white/10')}>
               {profileUrl(qrMember)}
             </div>
 
@@ -1007,7 +1007,7 @@ export const AdminCommitteesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDownloadSingleQr}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0B74DE] hover:bg-[#1684f2] text-white py-2.5 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2B388E] hover:bg-[#2B388E] text-white py-2.5 text-xs font-bold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 PNG
@@ -1020,7 +1020,7 @@ export const AdminCommitteesPage: React.FC = () => {
                 }}
                 className={cn(
                   'inline-flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold cursor-pointer',
-                  light ? 'border-[#D5CFC2] bg-[#EAE6DE]' : 'border-white/15 bg-white/5 hover:bg-white/10',
+                  light ? 'border-[#DCDEE7] bg-[#F2F4F9]' : 'border-white/15 bg-white/5 hover:bg-white/10',
                 )}
               >
                 <Copy className="w-3.5 h-3.5" />
@@ -1030,7 +1030,7 @@ export const AdminCommitteesPage: React.FC = () => {
                 to={`/committee/${qrMember.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F4A629] hover:brightness-110 text-[#121318] py-2.5 text-xs font-extrabold"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F5A21F] hover:brightness-110 text-[#231F20] py-2.5 text-xs font-extrabold"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Open

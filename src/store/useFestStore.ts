@@ -736,7 +736,7 @@ const getInitialState = () => ({
   mediaAccessCode: '',
   currentJudgeId: 'jdg-1',
   currentParticipantId: 'part-1',
-  dashboardTheme: 'dark' as const,
+  dashboardTheme: 'light' as const,
   registrationOpen: true,
   registrationDeadline: '2026-12-18',
   participationLimits: DEFAULT_PARTICIPATION_LIMITS,

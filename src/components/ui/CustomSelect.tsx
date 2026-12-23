@@ -98,14 +98,14 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
               width: coords.width,
               zIndex: 9999,
             }}
-            className="max-h-72 overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#1a181f]/98 backdrop-blur-xl shadow-2xl p-1.5"
+            className="max-h-72 overflow-y-auto rounded-2xl border border-[var(--tf-select-border)] bg-[var(--tf-select-bg)] backdrop-blur-xl shadow-2xl p-1.5"
           >
             {groups.map((grp) => {
               const items = options.filter((o) => (o.group || '') === grp)
               return (
                 <div key={grp || 'default'} className="mb-1 last:mb-0">
                   {grp && (
-                    <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--tf-select-muted)]">
                       {grp}
                     </div>
                   )}
@@ -122,18 +122,18 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                         className={cn(
                           'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-left transition cursor-pointer',
                           active
-                            ? 'bg-[#C9A7F5]/20 text-[#f4f3f6] font-semibold'
-                            : 'text-zinc-300 hover:bg-white/[0.06]'
+                            ? 'bg-[var(--tf-select-active)] text-[var(--tf-select-text)] font-semibold'
+                            : 'text-[var(--tf-select-text)] hover:bg-[var(--tf-select-option-hover)]'
                         )}
                       >
                         <span className="truncate">{opt.label}</span>
                         <span className="flex items-center gap-1.5 shrink-0">
                           {opt.badge && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[10px] text-zinc-300">
+                            <span className="px-1.5 py-0.5 rounded-md bg-[var(--tf-select-option-hover)] text-[10px] text-[var(--tf-select-muted)]">
                               {opt.badge}
                             </span>
                           )}
-                          {active && <Check className="w-3.5 h-3.5 text-[#C9A7F5]" />}
+                          {active && <Check className="w-3.5 h-3.5 text-[var(--tf-select-accent)]" />}
                         </span>
                       </button>
                     )
@@ -159,12 +159,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
           setOpen((v) => !v)
         }}
         className={cn(
-          'w-full flex items-center justify-between gap-2 rounded-full border border-white/[0.1] bg-[#1a181f] px-3.5 py-2 text-xs font-medium text-[#f4f3f6] outline-none transition hover:border-[#C9A7F5]/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
-          open && 'border-[#C9A7F5] ring-2 ring-[#C9A7F5]/20'
+          'w-full flex items-center justify-between gap-2 rounded-full border border-[var(--tf-select-border)] bg-[var(--tf-select-bg)] px-3.5 py-2 text-xs font-medium text-[var(--tf-select-text)] outline-none transition hover:border-[var(--tf-select-accent)]/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+          open && 'border-[var(--tf-select-accent)] ring-2 ring-[var(--tf-select-accent)]/20'
         )}
       >
         <span className="truncate text-left">{selected ? selected.label : placeholder}</span>
-        <ChevronDown className={cn('w-3.5 h-3.5 text-zinc-400 shrink-0 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cn('w-3.5 h-3.5 text-[var(--tf-select-muted)] shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
       {menu}
     </div>

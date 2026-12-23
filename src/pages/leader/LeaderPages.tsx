@@ -66,7 +66,7 @@ const LeaderCollegePicker: React.FC<{
   what: string
 }> = ({ light, colleges, currentCollegeId, onPick, what }) => (
   <div className="mx-auto max-w-md space-y-4 py-10 text-center">
-    <Users className="mx-auto h-7 w-7 text-[#F4A629]" />
+    <Users className="mx-auto h-7 w-7 text-[#2B388E]" />
     <div className="space-y-1">
       <h1 className="font-heading text-xl font-extrabold">Choose a college</h1>
       <p className="text-xs leading-relaxed opacity-70">
@@ -87,7 +87,7 @@ const LeaderCollegePicker: React.FC<{
         group: c.district,
       }))}
     />
-    <p className={cn('text-[11px]', light ? 'text-zinc-500' : 'text-zinc-400')}>
+    <p className={cn('text-[11px]', light ? 'text-[#6B6A73]' : 'text-[#5C5B63]')}>
       {colleges.length} colleges in the list
     </p>
   </div>
@@ -159,7 +159,7 @@ export const LeaderDashboardPage: React.FC = () => {
   const gatewayPool = colleges.filter((c) => collegeGateway(c) === myGateway)
 
   const card = cn('rounded-3xl p-5', light ? 'tf-card-light' : 'tf-card-dark')
-  const mutedText = light ? 'text-zinc-500' : 'text-zinc-400'
+  const mutedText = light ? 'text-[#6B6A73]' : 'text-[#5C5B63]'
   const quotaPct = entryQuota > 0 ? Math.min(100, Math.round((myLiveRegs.length / entryQuota) * 100)) : 0
 
   return (
@@ -185,11 +185,11 @@ export const LeaderDashboardPage: React.FC = () => {
             className={cn(
               'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer transition',
               light
-                ? 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'
-                : 'border-white/[0.1] bg-white/[0.04] text-zinc-100 hover:bg-white/[0.08]'
+                ? 'border-[#DCDEE7] bg-white text-zinc-800 hover:bg-[#F2F4F9]'
+                : 'border-white/[0.1] bg-white/[0.04] text-[#2F3038] hover:bg-white/[0.08]'
             )}
           >
-            <KeyRound className="w-3.5 h-3.5 text-[#C9A7F5]" /> Change Password
+            <KeyRound className="w-3.5 h-3.5 text-[#2B388E]" /> Change Password
           </button>
           {!lockedCollegeSession && (
             <LeaderCollegeSwitcher
@@ -233,8 +233,8 @@ export const LeaderDashboardPage: React.FC = () => {
                 className={cn(
                   'w-7 h-7 rounded-lg border flex items-center justify-center transition',
                   light
-                    ? 'border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50'
-                    : 'border-white/[0.08] text-zinc-400 hover:text-white hover:bg-white/[0.06]'
+                    ? 'border-[#DCDEE7] text-[#6B6A73] hover:text-[#231F20] hover:bg-[#F2F4F9]'
+                    : 'border-white/[0.08] text-[#5C5B63] hover:text-white hover:bg-white/[0.06]'
                 )}
               >
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -247,7 +247,7 @@ export const LeaderDashboardPage: React.FC = () => {
               <span
                 className={cn(
                   'px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums',
-                  light ? 'bg-zinc-100 text-zinc-600' : 'bg-white/[0.06] text-zinc-300'
+                  light ? 'bg-zinc-100 text-zinc-600' : 'bg-white/[0.06] text-[#4A4A52]'
                 )}
               >
                 {kpi.badge}
@@ -260,7 +260,7 @@ export const LeaderDashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className={cn(card, 'lg:col-span-5 flex flex-col justify-between gap-5')}>
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C9A7F5]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2B388E]">
               <Sparkles className="w-3.5 h-3.5" /> Contingent Actions
             </span>
             <p className="text-base font-semibold leading-snug">
@@ -278,7 +278,7 @@ export const LeaderDashboardPage: React.FC = () => {
               to="/leader/register"
               className={cn(
                 'rounded-xl border px-4 py-2 text-xs font-semibold transition',
-                light ? 'border-zinc-200 hover:bg-zinc-50' : 'border-white/[0.1] hover:bg-white/[0.05]'
+                light ? 'border-[#DCDEE7] hover:bg-[#F2F4F9]' : 'border-white/[0.1] hover:bg-white/[0.05]'
               )}
             >
               Register Event →
@@ -294,7 +294,7 @@ export const LeaderDashboardPage: React.FC = () => {
                 Max 4 individual &amp; 3 group items per student • 1 entry per college in Hifz
               </p>
             </div>
-            <span className="text-xs font-semibold text-[#C9A7F5] tabular-nums">
+            <span className="text-xs font-semibold text-[#2B388E] tabular-nums">
               {myLiveRegs.length} / {entryQuota}
             </span>
           </div>
@@ -304,7 +304,7 @@ export const LeaderDashboardPage: React.FC = () => {
                 initial={{ width: 0 }}
                 animate={{ width: `${quotaPct}%` }}
                 transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-                className="h-full rounded-full bg-gradient-to-r from-[#C9A7F5] via-[#6CD2F5] to-[#FCE08B]"
+                className="h-full rounded-full bg-gradient-to-r from-[#2B388E] via-[#389AC4] to-[#F5A21F]"
               />
             </div>
             <div className={cn('flex items-center justify-between text-[11px] tabular-nums', mutedText)}>
@@ -401,10 +401,10 @@ export const LeaderDashboardPage: React.FC = () => {
           </div>
 
           {passError && (
-            <p className="text-xs font-semibold text-rose-400">{passError}</p>
+            <p className="text-xs font-semibold text-[#C13C1B]">{passError}</p>
           )}
           {passSuccess && (
-            <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+            <p className="text-xs font-semibold text-[#2B388E] flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" /> Password updated successfully!
             </p>
           )}
@@ -419,7 +419,7 @@ export const LeaderDashboardPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-extrabold cursor-pointer"
+              className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-extrabold cursor-pointer"
             >
               Update Password
             </button>
@@ -511,15 +511,15 @@ export const LeaderParticipantsPage: React.FC = () => {
     )
   })()
 
-  const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]')
+  const softCard = cn('rounded-2xl border', light ? 'bg-[#FFFFFF] border-[#231F20]/10' : 'bg-[#131216] border-white/[0.08]')
   const secondaryButton = cn(
     'inline-flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition cursor-pointer',
-    light ? 'border-[#0D0D0D]/15 text-[#0D0D0D] hover:bg-[#0D0D0D]/5' : 'border-white/15 text-[#F5F2EA] hover:bg-white/5',
+    light ? 'border-[#231F20]/15 text-[#231F20] hover:bg-[#231F20]/5' : 'border-white/15 text-[#F5F2EA] hover:bg-white/5',
   )
   const fieldLabel = 'block text-[10px] font-black uppercase tracking-[0.18em] opacity-60'
   const fieldInput = cn(
     'w-full rounded-2xl border border-current/20 bg-white/[0.04] px-3.5 py-2.5 text-sm transition',
-    'focus:outline-none focus:border-[#F4A629] focus:ring-2 focus:ring-[#F4A629]/25',
+    'focus:outline-none focus:border-[#F5A21F] focus:ring-2 focus:ring-[#F5A21F]/25',
   )
   const helperText = 'text-[11px] leading-relaxed opacity-60'
 
@@ -667,7 +667,7 @@ export const LeaderParticipantsPage: React.FC = () => {
           type="submit"
           form="member-form"
           disabled={!derivedCategory && !editingId}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 sm:w-auto"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-5 py-3 text-sm font-extrabold text-[#231F20] transition hover:brightness-105 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 sm:w-auto"
         >
           Next: Confirm <ArrowRight className="h-4 w-4" />
         </button>
@@ -685,7 +685,7 @@ export const LeaderParticipantsPage: React.FC = () => {
           type="button"
           onClick={commitMember}
           disabled={savingMember}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-5 py-3 text-sm font-extrabold text-[#231F20] transition hover:brightness-105 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
         >
           {savingMember ? (
             <>
@@ -703,7 +703,7 @@ export const LeaderParticipantsPage: React.FC = () => {
   return (
     <div className="max-w-3xl space-y-5">
       <div className="space-y-1">
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Leader Command</p>
+        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#2B388E]">Leader Command</p>
         <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">College Participants Roster</h1>
         <p className="text-xs leading-relaxed opacity-70">
           Adding a participant immediately updates global festival statistics.
@@ -712,7 +712,7 @@ export const LeaderParticipantsPage: React.FC = () => {
 
       <div className={cn(softCard, 'flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between')}>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-lg bg-[#F4A629]/15 px-2 py-1 text-[10px] font-bold text-[#F4A629]">
+          <span className="rounded-lg bg-[#F5A21F]/15 px-2 py-1 text-[10px] font-bold text-[#2B388E]">
             {myRoster.length} {myRoster.length === 1 ? 'member' : 'members'}
           </span>
           <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">{juniorCount} Junior</span>
@@ -746,7 +746,7 @@ export const LeaderParticipantsPage: React.FC = () => {
           <button
             type="button"
             onClick={openNewMember}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer sm:w-auto"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-4 py-2.5 text-xs font-extrabold text-[#231F20] transition hover:brightness-105 cursor-pointer sm:w-auto"
           >
             <Plus className="h-4 w-4" /> Add Member
           </button>
@@ -761,8 +761,8 @@ export const LeaderParticipantsPage: React.FC = () => {
       </div>
 
       {csvPreview.length > 0 && (
-        <div className={cn(softCard, 'space-y-1 border-[#F4A629]/35 p-4 text-xs')}>
-          <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-[#F4A629]">
+        <div className={cn(softCard, 'space-y-1 border-[#F5A21F]/35 p-4 text-xs')}>
+          <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-[#2B388E]">
             <Upload className="h-3.5 w-3.5" /> CSV preview
           </p>
           {csvPreview.map((line, i) => (
@@ -779,7 +779,7 @@ export const LeaderParticipantsPage: React.FC = () => {
 
       {myRoster.length === 0 ? (
         <div className={cn(softCard, 'flex flex-col items-center gap-2 px-4 py-10 text-center')}>
-          <Users className="h-6 w-6 text-[#F4A629]" />
+          <Users className="h-6 w-6 text-[#2B388E]" />
           <p className="text-sm font-bold">No members on the roster yet</p>
           <p className="max-w-xs text-xs leading-relaxed opacity-65">
             Add each member once with their date of birth, CDIC number and a photo. They become selectable in event
@@ -788,7 +788,7 @@ export const LeaderParticipantsPage: React.FC = () => {
           <button
             type="button"
             onClick={openNewMember}
-            className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+            className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-4 py-2.5 text-xs font-extrabold text-[#231F20] transition hover:brightness-105 cursor-pointer"
           >
             <Plus className="h-4 w-4" /> Add the first member
           </button>
@@ -800,18 +800,18 @@ export const LeaderParticipantsPage: React.FC = () => {
               {p.photoUrl ? (
                 <img src={p.photoUrl} alt={p.fullName} className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-current/10" />
               ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F4A629]/12 font-display text-sm font-bold text-[#F4A629]">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F5A21F]/12 font-display text-sm font-bold text-[#2B388E]">
                   {p.avatarSeed}
                 </div>
               )}
               <div className="min-w-0 flex-1">
                 <p className="min-w-0 text-sm font-bold leading-snug break-words">{p.fullName}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                  <span className="rounded-lg bg-[#F5A21F]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                     {p.chestNumber}
                   </span>
                   {p.codeLetter ? (
-                    <span className="rounded-lg border border-[#F4A629]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                    <span className="rounded-lg border border-[#F5A21F]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                       Code {p.codeLetter}
                     </span>
                   ) : null}
@@ -827,7 +827,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                   onClick={() => openEditMember(p.id)}
                   className={cn(
                     'rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer',
-                    light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                    light ? 'border-[#231F20]/15 hover:bg-[#231F20]/5' : 'border-white/15 hover:bg-white/5',
                   )}
                 >
                   Edit
@@ -835,7 +835,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setPendingDelete({ id: p.id, name: p.fullName })}
-                  className="rounded-xl p-1.5 text-[#FF6B4A] transition hover:bg-[#FF6B4A]/10 cursor-pointer"
+                  className="rounded-xl p-1.5 text-[#C13C1B] transition hover:bg-[#EF4E26]/10 cursor-pointer"
                   aria-label={`Delete ${p.fullName}`}
                 >
                   <Trash2 className="mx-auto h-4 w-4" />
@@ -898,14 +898,14 @@ export const LeaderParticipantsPage: React.FC = () => {
                   'flex items-center gap-2 rounded-2xl border p-2.5 transition',
                   current
                     ? light
-                      ? 'border-[#F4A629] bg-[#F4A629]/10'
-                      : 'border-[#F4A629]/60 bg-[#F4A629]/10'
+                      ? 'border-[#F5A21F] bg-[#F5A21F]/10'
+                      : 'border-[#F5A21F]/60 bg-[#F5A21F]/10'
                     : done
                       ? light
-                        ? 'border-emerald-600/30 bg-emerald-600/5'
-                        : 'border-emerald-500/30 bg-emerald-500/10'
+                        ? 'border-[#2B388E]/30 bg-[#2B388E]/5'
+                        : 'border-[#2B388E]/30 bg-[#2B388E]/10'
                       : light
-                        ? 'border-[#0D0D0D]/10 bg-white'
+                        ? 'border-[#231F20]/10 bg-white'
                         : 'border-white/10 bg-white/[0.02]',
                 )}
               >
@@ -913,11 +913,11 @@ export const LeaderParticipantsPage: React.FC = () => {
                   className={cn(
                     'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black',
                     done
-                      ? 'bg-emerald-500/20 text-emerald-400'
+                      ? 'bg-[#2B388E]/20 text-[#2B388E]'
                       : current
-                        ? 'bg-[#F4A629] text-[#0D0D0D]'
+                        ? 'bg-[#F5A21F] text-[#231F20]'
                         : light
-                          ? 'bg-[#0D0D0D]/10 text-[#0D0D0D]/60'
+                          ? 'bg-[#231F20]/10 text-[#231F20]/60'
                           : 'bg-white/10 text-[#F5F2EA]/70',
                   )}
                 >
@@ -937,7 +937,7 @@ export const LeaderParticipantsPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label htmlFor="member-name" className={fieldLabel}>
-                  Full Name <span className="text-[#F4A629]">*</span>
+                  Full Name <span className="text-[#2B388E]">*</span>
                 </label>
                 <input
                   id="member-name"
@@ -953,7 +953,7 @@ export const LeaderParticipantsPage: React.FC = () => {
 
               <div className="space-y-1.5">
                 <label htmlFor="member-dob" className={fieldLabel}>
-                  Date of Birth <span className="text-[#F4A629]">*</span>
+                  Date of Birth <span className="text-[#2B388E]">*</span>
                 </label>
                 <input
                   id="member-dob"
@@ -967,12 +967,12 @@ export const LeaderParticipantsPage: React.FC = () => {
                 />
                 {derivedLabel ? (
                   <p className="flex items-center gap-1.5 text-[11px]">
-                    <span className="rounded-lg bg-[#F4A629]/15 px-2 py-1 font-bold text-[#F4A629]">
+                    <span className="rounded-lg bg-[#F5A21F]/15 px-2 py-1 font-bold text-[#2B388E]">
                       Category: {derivedLabel}
                     </span>
                   </p>
                 ) : dob ? (
-                  <p className="text-[11px] font-semibold leading-relaxed text-[#FF6B4A]" role="alert">
+                  <p className="text-[11px] font-semibold leading-relaxed text-[#C13C1B]" role="alert">
                     This age is not suitable for either category.
                     {editingId && storedCategory ? ` This member keeps ${categoryLabelFor(storedCategory)}.` : ''}
                   </p>
@@ -985,7 +985,7 @@ export const LeaderParticipantsPage: React.FC = () => {
 
             <div className="space-y-1.5">
               <label htmlFor="member-cdic" className={fieldLabel}>
-                CDIC Number <span className="text-[#F4A629]">*</span>
+                CDIC Number <span className="text-[#2B388E]">*</span>
               </label>
               <input
                 id="member-cdic"
@@ -998,8 +998,8 @@ export const LeaderParticipantsPage: React.FC = () => {
               />
               <p className={helperText}>The CDIC number printed on the member's ID card.</p>
               {chestClash && (
-                <div className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 px-3 py-2.5" role="alert">
-                  <p className="text-[11px] font-bold leading-relaxed text-[#F4A629]">
+                <div className="rounded-xl border border-[#F5A21F]/50 bg-[#F5A21F]/10 px-3 py-2.5" role="alert">
+                  <p className="text-[11px] font-bold leading-relaxed text-[#2B388E]">
                     {chestClash.chestNumber} is already used by {chestClash.fullName} on this college's roster.
                   </p>
                   <p className="mt-1 text-[11px] leading-relaxed opacity-75">
@@ -1012,13 +1012,13 @@ export const LeaderParticipantsPage: React.FC = () => {
 
             <div className="space-y-1.5">
               <label className={fieldLabel}>
-                Profile Photo {editingId ? <span className="opacity-60">(optional when editing)</span> : <span className="text-[#F4A629]">*</span>}
+                Profile Photo {editingId ? <span className="opacity-60">(optional when editing)</span> : <span className="text-[#2B388E]">*</span>}
               </label>
               <div
                 className={cn(
                   'flex items-center gap-3 rounded-2xl border p-3',
                   photoError
-                    ? 'border-[#E45231]/60 bg-[#E45231]/8'
+                    ? 'border-[#EF4E26]/60 bg-[#EF4E26]/8'
                     : 'border-current/20 bg-white/[0.04]',
                 )}
               >
@@ -1034,7 +1034,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                   </div>
                 )}
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#F4A629] px-3 py-2 text-[11px] font-extrabold text-[#0D0D0D] transition hover:brightness-105">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#F5A21F] px-3 py-2 text-[11px] font-extrabold text-[#231F20] transition hover:brightness-105">
                     {photoUrl ? 'Change photo' : 'Choose photo'}
                     <input
                       type="file"
@@ -1063,7 +1063,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                 </div>
               </div>
               {photoError ? (
-                <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-[#FF6B4A]" role="alert">
+                <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-[#C13C1B]" role="alert">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   {photoError}
                 </p>
@@ -1082,7 +1082,7 @@ export const LeaderParticipantsPage: React.FC = () => {
           <div className="space-y-4">
             <div className={cn(softCard, 'overflow-hidden')}>
               <div className="flex items-center gap-2 border-b border-current/10 px-4 py-3">
-                <ClipboardList className="h-4 w-4 text-[#F4A629]" />
+                <ClipboardList className="h-4 w-4 text-[#2B388E]" />
                 <p className="text-xs font-bold">Member summary</p>
               </div>
               <div className="flex items-center gap-3 px-4 py-3">
@@ -1096,7 +1096,7 @@ export const LeaderParticipantsPage: React.FC = () => {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold">{fullName.trim() || 'Unnamed member'}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                    <span className="rounded-lg bg-[#F5A21F]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                       {memberId.trim().toUpperCase() || '—'}
                     </span>
                     <span className="text-[11px] opacity-60">{derivedLabel ?? (storedCategory ? categoryLabelFor(storedCategory) : '—')}</span>
@@ -1127,8 +1127,8 @@ export const LeaderParticipantsPage: React.FC = () => {
               </dl>
             </div>
             {chestClash && (
-              <div className="rounded-xl border border-[#F4A629]/50 bg-[#F4A629]/10 px-3 py-2.5" role="alert">
-                <p className="text-[11px] font-bold leading-relaxed text-[#F4A629]">
+              <div className="rounded-xl border border-[#F5A21F]/50 bg-[#F5A21F]/10 px-3 py-2.5" role="alert">
+                <p className="text-[11px] font-bold leading-relaxed text-[#2B388E]">
                   {chestClash.chestNumber} is already used by {chestClash.fullName} on this college's roster.
                 </p>
                 <p className="mt-1 text-[11px] leading-relaxed opacity-75">
@@ -1145,8 +1145,8 @@ export const LeaderParticipantsPage: React.FC = () => {
 
         {memberStep === 3 && (
           <div className="space-y-4 py-2 text-center">
-            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15">
-              <CheckCircle2 className="h-9 w-9 text-emerald-400" />
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#2B388E]/15">
+              <CheckCircle2 className="h-9 w-9 text-[#2B388E]" />
             </div>
             <div className="space-y-1.5">
               <p className="mx-auto max-w-sm text-xs leading-relaxed opacity-75">
@@ -1164,7 +1164,7 @@ export const LeaderParticipantsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={closeMemberModal}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-5 py-3 text-sm font-extrabold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-5 py-3 text-sm font-extrabold text-[#231F20] transition hover:brightness-105 cursor-pointer"
               >
                 Done
               </button>
@@ -1240,7 +1240,7 @@ export const LeaderStudentsPage: React.FC = () => {
 
   const softCard = cn(
     'rounded-2xl border',
-    light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]',
+    light ? 'bg-[#FFFFFF] border-[#231F20]/10' : 'bg-[#131216] border-white/[0.08]',
   )
 
   if (openStudentId) {
@@ -1312,7 +1312,7 @@ export const LeaderStudentsPage: React.FC = () => {
     <div className="max-w-3xl space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Leader Command</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#2B388E]">Leader Command</p>
           <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Students</h1>
           <p className="text-xs leading-relaxed opacity-70">
             {college?.name ?? 'Your college'} — tap a student to see their details and every program they are entered in.
@@ -1322,7 +1322,7 @@ export const LeaderStudentsPage: React.FC = () => {
           <button
             type="button"
             onClick={exportStudentsPdf}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#F4A629] px-4 py-2 text-xs font-bold text-[#0D0D0D] transition hover:brightness-105 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#F5A21F] px-4 py-2 text-xs font-bold text-[#231F20] transition hover:brightness-105 cursor-pointer"
           >
             <FileDown className="h-4 w-4" /> Export PDF
           </button>
@@ -1337,7 +1337,7 @@ export const LeaderStudentsPage: React.FC = () => {
       </div>
 
       <div className={cn(softCard, 'flex flex-wrap items-center gap-1.5 p-4')}>
-        <span className="rounded-lg bg-[#F4A629]/15 px-2 py-1 text-[10px] font-bold text-[#F4A629]">
+        <span className="rounded-lg bg-[#F5A21F]/15 px-2 py-1 text-[10px] font-bold text-[#2B388E]">
           {roster.length} {roster.length === 1 ? 'student' : 'students'}
         </span>
         <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold">{juniorCount} Junior</span>
@@ -1351,7 +1351,7 @@ export const LeaderStudentsPage: React.FC = () => {
 
       {roster.length === 0 ? (
         <div className={cn(softCard, 'flex flex-col items-center gap-2 px-4 py-10 text-center')}>
-          <Users className="h-6 w-6 text-[#F4A629]" />
+          <Users className="h-6 w-6 text-[#2B388E]" />
           <p className="text-sm font-bold">No students on the roster yet</p>
           <p className="max-w-sm text-xs leading-relaxed opacity-65">
             {myEntries > 0
@@ -1372,7 +1372,7 @@ export const LeaderStudentsPage: React.FC = () => {
             </button>
             <Link
               to="/leader/participants"
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F4A629] px-4 py-2.5 text-xs font-extrabold text-[#0D0D0D] transition hover:brightness-105"
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F5A21F] px-4 py-2.5 text-xs font-extrabold text-[#231F20] transition hover:brightness-105"
             >
               Go to Roster
             </Link>
@@ -1386,7 +1386,7 @@ export const LeaderStudentsPage: React.FC = () => {
               type="button"
               onClick={() => setOpenStudentId(p.id)}
               aria-label={`Open ${p.fullName}`}
-              className={cn(softCard, 'flex items-center gap-3 p-3.5 text-left transition cursor-pointer hover:border-[#F4A629]/45')}
+              className={cn(softCard, 'flex items-center gap-3 p-3.5 text-left transition cursor-pointer hover:border-[#F5A21F]/45')}
             >
               {p.photoUrl ? (
                 <img
@@ -1395,18 +1395,18 @@ export const LeaderStudentsPage: React.FC = () => {
                   className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-current/10"
                 />
               ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F4A629]/12 font-display text-sm font-bold text-[#F4A629]">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F5A21F]/12 font-display text-sm font-bold text-[#2B388E]">
                   {studentInitials(p.fullName || p.avatarSeed || '')}
                 </div>
               )}
               <div className="min-w-0 flex-1">
                 <p className="min-w-0 text-sm font-bold leading-snug break-words">{p.fullName}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-lg bg-[#F4A629]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                  <span className="rounded-lg bg-[#F5A21F]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                     {p.chestNumber || '—'}
                   </span>
                   {p.codeLetter ? (
-                    <span className="rounded-lg border border-[#F4A629]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A629]">
+                    <span className="rounded-lg border border-[#F5A21F]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#2B388E]">
                       {p.codeLetter}
                     </span>
                   ) : (
@@ -1451,7 +1451,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
   const filteredEvents = events.filter((ev) => catTab === 'all' || ev.ageCategories.includes(catTab))
   const event = events.find((e) => e.id === eventId) ?? filteredEvents[0] ?? events[0]
   if (!event) {
-    return <div className="p-6 text-sm text-slate-400">No events available for registration yet.</div>
+    return <div className="p-6 text-sm text-[#5C5B63]">No events available for registration yet.</div>
   }
   const myRoster = participants.filter((p) => p.collegeId === currentCollegeId)
   const isHifzEvent = (title: string) => /\bhifz\b/i.test(title)
@@ -1524,20 +1524,20 @@ export const LeaderRegisterEventPage: React.FC = () => {
 
   const panel = cn(
     'rounded-3xl border p-5 sm:p-6',
-    light ? 'bg-white border-[#0D0D0D]/10 shadow-sm' : 'bg-[#17161B] border-white/[0.08] shadow-xl',
+    light ? 'bg-white border-[#231F20]/10 shadow-sm' : 'bg-[#17161B] border-white/[0.08] shadow-xl',
   )
-  const softCard = cn('rounded-2xl border', light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]')
+  const softCard = cn('rounded-2xl border', light ? 'bg-[#FFFFFF] border-[#231F20]/10' : 'bg-[#131216] border-white/[0.08]')
   const primaryButton = cn(
     'w-full rounded-2xl px-5 py-3 text-sm font-extrabold inline-flex items-center justify-center gap-2 transition',
-    'bg-[#F4A629] text-[#0D0D0D] hover:brightness-105 cursor-pointer',
+    'bg-[#F5A21F] text-[#231F20] hover:brightness-105 cursor-pointer',
   )
   const secondaryButton = cn(
     'rounded-2xl border px-5 py-3 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer',
-    light ? 'border-[#0D0D0D]/15 text-[#0D0D0D] hover:bg-[#0D0D0D]/5' : 'border-white/15 text-[#F5F2EA] hover:bg-white/5',
+    light ? 'border-[#231F20]/15 text-[#231F20] hover:bg-[#231F20]/5' : 'border-white/15 text-[#F5F2EA] hover:bg-white/5',
   )
   const stepTitle = (n: number, title: string, help: string) => (
     <div className="space-y-1">
-      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Step {n} of 3</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#2B388E]">Step {n} of 3</p>
       <h2 className="font-heading text-lg sm:text-xl font-extrabold">{title}</h2>
       <p className="text-xs opacity-70 leading-relaxed">{help}</p>
     </div>
@@ -1546,7 +1546,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
   return (
     <div className="space-y-5 max-w-3xl">
       <div className="space-y-1">
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#F4A629]">Leader Command</p>
+        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#2B388E]">Leader Command</p>
         <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">Event Registration</h1>
         <p className="text-xs opacity-70">Three quick steps. Eligibility and college limits are checked as you go.</p>
       </div>
@@ -1563,14 +1563,14 @@ export const LeaderRegisterEventPage: React.FC = () => {
                 'rounded-2xl border p-2.5 sm:p-3 flex items-center gap-2.5 transition',
                 current
                   ? light
-                    ? 'border-[#F4A629] bg-[#F4A629]/10'
-                    : 'border-[#F4A629]/60 bg-[#F4A629]/10'
+                    ? 'border-[#F5A21F] bg-[#F5A21F]/10'
+                    : 'border-[#F5A21F]/60 bg-[#F5A21F]/10'
                   : done
                     ? light
-                      ? 'border-emerald-600/30 bg-emerald-600/5'
-                      : 'border-emerald-500/30 bg-emerald-500/10'
+                      ? 'border-[#2B388E]/30 bg-[#2B388E]/5'
+                      : 'border-[#2B388E]/30 bg-[#2B388E]/10'
                     : light
-                      ? 'border-[#0D0D0D]/10 bg-white'
+                      ? 'border-[#231F20]/10 bg-white'
                       : 'border-white/10 bg-white/[0.02]',
               )}
             >
@@ -1578,11 +1578,11 @@ export const LeaderRegisterEventPage: React.FC = () => {
                 className={cn(
                   'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black',
                   done
-                    ? 'bg-emerald-500/20 text-emerald-400'
+                    ? 'bg-[#2B388E]/20 text-[#2B388E]'
                     : current
-                      ? 'bg-[#F4A629] text-[#0D0D0D]'
+                      ? 'bg-[#F5A21F] text-[#231F20]'
                       : light
-                        ? 'bg-[#0D0D0D]/10 text-[#0D0D0D]/60'
+                        ? 'bg-[#231F20]/10 text-[#231F20]/60'
                         : 'bg-white/10 text-[#F5F2EA]/70',
                 )}
               >
@@ -1603,8 +1603,8 @@ export const LeaderRegisterEventPage: React.FC = () => {
       <div className={panel}>
         {success ? (
           <div className="space-y-4 py-6 text-center">
-            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15">
-              <CheckCircle2 className="h-9 w-9 text-emerald-400" />
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#2B388E]/15">
+              <CheckCircle2 className="h-9 w-9 text-[#2B388E]" />
             </div>
             <div className="space-y-1.5">
               <h2 className="font-heading text-xl font-extrabold">Registration approved &amp; live</h2>
@@ -1650,9 +1650,9 @@ export const LeaderRegisterEventPage: React.FC = () => {
                       className={cn(
                         'rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer',
                         catTab === tab.id
-                          ? 'bg-[#F4A629] text-[#0D0D0D] shadow'
+                          ? 'bg-[#F5A21F] text-[#231F20] shadow'
                           : light
-                            ? 'border border-[#0D0D0D]/12 text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                            ? 'border border-[#231F20]/12 text-[#231F20]/70 hover:bg-[#231F20]/5'
                             : 'border border-white/15 text-[#F5F2EA]/70 hover:bg-white/5',
                       )}
                     >
@@ -1663,7 +1663,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
 
                 <div className={cn(softCard, 'space-y-3 p-3.5')}>
                   <label className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] opacity-60">
-                    <ClipboardList className="h-3.5 w-3.5 text-[#F4A629]" /> Event
+                    <ClipboardList className="h-3.5 w-3.5 text-[#2B388E]" /> Event
                   </label>
                   <CustomSelect
                     value={event.id}
@@ -1684,7 +1684,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
                     }))}
                   />
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-lg bg-[#F4A629]/15 px-2 py-1 font-mono text-[10px] font-bold text-[#F4A629]">
+                    <span className="rounded-lg bg-[#F5A21F]/15 px-2 py-1 font-mono text-[10px] font-bold text-[#2B388E]">
                       {event.code}
                     </span>
                     <span className="rounded-lg bg-current/10 px-2 py-1 text-[10px] font-semibold capitalize">
@@ -1703,7 +1703,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
 
                 <div className={cn(softCard, 'overflow-hidden')}>
                   <div className="flex items-center gap-2 border-b border-current/10 px-4 py-3">
-                    <ShieldCheck className="h-4 w-4 text-[#F4A629]" />
+                    <ShieldCheck className="h-4 w-4 text-[#2B388E]" />
                     <p className="text-xs font-bold">Rules &amp; eligibility</p>
                   </div>
                   <dl className="divide-y divide-current/10 text-xs">
@@ -1729,11 +1729,11 @@ export const LeaderRegisterEventPage: React.FC = () => {
                 </div>
 
                 {collegeAlreadyEntered && (
-                  <div className="flex gap-3 rounded-2xl border border-[#E45231]/45 bg-[#E45231]/12 p-4">
-                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#FF6B4A]" />
+                  <div className="flex gap-3 rounded-2xl border border-[#EF4E26]/45 bg-[#EF4E26]/12 p-4">
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#C13C1B]" />
                     <div className="space-y-1">
-                      <p className="text-xs font-black uppercase tracking-wider text-[#FF6B4A]">Already entered</p>
-                      <p className="text-xs leading-relaxed text-[#FF6B4A]/90">
+                      <p className="text-xs font-black uppercase tracking-wider text-[#C13C1B]">Already entered</p>
+                      <p className="text-xs leading-relaxed text-[#C13C1B]/90">
                         Your college has already submitted an entry for <strong>{event.title}</strong>. Only 1 entry
                         per college is allowed.
                       </p>
@@ -1794,12 +1794,12 @@ export const LeaderRegisterEventPage: React.FC = () => {
                         className={cn(
                           'rounded-2xl border p-3 text-left text-xs transition',
                           checked
-                            ? 'border-[#F4A629] bg-[#F4A629]/12 cursor-pointer'
+                            ? 'border-[#F5A21F] bg-[#F5A21F]/12 cursor-pointer'
                             : disabled
-                              ? 'border-[#E45231]/30 bg-[#E45231]/5 opacity-60 cursor-not-allowed'
+                              ? 'border-[#EF4E26]/30 bg-[#EF4E26]/5 opacity-60 cursor-not-allowed'
                               : light
-                                ? 'border-[#0D0D0D]/12 hover:border-[#F4A629]/50 cursor-pointer'
-                                : 'border-white/15 hover:border-[#F4A629]/50 cursor-pointer',
+                                ? 'border-[#231F20]/12 hover:border-[#F5A21F]/50 cursor-pointer'
+                                : 'border-white/15 hover:border-[#F5A21F]/50 cursor-pointer',
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1811,7 +1811,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
                             className={cn(
                               'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border',
                               checked
-                                ? 'border-[#F4A629] bg-[#F4A629] text-[#0D0D0D]'
+                                ? 'border-[#F5A21F] bg-[#F5A21F] text-[#231F20]'
                                 : 'border-current/25 text-transparent',
                             )}
                           >
@@ -1822,13 +1822,13 @@ export const LeaderRegisterEventPage: React.FC = () => {
                           <span className="rounded-md bg-current/10 px-1.5 py-0.5">Ind {quota.indCount}/4</span>
                           <span className="rounded-md bg-current/10 px-1.5 py-0.5">Grp {quota.grpCount}/3</span>
                           {quota.hasHifz && (
-                            <span className="rounded-md bg-[#F4A629]/15 px-1.5 py-0.5 font-semibold text-[#F4A629]">
+                            <span className="rounded-md bg-[#F5A21F]/15 px-1.5 py-0.5 font-semibold text-[#2B388E]">
                               Hifz 1/1
                             </span>
                           )}
                         </div>
                         {quota.blockedReason && (
-                          <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-[#FF6B4A]">
+                          <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-[#C13C1B]">
                             <AlertTriangle className="h-3 w-3 shrink-0" /> {quota.blockedReason}
                           </p>
                         )}
@@ -1837,7 +1837,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
                   })}
                   {myRoster.length === 0 && (
                     <div className={cn(softCard, 'col-span-full flex items-center gap-3 p-4 text-xs')}>
-                      <Users className="h-4 w-4 shrink-0 text-[#F4A629]" />
+                      <Users className="h-4 w-4 shrink-0 text-[#2B388E]" />
                       <p className="opacity-75">
                         No artists on your roster yet. Add them from Participants Roster, then come back to register.
                       </p>
@@ -1872,14 +1872,14 @@ export const LeaderRegisterEventPage: React.FC = () => {
 
                 <div className={cn(softCard, 'overflow-hidden')}>
                   <div className="flex items-center gap-2 border-b border-current/10 px-4 py-3">
-                    <ClipboardList className="h-4 w-4 text-[#F4A629]" />
+                    <ClipboardList className="h-4 w-4 text-[#2B388E]" />
                     <p className="text-xs font-bold">Entry summary</p>
                   </div>
                   <dl className="divide-y divide-current/10 text-xs">
                     <div className="flex items-start gap-3 px-4 py-2.5">
                       <dt className="w-28 shrink-0 font-semibold opacity-65">Event</dt>
                       <dd className="min-w-0">
-                        <span className="font-mono text-[10px] font-bold text-[#F4A629]">{event.code}</span> {event.title}
+                        <span className="font-mono text-[10px] font-bold text-[#2B388E]">{event.code}</span> {event.title}
                       </dd>
                     </div>
                     <div className="flex items-start gap-3 px-4 py-2.5">
@@ -1915,9 +1915,9 @@ export const LeaderRegisterEventPage: React.FC = () => {
                 </div>
 
                 {error && (
-                  <div className="flex gap-3 rounded-2xl border border-[#E45231]/45 bg-[#E45231]/12 p-4">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B4A]" />
-                    <p className="text-xs font-semibold text-[#FF6B4A]">{error}</p>
+                  <div className="flex gap-3 rounded-2xl border border-[#EF4E26]/45 bg-[#EF4E26]/12 p-4">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C13C1B]" />
+                    <p className="text-xs font-semibold text-[#C13C1B]">{error}</p>
                   </div>
                 )}
 
@@ -2110,7 +2110,7 @@ export const LeaderEntriesPage: React.FC = () => {
           <button
             type="button"
             onClick={() => exportEntriesPdf('all')}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <FileDown className="w-4 h-4" /> Export all (PDF)
           </button>
@@ -2122,17 +2122,17 @@ export const LeaderEntriesPage: React.FC = () => {
           'flex items-start gap-2.5 rounded-2xl border px-3.5 py-3',
           registrationOpen
             ? light
-              ? 'border-emerald-600/30 bg-emerald-600/5'
-              : 'border-emerald-500/30 bg-emerald-500/10'
+              ? 'border-[#2B388E]/30 bg-[#2B388E]/5'
+              : 'border-[#2B388E]/30 bg-[#2B388E]/10'
             : light
-              ? 'border-[#B45309]/35 bg-[#B45309]/[0.06]'
-              : 'border-[#F4A629]/40 bg-[#F4A629]/10',
+              ? 'border-[#B26A0B]/35 bg-[#B26A0B]/[0.06]'
+              : 'border-[#F5A21F]/40 bg-[#F5A21F]/10',
         )}
       >
         {registrationOpen ? (
-          <Pencil className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+          <Pencil className="mt-0.5 h-4 w-4 shrink-0 text-[#2B388E]" />
         ) : (
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#F4A629]" />
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2B388E]" />
         )}
         <div className="space-y-0.5">
           <p className="text-xs font-semibold">
@@ -2162,7 +2162,7 @@ export const LeaderEntriesPage: React.FC = () => {
         aria-label="Entry categories"
         className={cn(
           'flex w-full items-center gap-1 rounded-2xl border p-1 md:w-fit',
-          light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#080F26] border-[#38BDF8]/15',
+          light ? 'bg-[#FFFFFF] border-[#231F20]/10' : 'bg-[#080F26] border-[#389AC4]/15',
         )}
       >
         {counts.map((tab) => {
@@ -2177,9 +2177,9 @@ export const LeaderEntriesPage: React.FC = () => {
               className={cn(
                 'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors cursor-pointer md:flex-none md:px-5',
                 selected
-                  ? 'bg-[#38BDF8] text-[#111015]'
+                  ? 'bg-[#389AC4] text-[#231F20]'
                   : light
-                    ? 'text-[#0D0D0D]/70 hover:bg-[#0D0D0D]/5'
+                    ? 'text-[#231F20]/70 hover:bg-[#231F20]/5'
                     : 'text-[#F5F2EA]/70 hover:bg-white/5',
               )}
             >
@@ -2187,7 +2187,7 @@ export const LeaderEntriesPage: React.FC = () => {
               <span
                 className={cn(
                   'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                  selected ? 'bg-[#111015]/15' : 'border border-current/25',
+                  selected ? 'bg-[#231F20]/15' : 'border border-current/25',
                 )}
               >
                 {tab.count}
@@ -2213,7 +2213,7 @@ export const LeaderEntriesPage: React.FC = () => {
                   key={r.id}
                   className={cn(
                     'rounded-2xl border p-4 space-y-3',
-                    light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18',
+                    light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18',
                   )}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -2234,11 +2234,11 @@ export const LeaderEntriesPage: React.FC = () => {
                     const pending = pendingRegistrations.find((p) => p.id === r.id)
                     if (!pending) return null
                     return (
-                      <div className="rounded-xl border border-[#E45231]/45 bg-[#E45231]/12 px-3 py-2.5 space-y-2">
-                        <p className="text-[11px] font-black uppercase tracking-wide text-[#FF6B4A]">
+                      <div className="rounded-xl border border-[#EF4E26]/45 bg-[#EF4E26]/12 px-3 py-2.5 space-y-2">
+                        <p className="text-[11px] font-black uppercase tracking-wide text-[#C13C1B]">
                           Not saved to the shared database yet
                         </p>
-                        <p className="text-[11px] leading-relaxed text-[#FF6B4A]/90">{pending.message}</p>
+                        <p className="text-[11px] leading-relaxed text-[#C13C1B]/90">{pending.message}</p>
                         <button
                           type="button"
                           disabled={retryingId === r.id}
@@ -2247,7 +2247,7 @@ export const LeaderEntriesPage: React.FC = () => {
                             await saveRegistrationNow(r.id)
                             setRetryingId(null)
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E45231]/50 bg-[#E45231]/20 px-3 py-1.5 text-[11px] font-bold text-[#FF6B4A] disabled:opacity-60 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#EF4E26]/50 bg-[#EF4E26]/20 px-3 py-1.5 text-[11px] font-bold text-[#C13C1B] disabled:opacity-60 cursor-pointer"
                         >
                           <RefreshCw className={cn('h-3 w-3', retryingId === r.id && 'animate-spin')} />
                           {retryingId === r.id ? 'Saving...' : 'Retry save'}
@@ -2328,7 +2328,7 @@ export const LeaderEntriesPage: React.FC = () => {
                           aria-label={`Edit the ${ev?.title ?? 'entry'} entry`}
                           className={cn(
                             'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold cursor-pointer',
-                            light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                            light ? 'border-[#231F20]/15 hover:bg-[#231F20]/5' : 'border-white/15 hover:bg-white/5',
                           )}
                         >
                           <Pencil className="h-3.5 w-3.5" /> Edit
@@ -2340,7 +2340,7 @@ export const LeaderEntriesPage: React.FC = () => {
                             setDeletingId(r.id)
                           }}
                           aria-label={`Delete the ${ev?.title ?? 'entry'} entry`}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E45231]/40 bg-[#E45231]/10 px-3 py-1.5 text-[11px] font-bold text-[#E45231] cursor-pointer hover:bg-[#E45231]/20"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EF4E26]/40 bg-[#EF4E26]/10 px-3 py-1.5 text-[11px] font-bold text-[#C13C1B] cursor-pointer hover:bg-[#EF4E26]/20"
                         >
                           <Trash2 className="h-3.5 w-3.5" /> Delete
                         </button>
@@ -2426,17 +2426,17 @@ export const LeaderAppealsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <h1 className="font-heading text-2xl font-bold">Appeals &amp; Support</h1>
-      <form onSubmit={handleSubmit} className={cn('rounded-2xl border p-5 space-y-3 max-w-2xl', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+      <form onSubmit={handleSubmit} className={cn('rounded-2xl border p-5 space-y-3 max-w-2xl', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
         <select value={eventId} onChange={(e) => setEventId(e.target.value)} className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm">
-          {events.map((ev) => <option key={ev.id} value={ev.id} className="text-black">{ev.code} — {ev.title}</option>)}
+          {events.map((ev) => <option key={ev.id} value={ev.id} className="text-[#231F20]">{ev.code} — {ev.title}</option>)}
         </select>
         <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Appeal subject" className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
         <textarea required rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe the issue..." className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-xl bg-[#38BDF8] text-[#111015] px-5 py-2 text-xs font-semibold cursor-pointer">Submit Appeal</button>
+        <button type="submit" className="rounded-xl bg-[#389AC4] text-[#231F20] px-5 py-2 text-xs font-semibold cursor-pointer">Submit Appeal</button>
       </form>
       <div className="space-y-2">
         {appeals.map((a) => (
-          <div key={a.id} className={cn('rounded-2xl border p-4 flex justify-between', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+          <div key={a.id} className={cn('rounded-2xl border p-4 flex justify-between', light ? 'bg-white border-[#231F20]/12' : 'bg-[#17161B] border-[#389AC4]/18')}>
             <div>
               <p className="font-semibold text-sm">{a.title}</p>
               <p className="text-xs opacity-70">{a.description}</p>
@@ -2457,13 +2457,13 @@ export const LeaderCertificatesPage: React.FC = () => {
       <h1 className="font-heading text-2xl font-bold">College ID Cards &amp; Certificates</h1>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {certificates.map((c) => (
-          <div key={c.id} className="rounded-2xl border border-[#38BDF8]/25 bg-[#17161B] text-[#F5F2EA] p-5 flex items-center justify-between">
+          <div key={c.id} className="rounded-2xl border border-[#389AC4]/25 bg-[#17161B] text-[#F5F2EA] p-5 flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-mono text-[#38BDF8]">{c.verificationCode}</span>
+              <span className="text-[11px] font-mono text-[#2B388E]">{c.verificationCode}</span>
               <h3 className="font-heading font-bold text-base mt-1">{c.recipientName}</h3>
-              <p className="text-xs text-[#8E8E86]">{c.eventTitle} • {c.positionOrRole}</p>
+              <p className="text-xs text-[#83828C]">{c.eventTitle} • {c.positionOrRole}</p>
             </div>
-            <button type="button" onClick={() => showToast(`Simulated certificate download: ${c.verificationCode}`)} className="rounded-xl bg-[#38BDF8] text-[#111015] px-3 py-2 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={() => showToast(`Simulated certificate download: ${c.verificationCode}`)} className="rounded-xl bg-[#389AC4] text-[#231F20] px-3 py-2 text-xs font-semibold cursor-pointer">
               Preview
             </button>
           </div>

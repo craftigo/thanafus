@@ -110,8 +110,8 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
       className={cn(
         'mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-[11px] font-semibold',
         light
-          ? 'border-[#B45309]/35 bg-[#F5E8B8]/70 text-[#5C3A06]'
-          : 'border-[#FCE08B]/35 bg-[#FCE08B]/10 text-[#FCE08B]',
+          ? 'border-[#B26A0B]/35 bg-[#FDF1DC]/70 text-[#B26A0B]'
+          : 'border-[#F5A21F]/35 bg-[#F5A21F]/10 text-[#B26A0B]',
       )}
       role="status"
     >
@@ -142,8 +142,8 @@ export const SyncNotice: React.FC<{ light?: boolean }> = ({ light }) => {
           className={cn(
             'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition cursor-pointer disabled:opacity-50',
             light
-              ? 'border-[#5C3A06]/30 bg-white/50 hover:bg-white/80'
-              : 'border-[#FCE08B]/35 bg-white/5 hover:bg-white/15',
+              ? 'border-[#B26A0B]/30 bg-white/50 hover:bg-white/80'
+              : 'border-[#F5A21F]/35 bg-white/5 hover:bg-white/15',
           )}
         >
           <RefreshCw className={cn('w-3 h-3', retrying && 'animate-spin')} />

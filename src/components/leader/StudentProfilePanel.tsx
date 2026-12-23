@@ -45,7 +45,7 @@ export const StudentAvatar: React.FC<{
       className={cn(
         className,
         textClassName,
-        'grid shrink-0 place-items-center rounded-full bg-[#F4A629]/15 font-bold text-[#F4A629]',
+        'grid shrink-0 place-items-center rounded-full bg-[#F5A21F]/15 font-bold text-[#2B388E]',
       )}
       aria-hidden="true"
     >
@@ -96,11 +96,11 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
 
   const softCard = cn(
     'rounded-2xl border',
-    light ? 'bg-[#F7F6F1] border-[#0D0D0D]/10' : 'bg-[#131216] border-white/[0.08]',
+    light ? 'bg-[#FFFFFF] border-[#231F20]/10' : 'bg-[#131216] border-white/[0.08]',
   )
   const innerCard = cn(
     'rounded-xl border p-2.5',
-    light ? 'border-[#0D0D0D]/10 bg-white' : 'border-white/10 bg-white/[0.03]',
+    light ? 'border-[#231F20]/10 bg-white' : 'border-white/10 bg-white/[0.03]',
   )
 
   const backButton = (
@@ -109,7 +109,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
       onClick={onBack}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer',
-        light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+        light ? 'border-[#231F20]/15 hover:bg-[#231F20]/5' : 'border-white/15 hover:bg-white/5',
       )}
     >
       <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
@@ -186,7 +186,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
               className="h-20 w-20 shrink-0 rounded-2xl border border-current/10 object-cover"
             />
           ) : (
-            <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-[#F4A629]/15 font-heading text-2xl font-extrabold text-[#F4A629]">
+            <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-[#F5A21F]/15 font-heading text-2xl font-extrabold text-[#2B388E]">
               {studentInitials(student.fullName || student.avatarSeed || '')}
             </div>
           )}
@@ -197,7 +197,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
                 {student.chestNumber || '—'}
               </span>
               {student.codeLetter ? (
-                <span className="rounded-md bg-[#6CD2F5]/15 px-1.5 py-0.5 font-mono font-bold text-[#6CD2F5]">
+                <span className="rounded-md bg-[#389AC4]/15 px-1.5 py-0.5 font-mono font-bold text-[#2B388E]">
                   {student.codeLetter}
                 </span>
               ) : (
@@ -217,7 +217,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
           {facts.map((fact) => (
-            <div key={fact.label} className={cn('rounded-xl border p-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}>
+            <div key={fact.label} className={cn('rounded-xl border p-2', light ? 'border-[#231F20]/10' : 'border-white/10')}>
               <p className="text-[9px] font-black uppercase tracking-[0.14em] opacity-55">{fact.label}</p>
               <p className="mt-0.5 font-semibold">{fact.value}</p>
             </div>
@@ -239,7 +239,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
             return (
               <div key={reg.id} className={innerCard}>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[11px] font-bold text-[#F4A629]">{event?.code ?? 'PROG'}</span>
+                  <span className="font-mono text-[11px] font-bold text-[#2B388E]">{event?.code ?? 'PROG'}</span>
                   <span className="min-w-0 text-xs font-semibold">{event?.title ?? 'Event removed'}</span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -255,16 +255,16 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
                     className={cn(
                       'rounded-md px-1.5 py-0.5 font-bold',
                       reg.status === 'approved'
-                        ? 'bg-emerald-500/15 text-emerald-400'
+                        ? 'bg-[#2B388E]/15 text-[#2B388E]'
                         : reg.status === 'rejected'
-                          ? 'bg-[#FF6B4A]/15 text-[#FF6B4A]'
-                          : 'bg-[#F4A629]/15 text-[#F4A629]',
+                          ? 'bg-[#EF4E26]/15 text-[#C13C1B]'
+                          : 'bg-[#F5A21F]/15 text-[#2B388E]',
                     )}
                   >
                     {reg.status}
                   </span>
                   {score ? (
-                    <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-400">
+                    <span className="rounded-md bg-[#2B388E]/15 px-1.5 py-0.5 font-bold text-[#2B388E]">
                       Score {score.totalScore}
                       {score.grade ? ` · ${score.grade}` : ''}
                       {score.position ? ` · ${rankLabel(score.position)}` : ''}
@@ -282,7 +282,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
                         aria-label={`Edit the ${event?.title ?? 'program'} entry`}
                         className={cn(
                           'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold cursor-pointer',
-                          light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                          light ? 'border-[#231F20]/15 hover:bg-[#231F20]/5' : 'border-white/15 hover:bg-white/5',
                         )}
                       >
                         <Pencil className="h-3 w-3" /> Edit
@@ -294,7 +294,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
                           setDeletingId(reg.id)
                         }}
                         aria-label={`Delete the ${event?.title ?? 'program'} entry`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E45231]/40 bg-[#E45231]/10 px-2 py-1 text-[10px] font-bold text-[#E45231] cursor-pointer hover:bg-[#E45231]/20"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#EF4E26]/40 bg-[#EF4E26]/10 px-2 py-1 text-[10px] font-bold text-[#C13C1B] cursor-pointer hover:bg-[#EF4E26]/20"
                       >
                         <Trash2 className="h-3 w-3" /> Delete
                       </button>

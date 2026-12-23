@@ -16,6 +16,7 @@ import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { hasSupabaseSession, signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
 import { CustomSelect } from '@/components/ui/CustomSelect'
+import { BrandLockup } from '@/components/BrandLockup'
 
 const ADMIN_USERNAME = 'admin'
 const LOCKED_MESSAGE = 'Too many wrong attempts. This account is locked for 15 minutes.'
@@ -58,6 +59,11 @@ export const DemoLoginPage: React.FC = () => {
       alive = false
       window.clearInterval(timer)
     }
+  }, [])
+
+  useEffect(() => {
+    document.body.classList.add('tf-theme-light')
+    return () => document.body.classList.remove('tf-theme-light')
   }, [])
 
   const [identifier, setIdentifier] = useState('')
@@ -240,28 +246,30 @@ export const DemoLoginPage: React.FC = () => {
   const localOnly = Boolean(authenticatedRole) && isSupabaseConfigured && sharedSession === false
 
   return (
-    <section className="relative min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-[#131216]">
+    <section className="tf-dash-light relative min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center gap-6 px-4 py-12">
+      {/* Brand guideline: wordmark first, theme logo second, both on a white panel. */}
+      <BrandLockup variant="stack" />
       <div
         className="pointer-events-none absolute inset-0 opacity-20"
         style={{
-          backgroundImage: 'radial-gradient(rgba(56, 189, 248, 0.28) 1px, transparent 1px)',
+          backgroundImage: 'radial-gradient(rgba(43, 56, 142, 0.16) 1px, transparent 1px)',
           backgroundSize: '36px 36px',
         }}
       />
 
       {authenticatedRole && !localOnly ? (
-        <div className="relative w-full max-w-md rounded-3xl border border-[#1D9FD8]/30 bg-[#17161B]/95 p-7 sm:p-8 shadow-2xl space-y-5 text-center">
-          <div className="mx-auto w-14 h-14 rounded-full bg-[#1D9FD8]/15 border border-[#1D9FD8]/30 flex items-center justify-center text-[#38BDF8]">
+        <div className="relative w-full max-w-md rounded-3xl border border-[#2B388E]/25 bg-white p-7 sm:p-8 shadow-xl space-y-5 text-center">
+          <div className="mx-auto w-14 h-14 rounded-full bg-[#2B388E]/10 border border-[#2B388E]/25 flex items-center justify-center text-[#2B388E]">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div className="space-y-1">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#38BDF8]">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#2B388E]">
               Active Session
             </p>
-            <h1 className="font-heading text-2xl font-extrabold text-white">
+            <h1 className="font-heading text-2xl font-extrabold text-[#231F20]">
               {activeLockedCollege ? activeLockedCollege.name : authenticatedUsername || 'Super Admin'}
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#5C5B63]">
               {activeLockedCollege
                 ? `College Leader (${activeLockedCollege.username || activeLockedCollege.code})`
                 : 'THANAFUS 7.0 Official Control Portal'}
@@ -271,7 +279,7 @@ export const DemoLoginPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(dashboardRoute)}
-              className="w-full rounded-xl bg-gradient-to-r from-[#0284C7] to-[#2563EB] hover:brightness-110 text-white font-bold text-xs py-3.5 cursor-pointer transition"
+              className="w-full rounded-xl bg-gradient-to-r from-[#2B388E] to-[#1E2A78] hover:brightness-110 text-white font-bold text-xs py-3.5 cursor-pointer transition"
             >
               Open Dashboard →
             </button>
@@ -281,7 +289,7 @@ export const DemoLoginPage: React.FC = () => {
                 void signOutSupabase()
                 logoutSession()
               }}
-              className="w-full rounded-xl border border-[#E45231]/40 text-[#FF6B4A] hover:bg-[#E45231]/10 font-bold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
+              className="w-full rounded-xl border border-[#EF4E26]/40 text-[#C13C1B] hover:bg-[#EF4E26]/10 font-bold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
             >
               <LogOut className="w-4 h-4" />
               <span>Sign Out</span>
@@ -289,7 +297,7 @@ export const DemoLoginPage: React.FC = () => {
           </div>
         </div>
       ) : forgotMode ? (
-        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#17161B]/95 p-7 sm:p-9 shadow-2xl space-y-6">
+        <div className="relative w-full max-w-[440px] rounded-3xl border border-[#231F20]/10 bg-white p-7 sm:p-9 shadow-xl space-y-6">
           <button
             type="button"
             onClick={() => {
@@ -297,19 +305,19 @@ export const DemoLoginPage: React.FC = () => {
               setResetError(null)
               setResetSuccessMsg(null)
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4A4A52] hover:text-[#231F20] cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Sign In
           </button>
 
           <div className="text-center space-y-2">
-            <div className="mx-auto w-14 h-14 rounded-full bg-[#F5A623]/15 border border-[#F5A623]/30 flex items-center justify-center text-[#F5A623]">
+            <div className="mx-auto w-14 h-14 rounded-full bg-[#F5A21F]/15 border border-[#F5A21F]/35 flex items-center justify-center text-[#B26A0B]">
               <KeyRound className="w-6 h-6" />
             </div>
-            <h1 className="font-heading text-2xl font-extrabold text-white">
+            <h1 className="font-heading text-2xl font-extrabold text-[#231F20]">
               Forgot Password
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#5C5B63]">
               Select your College Name and send a request. The Super Admin sets the new password,
               so nothing changes until they do.
             </p>
@@ -317,7 +325,7 @@ export const DemoLoginPage: React.FC = () => {
 
           <form onSubmit={handleForgotSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-[#4A4A52]">
                 Select College Name
               </label>
               <CustomSelect
@@ -337,19 +345,19 @@ export const DemoLoginPage: React.FC = () => {
             </div>
 
             {resetError && (
-              <p className="text-xs font-medium text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3.5 py-2.5">
+              <p className="text-xs font-medium text-[#C13C1B] bg-[#EF4E26]/10 border border-[#EF4E26]/30 rounded-xl px-3.5 py-2.5">
                 {resetError}
               </p>
             )}
 
             {resetSuccessMsg && (
-              <div className="text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-3 flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+              <div className="text-xs font-medium text-[#2B388E] bg-[#2B388E]/10 border border-[#2B388E]/30 rounded-xl px-3.5 py-3 flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#2B388E]" />
                 <span>{resetSuccessMsg}</span>
               </div>
             )}
 
-            <p className="text-[11px] leading-relaxed text-slate-500">
+            <p className="text-[11px] leading-relaxed text-[#6B6A73]">
               The admin will set a new password for this college and hand it to your college
               coordinator. Ask them for it after the request is approved.
             </p>
@@ -357,7 +365,7 @@ export const DemoLoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={resetSending}
-              className="w-full rounded-xl bg-gradient-to-r from-[#F5A623] to-[#E45231] hover:brightness-110 text-[#111015] font-extrabold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition disabled:opacity-60"
+              className="w-full rounded-xl bg-gradient-to-r from-[#F5A21F] to-[#EF4E26] hover:brightness-110 text-[#231F20] font-extrabold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition disabled:opacity-60"
             >
               <KeyRound className="w-4 h-4" />
               <span>{resetSending ? 'Sending…' : 'Send request to admin'}</span>
@@ -365,9 +373,9 @@ export const DemoLoginPage: React.FC = () => {
           </form>
         </div>
       ) : (
-        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#17161B]/95 p-7 sm:p-9 shadow-2xl space-y-6">
+        <div className="relative w-full max-w-[440px] rounded-3xl border border-[#231F20]/10 bg-white p-7 sm:p-9 shadow-xl space-y-6">
           {localOnly && (
-            <div className="rounded-2xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3.5 text-[11px] font-semibold leading-relaxed text-[#F4A629] space-y-1.5">
+            <div className="rounded-2xl border border-[#F5A21F]/50 bg-[#F5A21F]/10 p-3.5 text-[11px] font-semibold leading-relaxed text-[#2B388E] space-y-1.5">
               <p>
                 This browser is signed out of the shared database, so it is showing its own saved
                 copy. Sign in below to load the live numbers.
@@ -382,31 +390,31 @@ export const DemoLoginPage: React.FC = () => {
             </div>
           )}
           <div className="text-center space-y-2">
-            <div className="mx-auto w-14 h-14 rounded-full bg-[#1D9FD8]/15 border border-[#1D9FD8]/30 flex items-center justify-center text-[#38BDF8]">
+            <div className="mx-auto w-14 h-14 rounded-full bg-[#2B388E]/10 border border-[#2B388E]/25 flex items-center justify-center text-[#2B388E]">
               <ShieldCheck className="w-6 h-6" />
             </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#231F20]">
               Official Sign In
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#5C5B63]">
               THANAFUS 7.0 • Enter your official username or email and password
             </p>
-            <p className="text-[11px] leading-relaxed text-slate-500">
-              Admin: <span className="text-slate-300">admin</span> and your password.
-              College leader: <span className="text-slate-300">DSAHFZ001</span> and your password.
+            <p className="text-[11px] leading-relaxed text-[#6B6A73]">
+              Admin: <span className="text-[#4A4A52]">admin</span> and your password.
+              College leader: <span className="text-[#4A4A52]">DSAHFZ001</span> and your password.
               Judge: your email and password.
-              Media team: <span className="text-slate-300">media</span> and the team code.
+              Media team: <span className="text-[#4A4A52]">media</span> and the team code.
               Participant: your chest number and your college code.
             </p>
           </div>
 
           <form onSubmit={handleSignIn} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-[#4A4A52]">
                 Email or Username
               </label>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <KeyRound className="w-4 h-4 text-[#83828C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   autoComplete="username"
@@ -416,14 +424,14 @@ export const DemoLoginPage: React.FC = () => {
                     if (loginError) setLoginError(null)
                   }}
                   placeholder="Enter username or email..."
-                  className="w-full rounded-xl border border-white/15 bg-[#121D3A] pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#38BDF8]"
+                  className="w-full rounded-xl border border-[#231F20]/15 bg-white pl-10 pr-4 py-3 text-sm text-[#231F20] placeholder:text-[#83828C] focus:outline-none focus:border-[#2B388E]"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-slate-300">
+                <label className="block text-xs font-semibold text-[#4A4A52]">
                   Password
                 </label>
                 <button
@@ -433,13 +441,13 @@ export const DemoLoginPage: React.FC = () => {
                     setResetSuccessMsg(null)
                     setForgotMode(true)
                   }}
-                  className="text-xs font-semibold text-[#38BDF8] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#2B388E] hover:underline cursor-pointer"
                 >
                   Forgot Password?
                 </button>
               </div>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-[#83828C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type={showPwd ? 'text' : 'password'}
                   autoComplete="current-password"
@@ -449,12 +457,12 @@ export const DemoLoginPage: React.FC = () => {
                     if (loginError) setLoginError(null)
                   }}
                   placeholder="Enter password..."
-                  className="w-full rounded-xl border border-white/15 bg-[#121D3A] pl-10 pr-10 py-3 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#38BDF8]"
+                  className="w-full rounded-xl border border-[#231F20]/15 bg-white pl-10 pr-10 py-3 text-sm text-[#231F20] placeholder:text-[#83828C] focus:outline-none focus:border-[#2B388E]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPwd((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#83828C] hover:text-[#231F20] cursor-pointer"
                   aria-label="Toggle password visibility"
                 >
                   {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -463,14 +471,14 @@ export const DemoLoginPage: React.FC = () => {
             </div>
 
             {loginError && (
-              <p className="text-xs font-medium text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3.5 py-2.5">
+              <p className="text-xs font-medium text-[#C13C1B] bg-[#EF4E26]/10 border border-[#EF4E26]/30 rounded-xl px-3.5 py-2.5">
                 {loginError}
               </p>
             )}
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-gradient-to-r from-[#0284C7] to-[#2563EB] hover:brightness-110 text-white font-bold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
+              className="w-full rounded-xl bg-gradient-to-r from-[#2B388E] to-[#1E2A78] hover:brightness-110 text-white font-bold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
             >
               <LogIn className="w-4 h-4" />
               <span>Sign In</span>

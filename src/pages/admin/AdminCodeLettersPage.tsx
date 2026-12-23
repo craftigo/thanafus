@@ -333,7 +333,7 @@ export const AdminCodeLettersPage: React.FC = () => {
 
   const cardSurface = cn(
     'rounded-2xl border p-5 transition',
-    light ? 'bg-white border-slate-200' : 'bg-[#17161B]/95 border-white/10'
+    light ? 'bg-white border-[#DCDEE7]' : 'bg-[#17161B]/95 border-white/10'
   )
 
   return (
@@ -341,11 +341,11 @@ export const AdminCodeLettersPage: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#F4A629]/15 border border-[#F4A629]/30 flex items-center justify-center text-[#F4A629] shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#F5A21F]/15 border border-[#F5A21F]/30 flex items-center justify-center text-[#2B388E] shrink-0">
             <Shield className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#F4A629]">
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#2B388E]">
               Candidate Code Letter Manager
             </h1>
             <p className="text-xs opacity-70 mt-0.5">
@@ -361,8 +361,8 @@ export const AdminCodeLettersPage: React.FC = () => {
             className={cn(
               'rounded-xl px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition',
               viewMode === 'sheets'
-                ? 'bg-[#F4A629] text-[#111015] shadow'
-                : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                ? 'bg-[#F5A21F] text-[#231F20] shadow'
+                : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
             )}
           >
             <Trophy className="w-3.5 h-3.5" />
@@ -374,8 +374,8 @@ export const AdminCodeLettersPage: React.FC = () => {
             className={cn(
               'rounded-xl px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition',
               viewMode === 'scanner'
-                ? 'bg-[#F4A629] text-[#111015] shadow'
-                : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                ? 'bg-[#F5A21F] text-[#231F20] shadow'
+                : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
             )}
           >
             <Camera className="w-3.5 h-3.5" />
@@ -385,9 +385,9 @@ export const AdminCodeLettersPage: React.FC = () => {
       </div>
 
       {/* Code Letter Shuffle & Custom Draw Banner */}
-      <div className="rounded-2xl border border-violet-500/35 bg-gradient-to-r from-[#1A103D] via-[#22154D] to-[#131940] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-lg">
+      <div className="rounded-2xl border border-[#2B388E]/35 bg-gradient-to-r from-[#1A103D] via-[#22154D] to-[#131940] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-lg">
         <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-violet-500/25 border border-violet-400/35 flex items-center justify-center text-violet-300 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#2B388E]/25 border border-violet-400/35 flex items-center justify-center text-[#2B388E] shrink-0">
             <Shuffle className="w-5 h-5" />
           </div>
           <div>
@@ -396,12 +396,12 @@ export const AdminCodeLettersPage: React.FC = () => {
                 {shuffleDrawOn ? 'Code Letter Shuffle' : 'Code Letter Shuffle & Custom Draw'}
               </h2>
               {shuffleDrawOn && (
-                <span className="rounded-md bg-violet-500/30 border border-violet-400/40 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-violet-200">
+                <span className="rounded-md bg-[#2B388E]/30 border border-violet-400/40 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#2B388E]">
                   ACTIVE
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-[#4A4A52]">
               {shuffleDrawOn
                 ? 'Random raffle draw & custom code letter manager'
                 : 'Random raffle draw with custom code letter & member assignment'}
@@ -418,8 +418,8 @@ export const AdminCodeLettersPage: React.FC = () => {
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-extrabold cursor-pointer transition',
             shuffleDrawOn
-              ? 'border-violet-400 bg-violet-600 text-white shadow-lg shadow-violet-900/50'
-              : 'border-white/15 bg-white/10 text-slate-300'
+              ? 'border-violet-400 bg-[#2B388E] text-white shadow-lg shadow-violet-900/50'
+              : 'border-white/15 bg-white/10 text-[#4A4A52]'
           )}
         >
           <span
@@ -434,7 +434,7 @@ export const AdminCodeLettersPage: React.FC = () => {
 
       {/* Gateway Scope Bar */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C5B63] mr-1">
           Gateway Scope:
         </span>
         {['all', 'Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'].map((gw) => (
@@ -448,8 +448,8 @@ export const AdminCodeLettersPage: React.FC = () => {
             className={cn(
               'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
               gatewayFilter === gw
-                ? 'bg-[#38BDF8] text-[#111015]'
-                : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                ? 'bg-[#389AC4] text-[#231F20]'
+                : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
             )}
           >
             {gw === 'all' ? 'All Gateways' : gw}
@@ -460,11 +460,11 @@ export const AdminCodeLettersPage: React.FC = () => {
       {/* SHUFFLE MODE PANEL (when toggle is ON) */}
       {shuffleDrawOn && (
         <div className="space-y-4">
-          <div className={cn(cardSurface, 'space-y-5 border-violet-500/25')}>
+          <div className={cn(cardSurface, 'space-y-5 border-[#2B388E]/25')}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-violet-400" />
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#5C5B63] flex items-center gap-1.5">
+                  <Filter className="w-3.5 h-3.5 text-[#2B388E]" />
                   <span>Category Filter:</span>
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -485,8 +485,8 @@ export const AdminCodeLettersPage: React.FC = () => {
                       className={cn(
                         'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
                         shuffleCat === tab.id
-                          ? 'bg-violet-600 text-white shadow'
-                          : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                          ? 'bg-[#2B388E] text-white shadow'
+                          : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
                       )}
                     >
                       {tab.label}
@@ -495,14 +495,14 @@ export const AdminCodeLettersPage: React.FC = () => {
                 </div>
               </div>
 
-              <span className="text-xs font-bold text-violet-400">
+              <span className="text-xs font-bold text-[#2B388E]">
                 {shuffleFilteredEvents.length} Programs Found
               </span>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
               <div className="lg:col-span-6 space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[#5C5B63] block">
                   Select Program / Event
                 </label>
                 <CustomSelect
@@ -521,7 +521,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               </div>
 
               <div className="lg:col-span-6 space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[#5C5B63] block">
                   Shuffle Batch Size
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
@@ -533,8 +533,8 @@ export const AdminCodeLettersPage: React.FC = () => {
                       className={cn(
                         'px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition',
                         batchPreset === preset
-                          ? 'bg-violet-600 text-white shadow'
-                          : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                          ? 'bg-[#2B388E] text-white shadow'
+                          : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
                       )}
                     >
                       {preset === 'custom' ? 'Custom' : preset}
@@ -563,19 +563,19 @@ export const AdminCodeLettersPage: React.FC = () => {
                   <h3 className="font-heading text-base font-extrabold text-white">
                     {shuffleEvent.title}
                   </h3>
-                  <p className="text-xs text-slate-400 capitalize">
-                    Category: <strong className="text-slate-200">{shuffleEvent.ageCategories.join(', ')}</strong> • Type:{' '}
-                    <strong className="text-slate-200">{shuffleEvent.participationType}</strong>
+                  <p className="text-xs text-[#5C5B63] capitalize">
+                    Category: <strong className="text-[#3A3A40]">{shuffleEvent.ageCategories.join(', ')}</strong> • Type:{' '}
+                    <strong className="text-[#3A3A40]">{shuffleEvent.participationType}</strong>
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                  <span className="rounded-lg border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-violet-200">
+                  <span className="rounded-lg border border-violet-400/30 bg-[#2B388E]/15 px-3 py-1 text-[#2B388E]">
                     {shuffleEventRegs.length} Total Candidates
                   </span>
-                  <span className="rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-emerald-300">
+                  <span className="rounded-lg border border-[#2B388E]/30 bg-[#2B388E]/15 px-3 py-1 text-[#2B388E]">
                     {unassignedShuffleRegs.length} Unassigned
                   </span>
-                  <span className="rounded-lg border border-[#F4A629]/35 bg-[#F4A629]/15 px-3 py-1 text-[#F4A629]">
+                  <span className="rounded-lg border border-[#F5A21F]/35 bg-[#F5A21F]/15 px-3 py-1 text-[#2B388E]">
                     Batch: {effectiveBatchSize} Slots
                   </span>
                 </div>
@@ -584,27 +584,27 @@ export const AdminCodeLettersPage: React.FC = () => {
               {/* Custom Code Letter & Member ID */}
               <form
                 onSubmit={handleSetCustomLetter}
-                className="rounded-2xl border border-[#F4A629]/30 bg-gradient-to-r from-[#1A1612] via-[#13172B] to-[#17161B] p-5 space-y-3.5"
+                className="rounded-2xl border border-[#F5A21F]/30 bg-gradient-to-r from-[#1A1612] via-[#13172B] to-[#17161B] p-5 space-y-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="font-heading text-sm font-extrabold text-[#F4A629] flex items-center gap-1.5">
+                    <h4 className="font-heading text-sm font-extrabold text-[#2B388E] flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4" />
                       <span>Custom Code Letter &amp; Member ID</span>
                     </h4>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
+                    <p className="text-[11px] text-[#4A4A52] mt-0.5">
                       Set custom code letter and member ID directly. Once assigned, this code letter will{' '}
-                      <strong className="text-[#F4A629]">NEVER</strong> be repeated in the shuffle draw.
+                      <strong className="text-[#2B388E]">NEVER</strong> be repeated in the shuffle draw.
                     </p>
                   </div>
-                  <span className="rounded-md border border-[#F4A629]/30 bg-[#F4A629]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#F4A629]">
+                  <span className="rounded-md border border-[#F5A21F]/30 bg-[#F5A21F]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#2B388E]">
                     Manual / Custom Option
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                   <div className="md:col-span-5 space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-[#5C5B63] block">
                       Candidate (CDIC Number or Name)
                     </label>
                     <input
@@ -612,11 +612,11 @@ export const AdminCodeLettersPage: React.FC = () => {
                       value={manualCandidateQuery}
                       onChange={(e) => setManualCandidateQuery(e.target.value)}
                       placeholder="TYPE CDIC NO (E.G. TH 001) OR NAME..."
-                      className="w-full rounded-xl border border-white/15 bg-[#081026] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F4A629]"
+                      className="w-full rounded-xl border border-white/15 bg-[#081026] px-3.5 py-2.5 text-xs text-white placeholder:text-[#6B6A73] focus:outline-none focus:border-[#F5A21F]"
                     />
                   </div>
                   <div className="md:col-span-4 space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-[#5C5B63] block">
                       Custom Code Letter
                     </label>
                     <input
@@ -624,13 +624,13 @@ export const AdminCodeLettersPage: React.FC = () => {
                       value={manualCodeLetter}
                       onChange={(e) => setManualCodeLetter(e.target.value.toUpperCase())}
                       placeholder="E.G. A, B, X..."
-                      className="w-full rounded-xl border border-white/15 bg-[#081026] px-3.5 py-2.5 text-xs font-mono uppercase text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F4A629]"
+                      className="w-full rounded-xl border border-white/15 bg-[#081026] px-3.5 py-2.5 text-xs font-mono uppercase text-white placeholder:text-[#6B6A73] focus:outline-none focus:border-[#F5A21F]"
                     />
                   </div>
                   <div className="md:col-span-3">
                     <button
                       type="submit"
-                      className="w-full rounded-xl bg-[#A17419] hover:bg-[#F4A629] hover:text-[#111015] text-white font-bold text-xs py-2.5 px-4 flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      className="w-full rounded-xl bg-[#F5A21F] hover:bg-[#F5A21F] hover:text-[#231F20] text-white font-bold text-xs py-2.5 px-4 flex items-center justify-center gap-1.5 cursor-pointer transition"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>Set Custom Letter</span>
@@ -646,7 +646,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               type="button"
               disabled={isShuffling}
               onClick={handleStartShuffle}
-              className="rounded-xl bg-violet-600 hover:bg-violet-500 text-white px-5 py-2.5 text-xs font-extrabold inline-flex items-center gap-2 shadow-lg shadow-violet-950/50 cursor-pointer transition disabled:opacity-60"
+              className="rounded-xl bg-[#2B388E] hover:bg-[#2B388E] text-white px-5 py-2.5 text-xs font-extrabold inline-flex items-center gap-2 shadow-lg shadow-violet-950/50 cursor-pointer transition disabled:opacity-60"
             >
               <Shuffle className={cn('w-4 h-4', isShuffling && 'animate-spin')} />
               <span>{isShuffling ? 'Shuffling...' : `Start Shuffle (${effectiveBatchSize} Slots)`}</span>
@@ -656,7 +656,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               type="button"
               disabled={shuffledSlots.length === 0 || isShuffling}
               onClick={handleReshuffleRemaining}
-              className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 px-4 py-2.5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition disabled:opacity-40"
+              className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-[#3A3A40] px-4 py-2.5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition disabled:opacity-40"
             >
               <RotateCcw className={cn('w-3.5 h-3.5', isShuffling && 'animate-spin')} />
               <span>Re-shuffle Remaining</span>
@@ -666,7 +666,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleApplyShuffle}
-                className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#111015] px-5 py-2.5 text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition"
+                className="rounded-xl bg-[#F5A21F] hover:brightness-110 text-[#231F20] px-5 py-2.5 text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition"
               >
                 <Save className="w-4 h-4" />
                 <span>Save &amp; Apply Code Letters</span>
@@ -676,7 +676,7 @@ export const AdminCodeLettersPage: React.FC = () => {
 
           {shuffledSlots.length > 0 && (
             <div className="space-y-3">
-              <p className="text-xs font-semibold text-[#38BDF8]">
+              <p className="text-xs font-semibold text-[#2B388E]">
                 {isShuffling
                   ? 'Shuffling secret code letters...'
                   : 'Shuffle complete! Click a card to reveal, then enter CDIC Number to auto-add to this program.'}
@@ -715,22 +715,22 @@ export const AdminCodeLettersPage: React.FC = () => {
                         isShuffling
                           ? 'border-violet-400 bg-violet-950/50 shadow-lg shadow-violet-900/40'
                           : slot.assignedLabel
-                            ? 'border-emerald-400/50 bg-emerald-950/20'
+                            ? 'border-[#2B388E]/50 bg-emerald-950/20'
                             : slot.revealed
                               ? 'border-violet-400/50 bg-[#0D1636]'
-                              : 'border-white/10 bg-[#111015] hover:border-violet-400/40'
+                              : 'border-white/10 bg-[#231F20] hover:border-violet-400/40'
                       )}
                     >
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-[#5C5B63]">
                         SLOT {slot.slotIdx}
                       </span>
 
                       {isShuffling ? (
-                        <span className="mt-2 font-display text-4xl font-black text-violet-300 animate-pulse">
+                        <span className="mt-2 font-display text-4xl font-black text-[#2B388E] animate-pulse">
                           {previewLetter}
                         </span>
                       ) : !slot.revealed ? (
-                        <span className="mt-2 font-display text-4xl font-black text-slate-600">
+                        <span className="mt-2 font-display text-4xl font-black text-[#4A4A52]">
                           ?
                         </span>
                       ) : (
@@ -756,7 +756,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                                   prev.map((s, i) => (i === idx ? { ...s, editing: false } : s))
                                 )
                               }
-                              className="w-16 mx-auto block rounded-lg border border-violet-400/50 bg-violet-500/20 px-2 py-1 text-center font-mono text-lg font-black text-white uppercase"
+                              className="w-16 mx-auto block rounded-lg border border-violet-400/50 bg-[#2B388E]/20 px-2 py-1 text-center font-mono text-lg font-black text-white uppercase"
                             />
                           ) : (
                             <button
@@ -767,7 +767,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                                   prev.map((s, i) => (i === idx ? { ...s, editing: true } : s))
                                 )
                               }
-                              className="font-display text-3xl font-black text-[#F4A629] hover:scale-105 transition cursor-pointer"
+                              className="font-display text-3xl font-black text-[#2B388E] hover:scale-105 transition cursor-pointer"
                             >
                               {slot.codeLetter}
                             </button>
@@ -790,18 +790,18 @@ export const AdminCodeLettersPage: React.FC = () => {
                                 )
                               }}
                               placeholder="CDIC NO (E.G. TH 001)"
-                              className="w-full rounded-lg border border-white/15 bg-[#081026] px-2.5 py-1.5 text-center font-mono text-[11px] font-bold text-white placeholder:text-slate-500 uppercase focus:outline-none focus:border-[#38BDF8]"
+                              className="w-full rounded-lg border border-white/15 bg-[#081026] px-2.5 py-1.5 text-center font-mono text-[11px] font-bold text-white placeholder:text-[#6B6A73] uppercase focus:outline-none focus:border-[#389AC4]"
                             />
                             <button
                               type="submit"
-                              className="w-full rounded-lg bg-[#38BDF8] hover:brightness-110 text-[#111015] py-1 text-[10px] font-extrabold cursor-pointer transition"
+                              className="w-full rounded-lg bg-[#389AC4] hover:brightness-110 text-[#231F20] py-1 text-[10px] font-extrabold cursor-pointer transition"
                             >
                               Assign CDIC →
                             </button>
                           </form>
 
                           {slot.assignedLabel && (
-                            <p className="text-[10px] font-bold text-emerald-300 truncate">
+                            <p className="text-[10px] font-bold text-[#2B388E] truncate">
                               ✓ {slot.assignedLabel}
                             </p>
                           )}
@@ -821,23 +821,23 @@ export const AdminCodeLettersPage: React.FC = () => {
         <div className={cn(cardSurface, 'space-y-5')}>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[240px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#5C5B63] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={chestSearch}
                 onChange={(e) => setChestSearch(e.target.value.toUpperCase())}
                 placeholder="Enter Chest / CDIC Number (e.g. TH001)..."
-                className="w-full rounded-xl border border-white/15 bg-white/[0.04] pl-10 pr-4 py-2.5 text-sm font-mono uppercase text-white placeholder:text-slate-400 focus:outline-none focus:border-[#F4A629]"
+                className="w-full rounded-xl border border-white/15 bg-white/[0.04] pl-10 pr-4 py-2.5 text-sm font-mono uppercase text-white placeholder:text-[#5C5B63] focus:outline-none focus:border-[#F5A21F]"
               />
             </div>
           </div>
 
           {!chestSearch.trim() ? (
-            <p className="text-xs text-slate-400 py-6 text-center">
+            <p className="text-xs text-[#5C5B63] py-6 text-center">
               Enter a participant&apos;s Chest / CDIC Number above to view &amp; edit their secret Code Letters across all registered programs.
             </p>
           ) : !matchedCandidate ? (
-            <p className="text-xs text-[#FF6B4A] py-6 text-center">
+            <p className="text-xs text-[#C13C1B] py-6 text-center">
               No participant found with Chest / CDIC Number &ldquo;{chestSearch.trim()}&rdquo;.
             </p>
           ) : (
@@ -846,15 +846,15 @@ export const AdminCodeLettersPage: React.FC = () => {
                 <div>
                   <h3 className="font-heading text-lg font-bold text-white">
                     {matchedCandidate.fullName}{' '}
-                    <span className="font-mono text-xs text-[#38BDF8]">({matchedCandidate.chestNumber})</span>
+                    <span className="font-mono text-xs text-[#2B388E]">({matchedCandidate.chestNumber})</span>
                   </h3>
-                  <p className="text-xs text-slate-400 capitalize">
+                  <p className="text-xs text-[#5C5B63] capitalize">
                     {AGE_CATEGORY_LABELS[matchedCandidate.ageCategory as keyof typeof AGE_CATEGORY_LABELS] ?? 'Outside the cut-off'} • {colleges.find((c) => c.id === matchedCandidate.collegeId)?.name}
                   </p>
                 </div>
               </div>
               {candidateRegs.length === 0 ? (
-                <p className="text-xs text-slate-400 py-4">No registered programs found for this participant.</p>
+                <p className="text-xs text-[#5C5B63] py-4">No registered programs found for this participant.</p>
               ) : (
                 <div className="space-y-2.5">
                   {candidateRegs.map((reg) => {
@@ -866,7 +866,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                         className="rounded-xl border border-white/10 bg-[#081026] p-3.5 flex flex-wrap items-center justify-between gap-3"
                       >
                         <div>
-                          <span className="font-mono text-xs text-[#38BDF8]">{ev?.code}</span>
+                          <span className="font-mono text-xs text-[#2B388E]">{ev?.code}</span>
                           <p className="font-bold text-sm text-white">{ev?.title}</p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -880,7 +880,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                               }))
                             }
                             placeholder="Code (e.g. A)"
-                            className="w-28 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-center font-mono text-sm font-bold text-[#F4A629] uppercase"
+                            className="w-28 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-center font-mono text-sm font-bold text-[#2B388E] uppercase"
                           />
                           <button
                             type="button"
@@ -889,7 +889,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                                 { registrationId: reg.id, codeLetter: val },
                               ])
                             }
-                            className="rounded-lg bg-[#F4A629] text-[#111015] px-3 py-1.5 text-xs font-bold cursor-pointer"
+                            className="rounded-lg bg-[#F5A21F] text-[#231F20] px-3 py-1.5 text-xs font-bold cursor-pointer"
                           >
                             Save
                           </button>
@@ -910,8 +910,8 @@ export const AdminCodeLettersPage: React.FC = () => {
           {/* Category Selection Row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-[#F4A629]" />
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#5C5B63] flex items-center gap-1.5">
+                <Filter className="w-3.5 h-3.5 text-[#2B388E]" />
                 <span>Category Selection:</span>
               </p>
               <div className="flex flex-wrap gap-2">
@@ -928,8 +928,8 @@ export const AdminCodeLettersPage: React.FC = () => {
                     className={cn(
                       'px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition',
                       catFilter === tab.id
-                        ? 'bg-[#F4A629] text-[#111015]'
-                        : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                        ? 'bg-[#F5A21F] text-[#231F20]'
+                        : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
                     )}
                   >
                     {tab.label}
@@ -938,7 +938,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               </div>
             </div>
 
-            <span className="text-xs font-bold text-[#F4A629]">
+            <span className="text-xs font-bold text-[#2B388E]">
               {filteredEvents.length} Programs Found
             </span>
           </div>
@@ -946,13 +946,13 @@ export const AdminCodeLettersPage: React.FC = () => {
           {/* Search & Dropdowns */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-6 relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#5C5B63] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search program by name or code..."
-                className="w-full rounded-xl border border-white/15 bg-white/[0.04] pl-10 pr-4 py-2.5 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#F4A629]"
+                className="w-full rounded-xl border border-white/15 bg-white/[0.04] pl-10 pr-4 py-2.5 text-xs text-white placeholder:text-[#5C5B63] focus:outline-none focus:border-[#F5A21F]"
               />
             </div>
             <div className="md:col-span-3">
@@ -982,7 +982,7 @@ export const AdminCodeLettersPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <div className="flex items-center justify-between text-[11px] text-[#5C5B63]">
             <span>Select an event to view registered participants, add/edit code letters, and send to Judge Dashboard.</span>
             <span>{filteredEvents.length} Programs Found</span>
           </div>
@@ -996,33 +996,33 @@ export const AdminCodeLettersPage: React.FC = () => {
                 <div
                   key={ev.id}
                   onClick={() => openSheet(ev.id)}
-                  className="rounded-2xl border border-white/10 bg-[#081026] hover:border-[#F4A629]/50 p-4 space-y-3 cursor-pointer transition flex flex-col justify-between"
+                  className="rounded-2xl border border-white/10 bg-[#081026] hover:border-[#F5A21F]/50 p-4 space-y-3 cursor-pointer transition flex flex-col justify-between"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-heading text-sm font-extrabold text-white leading-snug">
                         {ev.title}
                       </h3>
-                      <span className="rounded-md bg-[#F4A629]/15 border border-[#F4A629]/35 px-2 py-0.5 text-[10px] font-bold uppercase text-[#F4A629] shrink-0">
+                      <span className="rounded-md bg-[#F5A21F]/15 border border-[#F5A21F]/35 px-2 py-0.5 text-[10px] font-bold uppercase text-[#2B388E] shrink-0">
                         {ev.participationType}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                      <span className="rounded bg-white/10 px-2 py-0.5 text-slate-300 capitalize">
+                      <span className="rounded bg-white/10 px-2 py-0.5 text-[#4A4A52] capitalize">
                         {ev.ageCategories.join(', ')}
                       </span>
-                      <span className="rounded bg-white/10 px-2 py-0.5 text-slate-300">
+                      <span className="rounded bg-white/10 px-2 py-0.5 text-[#4A4A52]">
                         {ev.stageType === 'stage' ? 'Stage' : 'Non-Stage'}
                       </span>
-                      <span className="rounded bg-[#1D9FD8]/15 px-2 py-0.5 text-[#38BDF8] font-mono">
+                      <span className="rounded bg-[#2B388E]/15 px-2 py-0.5 text-[#2B388E] font-mono">
                         {evRegs.length} entries • {assignedCount} coded
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] text-xs">
-                    <span className="text-slate-400">Click to assign code letters</span>
-                    <span className="font-bold text-[#F4A629]">Open Sheet →</span>
+                    <span className="text-[#5C5B63]">Click to assign code letters</span>
+                    <span className="font-bold text-[#2B388E]">Open Sheet →</span>
                   </div>
                 </div>
               )
@@ -1039,13 +1039,13 @@ export const AdminCodeLettersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedEventId(null)}
-                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs font-bold text-[#3A3A40] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Programs</span>
               </button>
               <div>
-                <span className="font-mono text-xs text-[#38BDF8]">{activeEvent.code}</span>
+                <span className="font-mono text-xs text-[#2B388E]">{activeEvent.code}</span>
                 <h2 className="font-heading text-lg font-extrabold text-white">
                   {activeEvent.title}
                 </h2>
@@ -1056,7 +1056,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleShuffleAssign}
-                className="rounded-xl bg-violet-500/20 border border-violet-400/40 text-violet-200 hover:bg-violet-500/30 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="rounded-xl bg-[#2B388E]/20 border border-violet-400/40 text-[#2B388E] hover:bg-[#2B388E]/30 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Shuffle className="w-3.5 h-3.5" />
                 <span>Shuffle &amp; Auto-Assign (A, B, C...)</span>
@@ -1064,7 +1064,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleClearSheet}
-                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-300 px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-[#4A4A52] px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Eraser className="w-3.5 h-3.5" />
                 <span>Clear All</span>
@@ -1072,7 +1072,7 @@ export const AdminCodeLettersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSaveSheet}
-                className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#111015] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                className="rounded-xl bg-[#F5A21F] hover:brightness-110 text-[#231F20] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>Save &amp; Send to Judge</span>
@@ -1081,14 +1081,14 @@ export const AdminCodeLettersPage: React.FC = () => {
           </div>
 
           {activeRegistrations.length === 0 ? (
-            <p className="text-sm text-slate-400 py-10 text-center">
+            <p className="text-sm text-[#5C5B63] py-10 text-center">
               No college entries registered for {activeEvent.title} yet.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-white/10 text-slate-400">
+                  <tr className="border-b border-white/10 text-[#5C5B63]">
                     <th className="py-2.5 pr-4">#</th>
                     <th className="py-2.5 pr-4">Participant(s) / Team</th>
                     <th className="py-2.5 pr-4">Chest No</th>
@@ -1106,14 +1106,14 @@ export const AdminCodeLettersPage: React.FC = () => {
                     const codeVal = draftCodes[reg.id] ?? reg.codeLetter ?? ''
                     return (
                       <tr key={reg.id} className="hover:bg-white/[0.02]">
-                        <td className="py-3 pr-4 font-mono text-slate-400">{idx + 1}</td>
+                        <td className="py-3 pr-4 font-mono text-[#5C5B63]">{idx + 1}</td>
                         <td className="py-3 pr-4 font-bold text-white">
                           {memberList.map((m) => m?.fullName).join(', ') || reg.teamName || 'Team'}
                         </td>
-                        <td className="py-3 pr-4 font-mono text-[#38BDF8]">
+                        <td className="py-3 pr-4 font-mono text-[#2B388E]">
                           {memberList.map((m) => m?.chestNumber).join(', ') || '—'}
                         </td>
-                        <td className="py-3 pr-4 text-slate-300">{col?.shortName || reg.collegeId}</td>
+                        <td className="py-3 pr-4 text-[#4A4A52]">{col?.shortName || reg.collegeId}</td>
                         <td className="py-3 pr-4">
                           <input
                             type="text"
@@ -1125,16 +1125,16 @@ export const AdminCodeLettersPage: React.FC = () => {
                               }))
                             }
                             placeholder="Blank"
-                            className="w-24 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-center font-mono text-sm font-extrabold text-[#F4A629] uppercase focus:outline-none focus:border-[#F4A629]"
+                            className="w-24 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-center font-mono text-sm font-extrabold text-[#2B388E] uppercase focus:outline-none focus:border-[#F5A21F]"
                           />
                         </td>
                         <td className="py-3 text-right">
                           {codeVal.trim() ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#1D9FD8]/20 text-[#38BDF8] px-2.5 py-0.5 text-[10px] font-bold">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#2B388E]/20 text-[#2B388E] px-2.5 py-0.5 text-[10px] font-bold">
                               <CheckCircle2 className="w-3 h-3" /> Assigned
                             </span>
                           ) : (
-                            <span className="rounded-full bg-white/10 text-slate-400 px-2.5 py-0.5 text-[10px]">
+                            <span className="rounded-full bg-white/10 text-[#5C5B63] px-2.5 py-0.5 text-[10px]">
                               Blank (Hidden)
                             </span>
                           )}

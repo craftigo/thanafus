@@ -215,7 +215,7 @@ export const AdminPasswordsPage: React.FC = () => {
           'inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold cursor-pointer transition border',
           vaultUnlocked
             ? light
-              ? 'bg-[#e3e0d9] border-[#1c1b1f]/12 text-[#1c1b1f] hover:bg-[#d9d6ce]'
+              ? 'bg-[#EDEFF5] border-[#231F20]/12 text-[#231F20] hover:bg-[#d9d6ce]'
               : 'bg-white/[0.06] border-white/[0.12] text-white hover:bg-white/[0.1]'
             : 'tf-gradient-pill border-transparent shadow-sm hover:brightness-105'
         )}
@@ -234,7 +234,7 @@ export const AdminPasswordsPage: React.FC = () => {
             <div
               className={cn(
                 'rounded-2xl border p-5 space-y-3',
-                light ? 'bg-white border-slate-200' : 'bg-[#17161B] border-white/10'
+                light ? 'bg-white border-[#DCDEE7]' : 'bg-[#17161B] border-white/10'
               )}
             >
               <h2 className="font-heading text-sm font-bold opacity-85">
@@ -246,11 +246,11 @@ export const AdminPasswordsPage: React.FC = () => {
                     key={req.id}
                     className={cn(
                       'rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs',
-                      light ? 'bg-slate-50 border-slate-200' : 'bg-[#090F24] border-white/10'
+                      light ? 'bg-[#F2F4F9] border-[#DCDEE7]' : 'bg-[#090F24] border-white/10'
                     )}
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-bold text-[#38BDF8]">{req.username}</span>
+                      <span className="font-mono font-bold text-[#2B388E]">{req.username}</span>
                       <span className="font-semibold">{req.displayName}</span>
                     </div>
                     <StatusBadge
@@ -298,10 +298,10 @@ export const AdminPasswordsPage: React.FC = () => {
                   className={cn(
                     'inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition',
                     credFilter === tab.id
-                      ? 'bg-[#38BDF8] text-[#111015]'
+                      ? 'bg-[#389AC4] text-[#231F20]'
                       : light
-                        ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                        : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                        ? 'border border-[#D2D5E0] bg-white text-[#231F20] hover:bg-[#F2F4F9]'
+                        : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
                   )}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -322,8 +322,8 @@ export const AdminPasswordsPage: React.FC = () => {
                   className={cn(
                     'px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition',
                     gatewayFilter === gw
-                      ? 'bg-[#F5A623] text-[#111015]'
-                      : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                      ? 'bg-[#F5A21F] text-[#231F20]'
+                      : 'border border-white/15 bg-white/5 text-[#4A4A52] hover:bg-white/10'
                   )}
                 >
                   {gw === 'all' ? 'All Gateways' : gw}
@@ -334,7 +334,7 @@ export const AdminPasswordsPage: React.FC = () => {
 
           {/* Search Bar */}
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5C5B63]" />
             <input
               type="search"
               value={searchQuery}
@@ -342,7 +342,7 @@ export const AdminPasswordsPage: React.FC = () => {
               placeholder="Search by college name, DSAHFZ code, judge name, username, or email..."
               className={cn(
                 'w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs outline-none',
-                light ? 'bg-white border-slate-300 text-slate-900' : 'bg-[#17161B] border-white/15 text-white'
+                light ? 'bg-white border-[#D2D5E0] text-[#231F20]' : 'bg-[#17161B] border-white/15 text-white'
               )}
             />
           </div>
@@ -353,7 +353,7 @@ export const AdminPasswordsPage: React.FC = () => {
               <div
                 className={cn(
                   'rounded-2xl border p-8 text-center text-xs opacity-70',
-                  light ? 'bg-white border-slate-200' : 'bg-[#17161B] border-white/10'
+                  light ? 'bg-white border-[#DCDEE7]' : 'bg-[#17161B] border-white/10'
                 )}
               >
                 No matching accounts found.
@@ -364,7 +364,7 @@ export const AdminPasswordsPage: React.FC = () => {
                   key={row.id}
                   className={cn(
                     'rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-4',
-                    light ? 'bg-white border-slate-200' : 'bg-[#17161B] border-white/10'
+                    light ? 'bg-white border-[#DCDEE7]' : 'bg-[#17161B] border-white/10'
                   )}
                 >
                   <div className="min-w-0 space-y-1">
@@ -390,16 +390,16 @@ export const AdminPasswordsPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="rounded-xl border border-current/15 px-3 py-1.5 text-xs">
                       <span className="opacity-60 mr-1.5">User:</span>
-                      <span className="font-mono font-bold text-[#38BDF8]">{row.username}</span>
+                      <span className="font-mono font-bold text-[#2B388E]">{row.username}</span>
                     </div>
                     <div className="rounded-xl border border-current/15 px-3 py-1.5 text-xs">
                       <span className="opacity-60 mr-1.5">Pass:</span>
-                      <span className="font-mono font-bold text-[#F5A623]">{row.password}</span>
+                      <span className="font-mono font-bold text-[#2B388E]">{row.password}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleCopy(row)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8]/15 text-[#38BDF8] hover:bg-[#38BDF8]/25 px-3 py-2 text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#389AC4]/15 text-[#2B388E] hover:bg-[#389AC4]/25 px-3 py-2 text-xs font-bold cursor-pointer"
                     >
                       {copiedId === row.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedId === row.id ? 'Copied' : 'Copy'}</span>
@@ -443,11 +443,11 @@ export const AdminPasswordsPage: React.FC = () => {
               placeholder="Enter exact vault password..."
               className={cn(
                 'w-full rounded-xl border px-3 py-2.5 text-sm font-mono outline-none',
-                light ? 'border-[#1c1b1f]/15 bg-[#e6e4df]' : 'border-white/[0.12] bg-white/[0.04]'
+                light ? 'border-[#231F20]/15 bg-[#F4F5F9]' : 'border-white/[0.12] bg-white/[0.04]'
               )}
             />
           </div>
-          {vaultError && <p className="text-xs font-semibold text-rose-400">{vaultError}</p>}
+          {vaultError && <p className="text-xs font-semibold text-[#C13C1B]">{vaultError}</p>}
           <div className="flex justify-end gap-2">
             <button
               type="button"

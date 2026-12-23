@@ -61,7 +61,7 @@ export const Modal: React.FC<ModalProps> = ({
                 : 'max-h-[90vh] rounded-2xl p-6',
               maxWidth,
               light
-                ? 'bg-[#f3f1ec] text-[#1c1b1f] border-[#1c1b1f]/12 shadow-2xl'
+                ? 'bg-[#FFFFFF] text-[#231F20] border-[#231F20]/12 shadow-2xl'
                 : 'bg-[#18161d] text-[#f4f3f6] border-white/[0.1] shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85)]',
             )}
           >

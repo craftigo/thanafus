@@ -20,7 +20,7 @@ export const ConfirmDelete: React.FC<{
   <Modal open={open} onClose={onCancel} title={title} light={light} maxWidth="max-w-md">
     <div className="space-y-4">
       <div className="flex items-start gap-2.5">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B4A]" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C13C1B]" />
         <div className="space-y-1 text-sm">
           <p className="font-semibold">{what}</p>
           {detail && <p className="text-xs opacity-70">{detail}</p>}
@@ -33,7 +33,7 @@ export const ConfirmDelete: React.FC<{
           onClick={onCancel}
           className={cn(
             'w-full rounded-xl border px-4 py-2.5 text-xs font-bold cursor-pointer sm:w-auto',
-            light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+            light ? 'border-[#231F20]/15 hover:bg-[#231F20]/5' : 'border-white/15 hover:bg-white/5',
           )}
         >
           Cancel
@@ -41,7 +41,7 @@ export const ConfirmDelete: React.FC<{
         <button
           type="button"
           onClick={onConfirm}
-          className="w-full rounded-xl bg-[#E45231] px-4 py-2.5 text-xs font-extrabold text-white cursor-pointer hover:brightness-110 sm:w-auto"
+          className="w-full rounded-xl bg-[#EF4E26] px-4 py-2.5 text-xs font-extrabold text-white cursor-pointer hover:brightness-110 sm:w-auto"
         >
           {confirmLabel}
         </button>

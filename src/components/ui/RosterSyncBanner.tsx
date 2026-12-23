@@ -24,8 +24,8 @@ export const RosterSyncBanner: React.FC<{ light?: boolean }> = ({ light }) => {
       className={cn(
         'mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-[11px] font-semibold',
         light
-          ? 'border-rose-300/70 bg-rose-100/80 text-rose-900'
-          : 'border-rose-400/35 bg-rose-500/12 text-rose-200',
+          ? 'border-[#EF4E26]/70 bg-rose-100/80 text-[#C13C1B]'
+          : 'border-[#EF4E26]/35 bg-[#EF4E26]/12 text-[#C13C1B]',
       )}
       role="alert"
     >
@@ -51,7 +51,7 @@ export const RosterSyncBanner: React.FC<{ light?: boolean }> = ({ light }) => {
             'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition cursor-pointer disabled:opacity-50',
             light
               ? 'border-rose-900/30 bg-white/60 hover:bg-white/90'
-              : 'border-rose-300/40 bg-white/5 hover:bg-white/15',
+              : 'border-[#EF4E26]/40 bg-white/5 hover:bg-white/15',
           )}
         >
           <RefreshCw className={cn('w-3 h-3', retrying && 'animate-spin')} />

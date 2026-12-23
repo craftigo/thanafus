@@ -21,6 +21,28 @@
   --tf-font-editorial: 'Cormorant Garamond', Georgia, serif;
   --tf-font-body: 'Manrope', sans-serif;
   --tf-font-ml: 'Noto Sans Malayalam', 'Manrope', sans-serif;
+
+  /* CustomSelect tones. The dark values are the default (public site); the managing
+     side switches them to the brand light palette through body.tf-theme-light. */
+  --tf-select-bg: #1a181f;
+  --tf-select-bg-hover: #22202a;
+  --tf-select-border: rgba(255, 255, 255, 0.1);
+  --tf-select-text: #f4f3f6;
+  --tf-select-muted: #a1a1aa;
+  --tf-select-option-hover: rgba(255, 255, 255, 0.06);
+  --tf-select-active: rgba(201, 167, 245, 0.2);
+  --tf-select-accent: #c9a7f5;
+}
+
+body.tf-theme-light {
+  --tf-select-bg: #FFFFFF;
+  --tf-select-bg-hover: #F4F5F9;
+  --tf-select-border: rgba(35, 31, 32, 0.14);
+  --tf-select-text: #231F20;
+  --tf-select-muted: #6B6A73;
+  --tf-select-option-hover: rgba(35, 31, 32, 0.05);
+  --tf-select-active: rgba(43, 56, 142, 0.12);
+  --tf-select-accent: #2B388E;
 }
 
 @layer base {
@@ -135,20 +157,22 @@
 .tf-dash-dark {
   background-color: #0d0c0f;
   background-image:
-    radial-gradient(680px circle at 14% 0%, rgba(201, 167, 245, 0.10), transparent 60%),
-    radial-gradient(560px circle at 88% 6%, rgba(252, 224, 139, 0.075), transparent 58%),
-    radial-gradient(540px circle at 60% 100%, rgba(108, 210, 245, 0.06), transparent 60%);
+    radial-gradient(680px circle at 14% 0%, rgba(43, 56, 142, 0.28), transparent 60%),
+    radial-gradient(560px circle at 88% 6%, rgba(245, 162, 31, 0.09), transparent 58%),
+    radial-gradient(540px circle at 60% 100%, rgba(56, 154, 196, 0.10), transparent 60%);
   color: #f4f3f6;
 }
 
 /* Soft muted warm-stone light mode — zero harsh #FFFFFF glare */
+/* Thanafus 7.0 brand light theme — white-dominant surface, navy + ink text,
+   amber / orange-red / sky-blue accents (brand guideline palette and ratio). */
 .tf-dash-light {
-  background-color: #e6e4df;
+  background-color: #F4F5F9;
   background-image:
-    radial-gradient(680px circle at 12% 0%, rgba(167, 139, 250, 0.13), transparent 60%),
-    radial-gradient(520px circle at 90% 8%, rgba(245, 196, 81, 0.12), transparent 58%),
-    radial-gradient(480px circle at 50% 100%, rgba(99, 210, 243, 0.10), transparent 60%);
-  color: #1c1b1f;
+    radial-gradient(760px circle at 10% -6%, rgba(43, 56, 142, 0.055), transparent 62%),
+    radial-gradient(620px circle at 92% 4%, rgba(245, 162, 31, 0.07), transparent 60%),
+    radial-gradient(560px circle at 50% 104%, rgba(56, 154, 196, 0.06), transparent 62%);
+  color: #231F20;
 }
 
 .tf-card-dark {
@@ -164,25 +188,25 @@
 }
 
 .tf-card-light {
-  background: linear-gradient(160deg, #f3f1ec 0%, #ece9e3 100%);
-  border: 1px solid rgba(28, 27, 31, 0.1);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 8px 24px -12px rgba(28, 27, 31, 0.12);
+  background: linear-gradient(160deg, #FFFFFF 0%, #FBFBFE 100%);
+  border: 1px solid rgba(35, 31, 32, 0.1);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 10px 26px -16px rgba(35, 31, 32, 0.18);
   transition: border-color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
 }
 
 .tf-card-light:hover {
-  border-color: rgba(124, 92, 230, 0.28);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 14px 30px -14px rgba(124, 92, 230, 0.16);
+  border-color: rgba(43, 56, 142, 0.26);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 16px 32px -18px rgba(43, 56, 142, 0.22);
 }
 
 .tf-gradient-pill {
-  background: linear-gradient(135deg, #c9a7f5 0%, #a58df5 55%, #84d6f5 100%);
-  color: #131118;
+  background: linear-gradient(135deg, #3A47A0 0%, #2B388E 55%, #22307C 100%);
+  color: #FFFFFF;
 }
 
 .tf-gradient-gold {
-  background: linear-gradient(135deg, #fce08b 0%, #f5c451 100%);
-  color: #1a160c;
+  background: linear-gradient(135deg, #F7B342 0%, #F5A21F 100%);
+  color: #231F20;
 }
 
 .tf-hatched-dark {

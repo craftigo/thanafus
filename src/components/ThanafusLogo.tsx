@@ -15,14 +15,14 @@ export const ThanafusLogo: React.FC<ThanafusLogoProps> = ({ size = 'sm', classNa
       animate={{ opacity: 1, scale: 1 }}
       whileHover={{ y: -2, scale: 1.03 }}
       transition={{ duration: 0.35 }}
-      className={`relative inline-flex items-center rounded-xl bg-white/95 px-3 py-1 border border-[#25A6CD]/35 shadow-[0_6px_22px_rgba(37,166,205,0.22)] overflow-hidden ${className}`}
+      className={`relative inline-flex items-center rounded-xl bg-white/95 px-3 py-1 border border-[#389AC4]/35 shadow-[0_6px_22px_rgba(37,166,205,0.22)] overflow-hidden ${className}`}
     >
       {size === 'hero' && (
         <motion.span
           aria-hidden="true"
           animate={{ scale: [0.96, 1.12, 0.96], opacity: [0.55, 0, 0.55] }}
           transition={{ duration: 2.6, repeat: Infinity, ease: 'easeOut' }}
-          className="pointer-events-none absolute -inset-1 rounded-2xl border-2 border-[#1D9FD8]/45"
+          className="pointer-events-none absolute -inset-1 rounded-2xl border-2 border-[#2B388E]/45"
         />
       )}
       <img

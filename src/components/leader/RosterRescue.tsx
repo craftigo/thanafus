@@ -36,7 +36,7 @@ export const RosterRescue: React.FC<{ light?: boolean }> = ({ light }) => {
 
   const card = cn(
     'rounded-2xl border p-4 space-y-3',
-    light ? 'border-[#B45309]/40 bg-[#FEF3C7]' : 'border-[#F4A629]/40 bg-[#F4A629]/[0.07]',
+    light ? 'border-[#B26A0B]/40 bg-[#FEF3C7]' : 'border-[#F5A21F]/40 bg-[#F5A21F]/[0.07]',
   )
 
   const uploadBackup = () => {
@@ -91,14 +91,14 @@ export const RosterRescue: React.FC<{ light?: boolean }> = ({ light }) => {
   return (
     <div className={card}>
       <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#F4A629]" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#2B388E]" />
         <div className="space-y-1 text-xs">
           <p className="font-bold">
             {backup.length > 0
               ? `This browser still has ${backup.length} student${backup.length === 1 ? '' : 's'} saved from before the sign-in.`
               : `${unknown.length} entr${unknown.length === 1 ? 'y was' : 'ies were'} made with students this browser no longer has.`}
           </p>
-          <p className={light ? 'text-[#7C2D12]' : 'text-slate-300'}>
+          <p className={light ? 'text-[#7C2D12]' : 'text-[#4A4A52]'}>
             {backup.length > 0
               ? 'Upload them to the shared database and every entry that names them shows the name.'
               : 'Type each name once and it will appear on every entry that person is on.'}
@@ -110,7 +110,7 @@ export const RosterRescue: React.FC<{ light?: boolean }> = ({ light }) => {
         <button
           type="button"
           onClick={uploadBackup}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#F4A629] px-3.5 py-2 text-xs font-extrabold text-[#0D0D0D] cursor-pointer hover:brightness-105"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5A21F] px-3.5 py-2 text-xs font-extrabold text-[#231F20] cursor-pointer hover:brightness-105"
         >
           <Upload className="h-3.5 w-3.5" /> Upload this roster to the shared database
         </button>
@@ -120,10 +120,10 @@ export const RosterRescue: React.FC<{ light?: boolean }> = ({ light }) => {
         <div className="space-y-2">
           {unknown.map((person, index) => (
             <div key={person.id} className="flex items-center gap-2">
-              <span className="w-16 shrink-0 text-[11px] font-bold text-[#F4A629]">
+              <span className="w-16 shrink-0 text-[11px] font-bold text-[#2B388E]">
                 Student {index + 1}
               </span>
-              <span className="w-12 shrink-0 font-mono text-[10px] text-[#F4A629]/70">
+              <span className="w-12 shrink-0 font-mono text-[10px] text-[#2B388E]/70">
                 {person.codeLetter}
               </span>
               <input
@@ -133,7 +133,7 @@ export const RosterRescue: React.FC<{ light?: boolean }> = ({ light }) => {
                 aria-label={`Name for student ${index + 1}`}
                 className={cn(
                   'w-full rounded-xl border px-3 py-2 text-xs',
-                  light ? 'border-[#0D0D0D]/15 bg-white' : 'border-white/15 bg-white/[0.04] text-white',
+                  light ? 'border-[#231F20]/15 bg-white' : 'border-white/15 bg-white/[0.04] text-white',
                 )}
               />
             </div>
@@ -141,7 +141,7 @@ export const RosterRescue: React.FC<{ light?: boolean }> = ({ light }) => {
           <button
             type="button"
             onClick={saveNames}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F4A629]/50 px-3.5 py-2 text-xs font-bold text-[#F4A629] cursor-pointer hover:bg-[#F4A629]/10"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5A21F]/50 px-3.5 py-2 text-xs font-bold text-[#2B388E] cursor-pointer hover:bg-[#F5A21F]/10"
           >
             <UserPlus className="h-3.5 w-3.5" /> Save these names
           </button>

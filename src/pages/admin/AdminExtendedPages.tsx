@@ -78,7 +78,7 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setOpenAdd(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] text-[#111015] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#389AC4] text-[#231F20] border-2 border-[#231F20] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
         >
           <Plus className="w-4 h-4" /> Create User
         </button>
@@ -103,7 +103,7 @@ export const AdminUsersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setMediaAccessCode(codeDraft)}
-            className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-bold cursor-pointer"
+            className="rounded-xl bg-[#389AC4] text-[#231F20] px-4 py-2 text-xs font-bold cursor-pointer"
           >
             Save code
           </button>
@@ -140,18 +140,18 @@ export const AdminUsersPage: React.FC = () => {
           aria-label="Filter by role"
           className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs"
         >
-          <option value="all" className="text-black">All Roles</option>
-          <option value="super_admin" className="text-black">Super Admin</option>
-          <option value="college_leader" className="text-black">College Leader</option>
-          <option value="judge" className="text-black">Judge</option>
-          <option value="media_team" className="text-black">Media Team</option>
-          <option value="coordinator" className="text-black">Coordinator</option>
+          <option value="all" className="text-[#231F20]">All Roles</option>
+          <option value="super_admin" className="text-[#231F20]">Super Admin</option>
+          <option value="college_leader" className="text-[#231F20]">College Leader</option>
+          <option value="judge" className="text-[#231F20]">Judge</option>
+          <option value="media_team" className="text-[#231F20]">Media Team</option>
+          <option value="coordinator" className="text-[#231F20]">Coordinator</option>
         </select>
       </div>
 
       <div className="space-y-3">
         {filtered.map((u) => (
-          <div key={u.id} className={cn('rounded-xl border-2 p-4 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#17161B] border-[#2E2E2B]')}>
+          <div key={u.id} className={cn('rounded-xl border-2 p-4 flex flex-wrap items-center justify-between gap-4', light ? 'bg-white border-[#231F20]' : 'bg-[#17161B] border-[#2E2E2B]')}>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-heading font-bold text-sm">{u.name}</span>
@@ -186,15 +186,15 @@ export const AdminUsersPage: React.FC = () => {
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Fictional Email" className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
           <div className="grid grid-cols-2 gap-3">
             <select value={role} onChange={(e) => setRole(e.target.value as DemoRole)} className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm">
-              <option value="college_leader" className="text-black">College Leader</option>
-              <option value="judge" className="text-black">Judge</option>
-              <option value="media_team" className="text-black">Media Team</option>
-              <option value="coordinator" className="text-black">Coordinator</option>
-              <option value="super_admin" className="text-black">Super Admin</option>
+              <option value="college_leader" className="text-[#231F20]">College Leader</option>
+              <option value="judge" className="text-[#231F20]">Judge</option>
+              <option value="media_team" className="text-[#231F20]">Media Team</option>
+              <option value="coordinator" className="text-[#231F20]">Coordinator</option>
+              <option value="super_admin" className="text-[#231F20]">Super Admin</option>
             </select>
             <input type="text" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="College / Unit" className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm" />
           </div>
-          <button type="submit" className="w-full rounded-xl bg-[#38BDF8] text-[#111015] border-2 border-[#0D0D0D] py-2.5 text-xs font-mono font-bold uppercase cursor-pointer">
+          <button type="submit" className="w-full rounded-xl bg-[#389AC4] text-[#231F20] border-2 border-[#231F20] py-2.5 text-xs font-mono font-bold uppercase cursor-pointer">
             Create Account
           </button>
         </form>
@@ -206,9 +206,9 @@ export const AdminUsersPage: React.FC = () => {
 type IntelCategoryKey = 'junior' | 'senior' | 'general'
 
 const INTEL_CATEGORIES: Array<{ key: IntelCategoryKey; label: string; dot: string; accent: string }> = [
-  { key: 'junior', label: 'Junior', dot: '#6CD2F5', accent: 'text-[#6CD2F5]' },
-  { key: 'senior', label: 'Senior', dot: '#C9A7F5', accent: 'text-[#C9A7F5]' },
-  { key: 'general', label: 'General', dot: '#FCE08B', accent: 'text-[#FCE08B]' },
+  { key: 'junior', label: 'Junior', dot: '#389AC4', accent: 'text-[#2B388E]' },
+  { key: 'senior', label: 'Senior', dot: '#2B388E', accent: 'text-[#2B388E]' },
+  { key: 'general', label: 'General', dot: '#F5A21F', accent: 'text-[#B26A0B]' },
 ]
 
 function eventIntelCategory(ev: EventItem): IntelCategoryKey {
@@ -685,13 +685,13 @@ export const AdminIntelligencePage: React.FC = () => {
 
   const surfaceCard = light ? 'tf-card-light' : 'tf-card-dark'
   const subtlePill = light
-    ? 'bg-[#EAE6DE] border-[#D8D3C8] text-[#1D1B18]'
+    ? 'bg-[#F2F4F9] border-[#DCDEE7] text-[#1D1B18]'
     : 'bg-white/[0.04] border-white/10 text-white'
 
   const rankBadgeStyle = (idx: number) => {
-    if (idx === 0) return 'bg-[#FCE08B] text-[#161518] border-[#F4C44E]'
-    if (idx === 1) return 'bg-[#C9A7F5] text-[#161518] border-[#B285EE]'
-    if (idx === 2) return 'bg-[#F8C89B] text-[#161518] border-[#E8A568]'
+    if (idx === 0) return 'bg-[#F5A21F] text-[#231F20] border-[#F4C44E]'
+    if (idx === 1) return 'bg-[#2B388E] text-[#231F20] border-[#B285EE]'
+    if (idx === 2) return 'bg-[#F8C89B] text-[#231F20] border-[#E8A568]'
     return light ? 'bg-[#E5E1D8] text-[#35322D] border-[#CFC9BC]' : 'bg-white/[0.08] text-white/80 border-white/10'
   }
 
@@ -706,25 +706,25 @@ export const AdminIntelligencePage: React.FC = () => {
             : 'bg-gradient-to-br from-[#181822] via-[#14151D] to-[#0F1016] text-white border-white/10 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)]'
         )}
       >
-        <div className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#C9A7F5]/15 blur-3xl" />
-        <div className="pointer-events-none absolute right-24 -bottom-20 w-56 h-56 rounded-full bg-[#6CD2F5]/12 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#2B388E]/15 blur-3xl" />
+        <div className="pointer-events-none absolute right-24 -bottom-20 w-56 h-56 rounded-full bg-[#389AC4]/12 blur-3xl" />
 
         <div className="relative flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 border border-rose-400/30 text-rose-200 px-3 py-1 text-[10px] font-semibold tracking-wider uppercase">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EF4E26]/15 border border-[#EF4E26]/30 text-[#C13C1B] px-3 py-1 text-[10px] font-semibold tracking-wider uppercase">
                 <ShieldAlert className="w-3 h-3" />
                 Admin Intelligence Center — Confidential
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCE08B]/15 border border-[#FCE08B]/35 text-[#FCE08B] px-3 py-1 text-[10px] font-semibold tracking-wider uppercase">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5A21F]/15 border border-[#F5A21F]/35 text-[#B26A0B] px-3 py-1 text-[10px] font-semibold tracking-wider uppercase">
                 <Clock className="w-3 h-3" />
                 Includes Real Unpublished Saved Scores
               </span>
             </div>
 
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#6CD2F5]/15 border border-[#6CD2F5]/30 flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5 text-[#6CD2F5]" />
+              <div className="w-11 h-11 rounded-2xl bg-[#389AC4]/15 border border-[#389AC4]/30 flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5 text-[#2B388E]" />
               </div>
               <div>
                 <h1 className="font-heading text-xl sm:text-2xl font-bold tracking-tight text-white">
@@ -747,11 +747,11 @@ export const AdminIntelligencePage: React.FC = () => {
               className={cn(
                 'inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition cursor-pointer',
                 autoRefresh
-                  ? 'bg-[#7FE5A8]/15 border-[#7FE5A8]/35 text-[#7FE5A8]'
+                  ? 'bg-[#2B388E]/15 border-[#2B388E]/35 text-[#2B388E]'
                   : 'bg-white/[0.06] border-white/15 text-white/75'
               )}
             >
-              <span className={cn('w-2 h-2 rounded-full', autoRefresh ? 'bg-[#7FE5A8] animate-pulse' : 'bg-white/40')} />
+              <span className={cn('w-2 h-2 rounded-full', autoRefresh ? 'bg-[#2B388E] animate-pulse' : 'bg-white/40')} />
               {autoRefresh ? `Auto-Refresh: ${countdown}s` : 'Auto-Refresh: Paused'}
             </button>
 
@@ -777,7 +777,7 @@ export const AdminIntelligencePage: React.FC = () => {
             <button
               type="button"
               onClick={handleExportEvents}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#C9A7F5] hover:bg-[#d5b9f7] text-[#14151C] px-3.5 py-2 text-xs font-bold transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#2B388E] hover:bg-[#d5b9f7] text-[#14151C] px-3.5 py-2 text-xs font-bold transition cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5" />
               Export Events
@@ -802,76 +802,76 @@ export const AdminIntelligencePage: React.FC = () => {
           <p className="text-[11px] opacity-60 mt-1.5">{summary.totalRegisteredStudents} students registered</p>
         </div>
 
-        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#6CD2F5]/25')}>
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#6CD2F5]">
+        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#389AC4]/25')}>
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#2B388E]">
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Results Entered</span>
           </div>
           <div className="flex items-end justify-between gap-2 mt-2">
-            <span className="font-heading text-3xl font-bold tabular-nums text-[#6CD2F5]">
+            <span className="font-heading text-3xl font-bold tabular-nums text-[#2B388E]">
               <AnimatedNumber value={summary.entered} />
             </span>
-            <span className="text-xs font-semibold text-[#6CD2F5] mb-1">{summary.entryPct}%</span>
+            <span className="text-xs font-semibold text-[#2B388E] mb-1">{summary.entryPct}%</span>
           </div>
           <div className={cn('h-1.5 rounded-full overflow-hidden mt-2', light ? 'bg-black/10' : 'bg-white/10')}>
-            <div className="h-full rounded-full bg-[#6CD2F5] transition-all duration-500" style={{ width: `${summary.entryPct}%` }} />
+            <div className="h-full rounded-full bg-[#389AC4] transition-all duration-500" style={{ width: `${summary.entryPct}%` }} />
           </div>
         </div>
 
-        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-rose-400/25')}>
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-rose-400">
+        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#EF4E26]/25')}>
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#C13C1B]">
             <AlertTriangle className="w-3.5 h-3.5" />
             <span>Not Entered</span>
           </div>
           <div className="flex items-end justify-between gap-2 mt-2">
-            <span className="font-heading text-3xl font-bold tabular-nums text-rose-400">
+            <span className="font-heading text-3xl font-bold tabular-nums text-[#C13C1B]">
               <AnimatedNumber value={summary.notEntered} />
             </span>
-            <span className="text-[11px] font-semibold text-rose-400/85 mb-1">Pending Work</span>
+            <span className="text-[11px] font-semibold text-[#C13C1B]/85 mb-1">Pending Work</span>
           </div>
-          <p className="text-[11px] text-rose-400/80 mt-1.5">{summary.notEntered} events missing</p>
+          <p className="text-[11px] text-[#C13C1B]/80 mt-1.5">{summary.notEntered} events missing</p>
         </div>
 
-        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#7FE5A8]/25')}>
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#7FE5A8]">
+        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#2B388E]/25')}>
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#2B388E]">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Published</span>
           </div>
           <div className="flex items-end justify-between gap-2 mt-2">
-            <span className="font-heading text-3xl font-bold tabular-nums text-[#7FE5A8]">
+            <span className="font-heading text-3xl font-bold tabular-nums text-[#2B388E]">
               <AnimatedNumber value={summary.published} />
             </span>
-            <span className="text-xs font-semibold text-[#7FE5A8] mb-1">{summary.pubPct}%</span>
+            <span className="text-xs font-semibold text-[#2B388E] mb-1">{summary.pubPct}%</span>
           </div>
           <div className={cn('h-1.5 rounded-full overflow-hidden mt-2', light ? 'bg-black/10' : 'bg-white/10')}>
-            <div className="h-full rounded-full bg-[#7FE5A8] transition-all duration-500" style={{ width: `${summary.pubPct}%` }} />
+            <div className="h-full rounded-full bg-[#2B388E] transition-all duration-500" style={{ width: `${summary.pubPct}%` }} />
           </div>
         </div>
 
-        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#FCE08B]/25')}>
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#FCE08B]">
+        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#F5A21F]/25')}>
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#B26A0B]">
             <Clock className="w-3.5 h-3.5" />
             <span>Waiting Publish</span>
           </div>
           <div className="flex items-end justify-between gap-2 mt-2">
-            <span className="font-heading text-3xl font-bold tabular-nums text-[#FCE08B]">
+            <span className="font-heading text-3xl font-bold tabular-nums text-[#B26A0B]">
               <AnimatedNumber value={summary.waitingPublish} />
             </span>
-            <span className="text-[11px] font-semibold text-[#FCE08B]/85 mb-1">Admin Action</span>
+            <span className="text-[11px] font-semibold text-[#B26A0B]/85 mb-1">Admin Action</span>
           </div>
           <p className="text-[11px] opacity-65 mt-1.5">Entered &amp; ready to publish</p>
         </div>
 
-        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#C9A7F5]/25')}>
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#C9A7F5]">
+        <div className={cn(surfaceCard, 'p-4 flex flex-col justify-between min-h-[118px] border-[#2B388E]/25')}>
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#2B388E]">
             <Eye className="w-3.5 h-3.5" />
             <span>Needs Review</span>
           </div>
           <div className="flex items-end justify-between gap-2 mt-2">
-            <span className="font-heading text-3xl font-bold tabular-nums text-[#C9A7F5]">
+            <span className="font-heading text-3xl font-bold tabular-nums text-[#2B388E]">
               <AnimatedNumber value={summary.needsReview} />
             </span>
-            <span className="text-[11px] font-semibold text-[#C9A7F5]/85 mb-1">Pending/Flags</span>
+            <span className="text-[11px] font-semibold text-[#2B388E]/85 mb-1">Pending/Flags</span>
           </div>
           <p className="text-[11px] opacity-65 mt-1.5">
             {summary.pendingAppeals} appeals • {summary.draftScores} drafts
@@ -889,7 +889,7 @@ export const AdminIntelligencePage: React.FC = () => {
             className={cn(
               'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold border transition cursor-pointer',
               categoryFilter === 'all'
-                ? 'bg-[#6CD2F5] text-[#14151C] border-transparent'
+                ? 'bg-[#389AC4] text-[#14151C] border-transparent'
                 : subtlePill
             )}
           >
@@ -903,7 +903,7 @@ export const AdminIntelligencePage: React.FC = () => {
               className={cn(
                 'shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold border transition cursor-pointer',
                 categoryFilter === cat.key
-                  ? 'bg-[#C9A7F5] text-[#14151C] border-transparent'
+                  ? 'bg-[#2B388E] text-[#14151C] border-transparent'
                   : subtlePill
               )}
             >
@@ -921,7 +921,7 @@ export const AdminIntelligencePage: React.FC = () => {
             className={cn(
               'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition cursor-pointer',
               gatewayFilter === 'all'
-                ? 'bg-[#FCE08B] text-[#14151C] border-transparent'
+                ? 'bg-[#F5A21F] text-[#14151C] border-transparent'
                 : subtlePill
             )}
           >
@@ -935,7 +935,7 @@ export const AdminIntelligencePage: React.FC = () => {
               className={cn(
                 'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition cursor-pointer',
                 gatewayFilter === gw
-                  ? 'bg-[#FCE08B] text-[#14151C] border-transparent'
+                  ? 'bg-[#F5A21F] text-[#14151C] border-transparent'
                   : subtlePill
               )}
             >
@@ -949,7 +949,7 @@ export const AdminIntelligencePage: React.FC = () => {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-base font-bold flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#6CD2F5]" />
+            <Layers className="w-4 h-4 text-[#2B388E]" />
             Category Result Progress &amp; Completion
           </h2>
           <span className="text-[11px] opacity-60">Real database counts per division</span>
@@ -969,21 +969,21 @@ export const AdminIntelligencePage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <div className={cn('rounded-2xl p-3 border', light ? 'bg-[#EAE6DE]/75 border-[#DAD5CA]' : 'bg-white/[0.03] border-white/[0.07]')}>
+                <div className={cn('rounded-2xl p-3 border', light ? 'bg-[#F2F4F9]/75 border-[#DCDEE7]' : 'bg-white/[0.03] border-white/[0.07]')}>
                   <p className="text-[10px] opacity-60">Entered</p>
-                  <p className="font-heading text-xl font-bold text-[#6CD2F5] mt-0.5 tabular-nums">{cat.entered}</p>
+                  <p className="font-heading text-xl font-bold text-[#2B388E] mt-0.5 tabular-nums">{cat.entered}</p>
                 </div>
-                <div className={cn('rounded-2xl p-3 border', light ? 'bg-[#EAE6DE]/75 border-[#DAD5CA]' : 'bg-white/[0.03] border-white/[0.07]')}>
+                <div className={cn('rounded-2xl p-3 border', light ? 'bg-[#F2F4F9]/75 border-[#DCDEE7]' : 'bg-white/[0.03] border-white/[0.07]')}>
                   <p className="text-[10px] opacity-60">Not Entered</p>
-                  <p className="font-heading text-xl font-bold text-rose-400 mt-0.5 tabular-nums">{cat.notEntered}</p>
+                  <p className="font-heading text-xl font-bold text-[#C13C1B] mt-0.5 tabular-nums">{cat.notEntered}</p>
                 </div>
-                <div className={cn('rounded-2xl p-3 border', light ? 'bg-[#EAE6DE]/75 border-[#DAD5CA]' : 'bg-white/[0.03] border-white/[0.07]')}>
+                <div className={cn('rounded-2xl p-3 border', light ? 'bg-[#F2F4F9]/75 border-[#DCDEE7]' : 'bg-white/[0.03] border-white/[0.07]')}>
                   <p className="text-[10px] opacity-60">Published</p>
-                  <p className="font-heading text-xl font-bold text-[#7FE5A8] mt-0.5 tabular-nums">{cat.published}</p>
+                  <p className="font-heading text-xl font-bold text-[#2B388E] mt-0.5 tabular-nums">{cat.published}</p>
                 </div>
-                <div className={cn('rounded-2xl p-3 border', light ? 'bg-[#EAE6DE]/75 border-[#DAD5CA]' : 'bg-white/[0.03] border-white/[0.07]')}>
+                <div className={cn('rounded-2xl p-3 border', light ? 'bg-[#F2F4F9]/75 border-[#DCDEE7]' : 'bg-white/[0.03] border-white/[0.07]')}>
                   <p className="text-[10px] opacity-60">Unpublished</p>
-                  <p className="font-heading text-xl font-bold text-[#FCE08B] mt-0.5 tabular-nums">{cat.unpublished}</p>
+                  <p className="font-heading text-xl font-bold text-[#B26A0B] mt-0.5 tabular-nums">{cat.unpublished}</p>
                 </div>
               </div>
 
@@ -991,20 +991,20 @@ export const AdminIntelligencePage: React.FC = () => {
                 <div>
                   <div className="flex items-center justify-between text-[11px] mb-1">
                     <span className="opacity-70">Entry Progress</span>
-                    <span className="font-semibold text-[#6CD2F5] tabular-nums">{cat.entryPct}%</span>
+                    <span className="font-semibold text-[#2B388E] tabular-nums">{cat.entryPct}%</span>
                   </div>
                   <div className={cn('h-1.5 rounded-full overflow-hidden', light ? 'bg-black/10' : 'bg-white/10')}>
-                    <div className="h-full rounded-full bg-[#6CD2F5] transition-all duration-500" style={{ width: `${cat.entryPct}%` }} />
+                    <div className="h-full rounded-full bg-[#389AC4] transition-all duration-500" style={{ width: `${cat.entryPct}%` }} />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between text-[11px] mb-1">
                     <span className="opacity-70">Publication Progress</span>
-                    <span className="font-semibold text-[#7FE5A8] tabular-nums">{cat.pubPct}%</span>
+                    <span className="font-semibold text-[#2B388E] tabular-nums">{cat.pubPct}%</span>
                   </div>
                   <div className={cn('h-1.5 rounded-full overflow-hidden', light ? 'bg-black/10' : 'bg-white/10')}>
-                    <div className="h-full rounded-full bg-[#7FE5A8] transition-all duration-500" style={{ width: `${cat.pubPct}%` }} />
+                    <div className="h-full rounded-full bg-[#2B388E] transition-all duration-500" style={{ width: `${cat.pubPct}%` }} />
                   </div>
                 </div>
               </div>
@@ -1018,14 +1018,14 @@ export const AdminIntelligencePage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-heading text-base font-bold flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-[#FCE08B]" />
+              <Trophy className="w-4 h-4 text-[#B26A0B]" />
               Category Top 5 Members (Internal Real Score)
             </h2>
             <p className="text-xs opacity-60 mt-0.5">
               Ranked by authoritative accumulated score from all entered events. Click any member to view full event breakdown.
             </p>
           </div>
-          <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold', light ? 'bg-[#F5E8B8]/70 border-[#E8D28C] text-[#4A3B08]' : 'bg-[#FCE08B]/10 border-[#FCE08B]/25 text-[#FCE08B]')}>
+          <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold', light ? 'bg-[#FDF1DC]/70 border-[#E8D28C] text-[#B26A0B]' : 'bg-[#F5A21F]/10 border-[#F5A21F]/25 text-[#B26A0B]')}>
             <Sparkles className="w-3 h-3" />
             Shows Published + Unpublished internal scores
           </span>
@@ -1054,7 +1054,7 @@ export const AdminIntelligencePage: React.FC = () => {
                     className={cn(
                       surfaceCard,
                       'p-4 text-left flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer group',
-                      idx === 0 && 'ring-1 ring-[#FCE08B]/40'
+                      idx === 0 && 'ring-1 ring-[#F5A21F]/40'
                     )}
                   >
                     <div className="space-y-2.5 w-full">
@@ -1069,7 +1069,7 @@ export const AdminIntelligencePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="font-heading font-bold text-sm leading-snug line-clamp-1 group-hover:text-[#6CD2F5] transition-colors">
+                        <p className="font-heading font-bold text-sm leading-snug line-clamp-1 group-hover:text-[#2B388E] transition-colors">
                           {m.displayName}
                         </p>
                         <p className="text-[11px] opacity-60 mt-0.5 flex items-center gap-1.5 line-clamp-1">
@@ -1088,11 +1088,11 @@ export const AdminIntelligencePage: React.FC = () => {
                       </div>
 
                       <div className="grid grid-cols-2 gap-1.5 text-[10px] font-semibold tabular-nums">
-                        <div className={cn('rounded-lg px-2 py-1 flex items-center justify-between', light ? 'bg-[#D7F0E0] text-[#14472B]' : 'bg-[#7FE5A8]/12 text-[#7FE5A8]')}>
+                        <div className={cn('rounded-lg px-2 py-1 flex items-center justify-between', light ? 'bg-[#E7EBF9] text-[#2B388E]' : 'bg-[#2B388E]/12 text-[#2B388E]')}>
                           <span className="opacity-75">Pub</span>
                           <span>{m.publishedPoints} pts</span>
                         </div>
-                        <div className={cn('rounded-lg px-2 py-1 flex items-center justify-between', light ? 'bg-[#F5E8B8] text-[#4A3B08]' : 'bg-[#FCE08B]/12 text-[#FCE08B]')}>
+                        <div className={cn('rounded-lg px-2 py-1 flex items-center justify-between', light ? 'bg-[#FDF1DC] text-[#B26A0B]' : 'bg-[#F5A21F]/12 text-[#B26A0B]')}>
                           <span className="opacity-75">Unpub</span>
                           <span>{m.unpublishedPoints} pts</span>
                         </div>
@@ -1127,8 +1127,8 @@ export const AdminIntelligencePage: React.FC = () => {
                 className={cn(
                   'w-full rounded-full border pl-8 pr-3.5 py-2 text-xs outline-none transition',
                   light
-                    ? 'bg-[#EAE6DE] border-[#D5CFC2] text-[#1D1B18] placeholder:text-[#6B675E] focus:border-[#6CD2F5]'
-                    : 'bg-white/[0.04] border-white/10 text-white placeholder:text-white/40 focus:border-[#6CD2F5]/60'
+                    ? 'bg-[#F2F4F9] border-[#DCDEE7] text-[#1D1B18] placeholder:text-[#6B6A73] focus:border-[#389AC4]'
+                    : 'bg-white/[0.04] border-white/10 text-white placeholder:text-white/40 focus:border-[#389AC4]/60'
                 )}
               />
             </div>
@@ -1142,12 +1142,12 @@ export const AdminIntelligencePage: React.FC = () => {
                   'rounded-full border px-3 py-1.5 text-[11px] font-semibold transition cursor-pointer',
                   explorerStatus === st
                     ? st === 'published'
-                      ? 'bg-[#7FE5A8] text-[#14151C] border-transparent'
+                      ? 'bg-[#2B388E] text-[#14151C] border-transparent'
                       : st === 'unpublished'
-                        ? 'bg-[#FCE08B] text-[#14151C] border-transparent'
+                        ? 'bg-[#F5A21F] text-[#14151C] border-transparent'
                         : st === 'not_entered'
-                          ? 'bg-rose-400 text-[#14151C] border-transparent'
-                          : 'bg-[#6CD2F5] text-[#14151C] border-transparent'
+                          ? 'bg-[#EF4E26] text-[#14151C] border-transparent'
+                          : 'bg-[#389AC4] text-[#14151C] border-transparent'
                     : subtlePill
                 )}
               >
@@ -1210,7 +1210,7 @@ export const AdminIntelligencePage: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-3 text-right tabular-nums font-bold">
                       {row.pointsAwarded !== null ? (
-                        <span className={row.isPublished ? 'text-[#7FE5A8]' : 'text-[#FCE08B]'}>+{row.pointsAwarded}</span>
+                        <span className={row.isPublished ? 'text-[#2B388E]' : 'text-[#B26A0B]'}>+{row.pointsAwarded}</span>
                       ) : (
                         <span className="opacity-40">—</span>
                       )}
@@ -1243,15 +1243,15 @@ export const AdminIntelligencePage: React.FC = () => {
         {selectedMember && (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
-              <div className={cn('rounded-2xl p-3.5 border', light ? 'bg-[#EAE6DE] border-[#D5CFC2]' : 'bg-white/[0.04] border-white/10')}>
+              <div className={cn('rounded-2xl p-3.5 border', light ? 'bg-[#F2F4F9] border-[#DCDEE7]' : 'bg-white/[0.04] border-white/10')}>
                 <p className="text-[10px] uppercase tracking-wider opacity-60">Total Internal</p>
                 <p className="font-heading text-2xl font-bold mt-0.5 tabular-nums">{selectedMember.totalPoints} pts</p>
               </div>
-              <div className={cn('rounded-2xl p-3.5 border', light ? 'bg-[#D7F0E0] border-[#B4DFC4] text-[#14472B]' : 'bg-[#7FE5A8]/10 border-[#7FE5A8]/25 text-[#7FE5A8]')}>
+              <div className={cn('rounded-2xl p-3.5 border', light ? 'bg-[#E7EBF9] border-[#B4DFC4] text-[#2B388E]' : 'bg-[#2B388E]/10 border-[#2B388E]/25 text-[#2B388E]')}>
                 <p className="text-[10px] uppercase tracking-wider opacity-75">Published</p>
                 <p className="font-heading text-2xl font-bold mt-0.5 tabular-nums">{selectedMember.publishedPoints} pts</p>
               </div>
-              <div className={cn('rounded-2xl p-3.5 border', light ? 'bg-[#F5E8B8] border-[#E5CF82] text-[#4A3B08]' : 'bg-[#FCE08B]/10 border-[#FCE08B]/25 text-[#FCE08B]')}>
+              <div className={cn('rounded-2xl p-3.5 border', light ? 'bg-[#FDF1DC] border-[#E5CF82] text-[#B26A0B]' : 'bg-[#F5A21F]/10 border-[#F5A21F]/25 text-[#B26A0B]')}>
                 <p className="text-[10px] uppercase tracking-wider opacity-75">Unpublished</p>
                 <p className="font-heading text-2xl font-bold mt-0.5 tabular-nums">{selectedMember.unpublishedPoints} pts</p>
               </div>
@@ -1263,7 +1263,7 @@ export const AdminIntelligencePage: React.FC = () => {
                   key={`${item.eventId}-${item.codeLetter}-${idx}`}
                   className={cn(
                     'rounded-2xl border p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs',
-                    light ? 'bg-[#EAE6DE]/60 border-[#D5CFC2]' : 'bg-white/[0.03] border-white/10'
+                    light ? 'bg-[#F2F4F9]/60 border-[#DCDEE7]' : 'bg-white/[0.03] border-white/10'
                   )}
                 >
                   <div>
@@ -1331,37 +1331,37 @@ export const AdminCertificatesPage: React.FC = () => {
         <button
           type="button"
           onClick={() => showToast(`Simulated bulk generation for ${certificates.length} certificates`)}
-          className="rounded-xl bg-[#38BDF8] text-[#111015] border-2 border-[#0D0D0D] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
+          className="rounded-xl bg-[#389AC4] text-[#231F20] border-2 border-[#231F20] px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer"
         >
           Bulk Generate (Simulated)
         </button>
       </div>
 
-      <form onSubmit={handleIssue} className={cn('rounded-xl border-2 p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#17161B] border-[#2E2E2B]')}>
+      <form onSubmit={handleIssue} className={cn('rounded-xl border-2 p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end', light ? 'bg-white border-[#231F20]' : 'bg-[#17161B] border-[#2E2E2B]')}>
         <input type="text" required value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="Recipient Name" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
         <input type="text" value={collegeName} onChange={(e) => setCollegeName(e.target.value)} placeholder="College" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
         <input type="text" value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="Event / Committee" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
         <select value={type} onChange={(e) => setType(e.target.value as 'winner' | 'participation' | 'volunteer')} className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs">
-          <option value="winner" className="text-black">Winner</option>
-          <option value="participation" className="text-black">Participation</option>
-          <option value="volunteer" className="text-black">Volunteer</option>
+          <option value="winner" className="text-[#231F20]">Winner</option>
+          <option value="participation" className="text-[#231F20]">Participation</option>
+          <option value="volunteer" className="text-[#231F20]">Volunteer</option>
         </select>
-        <button type="submit" className="rounded-lg bg-[#2E4DFF] text-white px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer">Issue Certificate</button>
+        <button type="submit" className="rounded-lg bg-[#2B388E] text-white px-4 py-2 text-xs font-mono font-bold uppercase cursor-pointer">Issue Certificate</button>
       </form>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {certificates.map((c) => (
-          <div key={c.id} className="rounded-xl border-2 border-[#38BDF8] bg-[#131216] text-[#F5F2EA] p-5 flex items-center justify-between gap-4">
+          <div key={c.id} className="rounded-xl border-2 border-[#389AC4] bg-[#131216] text-[#F5F2EA] p-5 flex items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-[#38BDF8]" />
-                <span className="font-mono text-xs text-[#38BDF8]">{c.verificationCode}</span>
+                <Award className="w-4 h-4 text-[#2B388E]" />
+                <span className="font-mono text-xs text-[#2B388E]">{c.verificationCode}</span>
                 <StatusBadge label={c.type} variant="gold" />
               </div>
               <h3 className="font-heading font-bold text-lg mt-1">{c.recipientName}</h3>
-              <p className="text-xs text-[#8E8E86]">{c.collegeName} • {c.eventTitle} ({c.positionOrRole})</p>
+              <p className="text-xs text-[#83828C]">{c.collegeName} • {c.eventTitle} ({c.positionOrRole})</p>
             </div>
-            <button type="button" onClick={() => showToast(`Simulated PDF preview: ${c.verificationCode}`)} className="rounded-lg border border-[#38BDF8] text-[#38BDF8] px-3 py-1.5 text-xs font-mono cursor-pointer">
+            <button type="button" onClick={() => showToast(`Simulated PDF preview: ${c.verificationCode}`)} className="rounded-lg border border-[#389AC4] text-[#2B388E] px-3 py-1.5 text-xs font-mono cursor-pointer">
               Preview
             </button>
           </div>
@@ -1376,7 +1376,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
   const committees = useFestStore((s) => s.committees)
   const tickets = useFestStore((s) => s.tickets)
   const resolveTicket = useFestStore((s) => s.resolveTicket)
-  const card = cn('rounded-xl border-2 p-5', light ? 'bg-white border-[#0D0D0D]' : 'bg-[#17161B] border-[#2E2E2B]')
+  const card = cn('rounded-xl border-2 p-5', light ? 'bg-white border-[#231F20]' : 'bg-[#17161B] border-[#2E2E2B]')
 
   return (
     <div className="space-y-8">
@@ -1388,7 +1388,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {committees.map((c) => (
           <div key={c.id} className={card}>
-            <Users className="w-4 h-4 text-[#38BDF8] mb-2" />
+            <Users className="w-4 h-4 text-[#2B388E] mb-2" />
             <p className="font-heading font-bold text-sm">{c.name}</p>
             <p className="text-xs opacity-70">{c.leadName} • {c.memberCount} vols</p>
           </div>
@@ -1396,7 +1396,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
       </div>
 
       <div className={card}>
-        <h2 className="font-heading font-bold mb-4 flex items-center gap-2"><Ticket className="w-4 h-4 text-[#FF4D2E]" /> Support Tickets Queue</h2>
+        <h2 className="font-heading font-bold mb-4 flex items-center gap-2"><Ticket className="w-4 h-4 text-[#C13C1B]" /> Support Tickets Queue</h2>
         <div className="space-y-3">
           {tickets.map((t) => (
             <div key={t.id} className="rounded-lg border border-current/15 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -1412,7 +1412,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => resolveTicket(t.id)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 text-[#111015] px-3 py-1.5 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#2B388E] text-[#231F20] px-3 py-1.5 text-xs font-bold cursor-pointer"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" /> Mark Resolved
                 </button>
@@ -1423,7 +1423,7 @@ export const AdminCommitteesSupportPage: React.FC = () => {
       </div>
 
       <div className={card}>
-        <h2 className="font-heading font-bold mb-2 flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#38BDF8]" /> Theme &amp; Branding Status</h2>
+        <h2 className="font-heading font-bold mb-2 flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#2B388E]" /> Theme &amp; Branding Status</h2>
         <p className="text-xs opacity-75">Current active theme: <strong>Kinetic Festival Poster (Temporary Phase 01)</strong>. Centralized tokens allow full Phase 02 rebranding without rewriting application logic.</p>
       </div>
     </div>
@@ -1443,14 +1443,14 @@ export const AdminParticipationLimitsPage: React.FC = () => {
 
   const card = cn(
     'rounded-2xl border p-5 sm:p-6 space-y-4',
-    light ? 'bg-white border-slate-200' : 'bg-[#17161B]/95 border-white/10'
+    light ? 'bg-white border-[#DCDEE7]' : 'bg-[#17161B]/95 border-white/10'
   )
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <Link to="/admin" className="text-xs font-semibold text-slate-400 hover:text-white transition">
+          <Link to="/admin" className="text-xs font-semibold text-[#5C5B63] hover:text-white transition">
             ← Back to Dashboard
           </Link>
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1">
@@ -1462,11 +1462,11 @@ export const AdminParticipationLimitsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#1D9FD8]/30 bg-[#191820] p-5 space-y-2 text-xs">
-        <p className="font-bold text-[#38BDF8] flex items-center gap-1.5">
+      <div className="rounded-2xl border border-[#2B388E]/30 bg-[#191820] p-5 space-y-2 text-xs">
+        <p className="font-bold text-[#2B388E] flex items-center gap-1.5">
           <Info className="w-4 h-4" /> How it works:
         </p>
-        <ul className="space-y-1 text-slate-300 list-disc list-inside">
+        <ul className="space-y-1 text-[#4A4A52] list-disc list-inside">
           <li>Set limits for each category (Junior, Senior, General) and global student rules.</li>
           <li>Official THANAFUS 7.0 Rules: Max 4 Individual items, Max 3 Group items, Max 1 Hifz item per student, Max 1 entry per college per item.</li>
           <li>When a college leader registers a participant, the system strictly validates and blocks exceeding these limits.</li>
@@ -1477,7 +1477,7 @@ export const AdminParticipationLimitsPage: React.FC = () => {
       <div className={card}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-heading text-lg font-bold text-[#F4A629]">
+            <h2 className="font-heading text-lg font-bold text-[#2B388E]">
               THANAFUS 7.0 Global Participation Rules
             </h2>
             <p className="text-xs opacity-65">Enforced across all 28 programs and 40 colleges</p>
@@ -1493,7 +1493,7 @@ export const AdminParticipationLimitsPage: React.FC = () => {
                 categories: cats,
               })
             }
-            className="rounded-xl bg-[#F4A629] hover:brightness-110 text-[#111015] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
+            className="rounded-xl bg-[#F5A21F] hover:brightness-110 text-[#231F20] px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
           >
             <Save className="w-3.5 h-3.5" /> Save All Limits
           </button>
@@ -1526,7 +1526,7 @@ export const AdminParticipationLimitsPage: React.FC = () => {
                       maxEntriesPerCollegePerItem: maxCol,
                     })
                   }
-                  className="rounded-lg bg-[#F4A629] text-[#111015] px-3 py-2 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  className="rounded-lg bg-[#F5A21F] text-[#231F20] px-3 py-2 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <Save className="w-3 h-3" /> Save
                 </button>
@@ -1573,7 +1573,7 @@ export const AdminParticipationLimitsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => updateParticipationLimits({ categories: cats })}
-                      className="rounded-lg bg-[#F4A629] text-[#111015] px-3 py-2 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      className="rounded-lg bg-[#F5A21F] text-[#231F20] px-3 py-2 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       <Save className="w-3 h-3" /> Save
                     </button>

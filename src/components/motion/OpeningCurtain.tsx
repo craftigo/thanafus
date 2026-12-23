@@ -24,13 +24,13 @@ export const OpeningCurtain: React.FC = () => {
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ y: '-100%', transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } }}
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0D0D0D] text-[#F5F2EA] pointer-events-none border-b-4 border-[#F4A629]"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#231F20] text-[#F5F2EA] pointer-events-none border-b-4 border-[#F5A21F]"
         >
           <motion.div
             initial={{ opacity: 0, letterSpacing: '0.5em', filter: 'blur(8px)' }}
             animate={{ opacity: 1, letterSpacing: '0.18em', filter: 'blur(0px)' }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="font-display text-4xl sm:text-6xl font-extrabold tracking-[0.18em] text-[#F4A629]"
+            className="font-display text-4xl sm:text-6xl font-extrabold tracking-[0.18em] text-[#2B388E]"
           >
             THANAFUS
           </motion.div>
@@ -38,7 +38,7 @@ export const OpeningCurtain: React.FC = () => {
             initial={{ scaleX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-3 h-[3px] w-44 origin-center bg-[#FF4D2E]"
+            className="mt-3 h-[3px] w-44 origin-center bg-[#EF4E26]"
           />
           <motion.p
             initial={{ opacity: 0 }}

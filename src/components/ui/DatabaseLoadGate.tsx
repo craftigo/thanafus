@@ -31,10 +31,10 @@ function clockOf(ms: number | null): string {
 }
 
 const cardClass = (light: boolean) => cn('rounded-3xl p-6 sm:p-8', light ? 'tf-card-light' : 'tf-card-dark')
-const mutedClass = (light: boolean) => (light ? 'text-zinc-500' : 'text-zinc-400')
+const mutedClass = (light: boolean) => (light ? 'text-[#6B6A73]' : 'text-[#5C5B63]')
 
 const Spinner: React.FC<{ light: boolean }> = ({ light }) => (
-  <Loader2 className={cn('h-5 w-5 animate-spin', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')} />
+  <Loader2 className={cn('h-5 w-5 animate-spin', light ? 'text-[#2B388E]' : 'text-[#2B388E]')} />
 )
 
 const RetryButton: React.FC<{ light: boolean; busy: boolean; onClick: () => void }> = ({ light, busy, onClick }) => (
@@ -45,8 +45,8 @@ const RetryButton: React.FC<{ light: boolean; busy: boolean; onClick: () => void
     className={cn(
       'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-60',
       light
-        ? 'border-[#1c1b1f]/15 bg-white text-[#1c1b1f] hover:bg-zinc-50'
-        : 'border-white/[0.14] bg-white/[0.06] text-zinc-100 hover:bg-white/[0.12]',
+        ? 'border-[#231F20]/15 bg-white text-[#231F20] hover:bg-[#F2F4F9]'
+        : 'border-white/[0.14] bg-white/[0.06] text-[#2F3038] hover:bg-white/[0.12]',
     )}
   >
     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -105,8 +105,8 @@ export const DatabaseLoadGate: React.FC<{ light: boolean; children: React.ReactN
       className={cn(
         'mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-[11px] font-semibold',
         light
-          ? 'border-[#B45309]/40 bg-[#F5E8B8]/80 text-[#5C3A06]'
-          : 'border-[#F4A629]/40 bg-[#F4A629]/12 text-[#FCE08B]',
+          ? 'border-[#B26A0B]/40 bg-[#FDF1DC]/80 text-[#B26A0B]'
+          : 'border-[#F5A21F]/40 bg-[#F5A21F]/12 text-[#B26A0B]',
       )}
     >
       <span className="flex flex-wrap items-center gap-1.5">
@@ -138,7 +138,7 @@ export const DatabaseLoadGate: React.FC<{ light: boolean; children: React.ReactN
       return (
         <div className={cardClass(light)}>
           <div className="mx-auto max-w-md space-y-3 text-center">
-            <LogIn className={cn('mx-auto h-6 w-6', light ? 'text-[#B45309]' : 'text-[#FCE08B]')} />
+            <LogIn className={cn('mx-auto h-6 w-6', light ? 'text-[#B26A0B]' : 'text-[#B26A0B]')} />
             <h2 className="font-heading text-lg font-extrabold">This browser is not signed in to the database</h2>
             <p className={cn('text-xs leading-relaxed', mutedClass(light))}>
               The panel is not showing your roster or entries, because the database would not recognise this
@@ -178,7 +178,7 @@ export const DatabaseLoadGate: React.FC<{ light: boolean; children: React.ReactN
               'mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-[11px] font-semibold',
               light
                 ? 'border-[#B91C1C]/40 bg-[#FEE2E2]/80 text-[#7F1D1D]'
-                : 'border-[#F87171]/45 bg-[#F87171]/12 text-[#FECACA]',
+                : 'border-[#EF4E26]/45 bg-[#EF4E26]/12 text-[#FECACA]',
             )}
           >
             <span className="flex flex-wrap items-center gap-1.5">
@@ -203,7 +203,7 @@ export const DatabaseLoadGate: React.FC<{ light: boolean; children: React.ReactN
     return (
       <div className={cardClass(light)}>
         <div className="mx-auto max-w-md space-y-3 text-center">
-          <AlertTriangle className={cn('mx-auto h-6 w-6', light ? 'text-[#B45309]' : 'text-[#FCE08B]')} />
+          <AlertTriangle className={cn('mx-auto h-6 w-6', light ? 'text-[#B26A0B]' : 'text-[#B26A0B]')} />
           <h2 className="font-heading text-lg font-extrabold">Could not load from the database</h2>
           <p className={cn('text-xs leading-relaxed', mutedClass(light))}>
             Nothing on this page has been filled in from this browser, so no number here is out of date. It
@@ -221,8 +221,8 @@ export const DatabaseLoadGate: React.FC<{ light: boolean; children: React.ReactN
                 className={cn(
                   'rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer transition',
                   light
-                    ? 'border-[#1c1b1f]/15 text-[#1c1b1f] hover:bg-zinc-50'
-                    : 'border-white/[0.14] text-zinc-200 hover:bg-white/[0.08]',
+                    ? 'border-[#231F20]/15 text-[#231F20] hover:bg-[#F2F4F9]'
+                    : 'border-white/[0.14] text-[#3A3A40] hover:bg-white/[0.08]',
                 )}
               >
                 Show this browser's saved copy ({participantCount} students, {registrationCount} entries)
@@ -238,7 +238,7 @@ export const DatabaseLoadGate: React.FC<{ light: boolean; children: React.ReactN
   return (
     <div className={cardClass(light)}>
       <div className="mx-auto max-w-md space-y-3 text-center">
-        <Database className={cn('mx-auto h-6 w-6', light ? 'text-[#6c4ed9]' : 'text-[#C9A7F5]')} />
+        <Database className={cn('mx-auto h-6 w-6', light ? 'text-[#2B388E]' : 'text-[#2B388E]')} />
         <h2 className="font-heading text-lg font-extrabold flex items-center justify-center gap-2">
           <Spinner light={light} /> Loading from the database…
         </h2>
@@ -248,8 +248,8 @@ export const DatabaseLoadGate: React.FC<{ light: boolean; children: React.ReactN
             : 'Fetching colleges, entries and results from the shared database.'}
         </p>
         <div className="space-y-2 pt-2" aria-hidden="true">
-          <div className={cn('h-3 w-2/3 mx-auto animate-pulse rounded-full', light ? 'bg-zinc-200' : 'bg-white/[0.08]')} />
-          <div className={cn('h-3 w-1/2 mx-auto animate-pulse rounded-full', light ? 'bg-zinc-200' : 'bg-white/[0.08]')} />
+          <div className={cn('h-3 w-2/3 mx-auto animate-pulse rounded-full', light ? 'bg-[#DCDEE7]' : 'bg-white/[0.08]')} />
+          <div className={cn('h-3 w-1/2 mx-auto animate-pulse rounded-full', light ? 'bg-[#DCDEE7]' : 'bg-white/[0.08]')} />
         </div>
       </div>
     </div>

@@ -90,7 +90,7 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({ light, c
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-heading text-base font-bold flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#F5A623]" />
+            <ShieldCheck className="w-4 h-4 text-[#2B388E]" />
             Pending Requests ({pending.length})
           </h2>
           {!compact && (
@@ -112,8 +112,8 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({ light, c
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold border transition cursor-pointer',
             light
-              ? 'border-[#1c1b1f]/15 text-[#1c1b1f] hover:bg-[#1c1b1f]/5'
-              : 'border-white/15 text-slate-200 hover:bg-white/10',
+              ? 'border-[#231F20]/15 text-[#231F20] hover:bg-[#231F20]/5'
+              : 'border-white/15 text-[#3A3A40] hover:bg-white/10',
             loading && 'opacity-60',
           )}
         >
@@ -123,13 +123,13 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({ light, c
       </div>
 
       {error && (
-        <p className="text-xs font-medium text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3.5 py-2.5">
+        <p className="text-xs font-medium text-[#C13C1B] bg-[#EF4E26]/10 border border-[#EF4E26]/30 rounded-xl px-3.5 py-2.5">
           {error}
         </p>
       )}
 
       {actionError && !approving && (
-        <p className="text-xs font-medium text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3.5 py-2.5">
+        <p className="text-xs font-medium text-[#C13C1B] bg-[#EF4E26]/10 border border-[#EF4E26]/30 rounded-xl px-3.5 py-2.5">
           {actionError}
         </p>
       )}
@@ -145,12 +145,12 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({ light, c
               key={request.id}
               className={cn(
                 'rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3',
-                light ? 'bg-amber-50/70 border-amber-200' : 'bg-[#090F24] border-[#F5A623]/30',
+                light ? 'bg-amber-50/70 border-amber-200' : 'bg-[#090F24] border-[#F5A21F]/30',
               )}
             >
               <div className="space-y-1 text-xs min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-bold px-2 py-0.5 rounded bg-[#38BDF8]/15 text-[#38BDF8]">
+                  <span className="font-mono font-bold px-2 py-0.5 rounded bg-[#389AC4]/15 text-[#2B388E]">
                     {request.username || request.collegeId}
                   </span>
                   <span className="font-heading font-bold text-sm">{request.displayName}</span>
@@ -164,14 +164,14 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({ light, c
                 <button
                   type="button"
                   onClick={() => openApprove(request)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3.5 py-2 text-xs font-bold cursor-pointer hover:bg-emerald-500/30"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B388E]/20 text-[#2B388E] border border-[#2B388E]/30 px-3.5 py-2 text-xs font-bold cursor-pointer hover:bg-[#2B388E]/30"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" /> Set password &amp; approve
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleDismiss(request)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 text-rose-400 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-rose-500/25"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EF4E26]/15 text-[#C13C1B] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-[#EF4E26]/25"
                 >
                   <XCircle className="w-3.5 h-3.5" /> Reject
                 </button>
@@ -213,7 +213,7 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({ light, c
               placeholder="At least 4 characters"
               className={cn(
                 'w-full rounded-xl border px-3 py-2.5 text-sm font-mono outline-none',
-                light ? 'border-[#1c1b1f]/15 bg-[#e6e4df]' : 'border-white/[0.12] bg-white/[0.04]',
+                light ? 'border-[#231F20]/15 bg-[#F4F5F9]' : 'border-white/[0.12] bg-white/[0.04]',
               )}
             />
             <p className="text-[11px] opacity-60 mt-1.5">
@@ -221,7 +221,7 @@ export const PasswordResetPanel: React.FC<PasswordResetPanelProps> = ({ light, c
             </p>
           </div>
 
-          {actionError && <p className="text-xs font-semibold text-rose-400">{actionError}</p>}
+          {actionError && <p className="text-xs font-semibold text-[#C13C1B]">{actionError}</p>}
 
           <div className="flex justify-end gap-2">
             <button
