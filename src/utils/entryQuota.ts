@@ -1,12 +1,17 @@
-/** The festival's standard entry quota for a college. */
-export const DEFAULT_ENTRY_LIMIT = 45
-
 /**
- * A college's entry quota, with the standard number standing in when the record has
- * none. The public view of the board (what a signed-out browser reads) carries no
- * quota, and a quota is never printed as "undefined".
+ * A college's entry quota.
+ *
+ * One entry per event is the rule - the app already refuses a second entry from the same
+ * college in the same item - so the number of events on the board is the quota. It comes
+ * from the event list itself, never from a stored number, so it follows an event being
+ * added or removed and cannot drift from the programs actually offered. The college record
+ * is accepted so the call sites read plainly, and is deliberately not consulted: nothing
+ * stored anywhere can change this number.
  */
-export const entryQuotaOf = (college: { entryLimit?: number } | undefined): number => {
-  const limit = Number(college?.entryLimit)
-  return limit > 0 ? limit : DEFAULT_ENTRY_LIMIT
+export const entryQuotaOf = (
+  _college: { entryLimit?: number } | undefined,
+  eventCount: number,
+): number => {
+  const count = Number(eventCount)
+  return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0
 }
