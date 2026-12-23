@@ -163,6 +163,16 @@ body.tf-theme-light {
   color: #f4f3f6;
 }
 
+/* Night mode: navy and ink are surface colours there, so navy used as text needs a light tint
+   (ink text stays ink, because it sits on the amber/white chips that stay light in both themes). */
+.tf-dash-dark .text-\[\#2B388E\] {
+  color: #B7C0F2;
+}
+
+.tf-dash-dark .text-\[\#1E2A78\] {
+  color: #C9D0FF;
+}
+
 /* Soft muted warm-stone light mode — zero harsh #FFFFFF glare */
 /* Thanafus 7.0 brand light theme — white-dominant surface, navy + ink text,
    amber / orange-red / sky-blue accents (brand guideline palette and ratio). */
