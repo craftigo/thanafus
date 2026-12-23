@@ -40,7 +40,7 @@ import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { useCollegePhotos } from '@/lib/useCollegePhotos'
 import { EditEntryModal } from '@/components/leader/EditEntryModal'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
-import { buildFestWideCodeLetterPlan, codeLabel, codeSuffix, codeText } from '@/utils/participantCodes'
+import { buildCodeLetterRenumber, codeLabel, codeSuffix, codeText } from '@/utils/participantCodes'
 import { festCounts } from '@/utils/festCounts'
 import {
   REGISTRATION_STATE_LABELS,
@@ -1134,7 +1134,7 @@ export const AdminCollegesPage: React.FC = () => {
               }
               setEditingCollegeId(null)
             } else {
-              addCollege({
+              const created = addCollege({
                 name: name.trim(),
                 shortName: shortName.trim() || name.slice(0, 10),
                 city: city.trim() || 'Kozhikode',
@@ -1142,6 +1142,24 @@ export const AdminCollegesPage: React.FC = () => {
                 principal: '',
                 leaderName: leaderName.trim(),
               })
+              // The password goes through the same function the edit form uses, so the
+              // credentials row and the auth user are written together. A new college
+              // never changes anyone else's password.
+              const wantedPassword = password.trim()
+              if (wantedPassword) {
+                setSaving(true)
+                const result = await adminSetLeaderPasswordResult(created.id, wantedPassword)
+                setSaving(false)
+                if (!result.ok) {
+                  const problem = result.error ?? 'the database refused it.'
+                  setSaveError(
+                    `${created.name} was added to ${created.district}, but its password was not set: ${problem} Set it from Edit.`,
+                  )
+                  showToast(`College added. Password not set - set it from Edit.`)
+                } else {
+                  showToast(`Added ${created.name} to ${created.district}. ${created.code} can sign in with that password.`)
+                }
+              }
             }
             setName('')
             setShortName('')
@@ -1157,12 +1175,20 @@ export const AdminCollegesPage: React.FC = () => {
           <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="College Full Name" className="sm:col-span-2 rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
           <input type="text" value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="Short Name" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
           <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
-          {editingCollegeId && (
+          <CustomSelect
+            value={district || activeGateway || GATEWAYS[0]}
+            onChange={setDistrict}
+            options={GATEWAYS.map((g) => ({ value: g, label: g }))}
+            ariaLabel="Gateway"
+            className="rounded-lg border border-current/20 px-3 py-2 text-xs"
+          />
+          {editingCollegeId ? (
             <>
-              <input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="Gateway / District" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs" />
               <input type="text" value={username} onChange={(e) => setUsername(e.target.value.toUpperCase())} placeholder="Username (DSAHFZ...)" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs font-mono" />
-              <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs font-mono" />
+              <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="New password" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs font-mono" />
             </>
+          ) : (
+            <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password for this college (optional)" className="rounded-lg border border-current/20 bg-transparent px-3 py-2 text-xs font-mono" />
           )}
           <button
             type="submit"
@@ -1544,7 +1570,7 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [openStudentId, setOpenStudentId] = useState<string | null>(null)
   // One program row of the open student is edited at a time.
   const [editingRegId, setEditingRegId] = useState<string | null>(null)
-  const assignFestWideCodeLetters = useFestStore((s) => s.assignFestWideCodeLetters)
+  const renumberCodeLetters = useFestStore((s) => s.renumberCodeLetters)
   const [assignLettersOpen, setAssignLettersOpen] = useState(false)
   // Inside a college: Senior / Junior / General, by the program's own category.
   const [collegeCategoryFilter, setCollegeCategoryFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
@@ -1756,17 +1782,7 @@ export const AdminRegistrationsPage: React.FC = () => {
     registrationProgress.get(collegeId) ?? { state: 'not_started' as const, filled: 0, target: 0 }
   const registeredCount = colleges.filter((c) => progressOf(c.id).state === 'complete').length
   const startedCount = colleges.filter((c) => progressOf(c.id).state === 'started').length
-  // What the fest-wide assignment would do, worked out before anything is written.
-  const codeLetterPlan = useMemo(
-    () => buildFestWideCodeLetterPlan(participants, colleges),
-    [participants, colleges],
-  )
-  const codeLetterPlanSummary = useMemo(() => {
-    const changed = codeLetterPlan.filter((row) => row.oldLetter && row.oldLetter !== row.newLetter).length
-    const firstTime = codeLetterPlan.filter((row) => !row.oldLetter).length
-    const unchanged = codeLetterPlan.length - changed - firstTime
-    return { total: codeLetterPlan.length, changed, firstTime, unchanged, last: codeLetterPlan[codeLetterPlan.length - 1]?.newLetter }
-  }, [codeLetterPlan])
+  const codeRenumber = useMemo(() => buildCodeLetterRenumber(participants, colleges), [participants, colleges])
   const pendingCount = colleges.length - registeredCount - startedCount
 
   const formatSubmitTime = (time: number) =>
@@ -2099,7 +2115,7 @@ export const AdminRegistrationsPage: React.FC = () => {
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#F4A629]/45 bg-[#F4A629]/10 px-3.5 py-2.5 text-xs font-semibold text-[#F4A629] hover:bg-[#F4A629]/20 cursor-pointer"
           >
             <Hash className="w-3.5 h-3.5" />
-            Assign code letters
+            Code letters
           </button>
           <button
             type="button"
@@ -2932,18 +2948,38 @@ export const AdminRegistrationsPage: React.FC = () => {
               light ? 'border-[#0D0D0D]/12 bg-white' : 'border-white/10 bg-[#131216]',
             )}
           >
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Assign code letters</p>
-            <p className="font-heading text-base font-extrabold">One series for the whole fest</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Renumber code letters</p>
+            <p className="font-heading text-base font-extrabold">One series, gateway by gateway</p>
             <p className="text-xs leading-relaxed opacity-75">
-              Every student is renumbered from HFZ001 upward: college by college, and by chest number inside a college.
-              A letter is used once in the whole fest — if one student has HFZ001, no other student anywhere has HFZ001.
+              Gateway 1 is numbered first from HFZ001, Gateway 2 carries on from where Gateway 1 ended, and Gateway 3
+              after that. Every letter in the row is cleared first, old letters like T11 included, then every student
+              gets a fresh one, so the series has no gaps and no repeats.
             </p>
+
+            <div className="space-y-1.5">
+              {codeRenumber.blocks.map((block) => (
+                <div
+                  key={block.gateway}
+                  className={cn('rounded-xl border px-3 py-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-xs font-bold">{block.gateway}</p>
+                    <p className="font-heading text-sm font-extrabold">
+                      {block.from} – {block.to}
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-[10px] leading-relaxed opacity-60">
+                    {block.count} student{block.count === 1 ? '' : 's'} · {block.firstCollege} → {block.lastCollege}
+                  </p>
+                </div>
+              ))}
+            </div>
 
             <div className="grid grid-cols-3 gap-2 text-center">
               {[
-                { label: 'Students', value: codeLetterPlanSummary.total },
-                { label: 'New letter', value: codeLetterPlanSummary.firstTime },
-                { label: 'Renumbered', value: codeLetterPlanSummary.changed },
+                { label: 'Students', value: codeRenumber.total },
+                { label: 'From', value: codeRenumber.blocks[0]?.from ?? '-' },
+                { label: 'To', value: codeRenumber.blocks[codeRenumber.blocks.length - 1]?.to ?? '-' },
               ].map((box) => (
                 <div
                   key={box.label}
@@ -2956,11 +2992,9 @@ export const AdminRegistrationsPage: React.FC = () => {
             </div>
 
             <p className="rounded-xl border border-[#F4A629]/45 bg-[#F4A629]/10 px-3 py-2 text-[11px] leading-relaxed text-[#F4A629]">
-              {codeLetterPlanSummary.changed} student
-              {codeLetterPlanSummary.changed === 1 ? '' : 's'} already hold a letter and will be renumbered;{' '}
-              {codeLetterPlanSummary.firstTime} will get one for the first time
-              {codeLetterPlanSummary.last ? `, ending at ${codeLetterPlanSummary.last}` : ''}. Entries and scores follow
-              their student, and the whole roster is written in one go.
+              {codeRenumber.total === 0
+                ? 'There are no students to number yet. Nothing will change.'
+                : `${codeRenumber.total} student${codeRenumber.total === 1 ? '' : 's'} will be renumbered ${codeRenumber.blocks[0]?.from ?? ''} to ${codeRenumber.blocks[codeRenumber.blocks.length - 1]?.to ?? ''}. ${codeRenumber.existing} old letter${codeRenumber.existing === 1 ? '' : 's'} will be cleared first. Entries and scores follow their student, and the whole fest is saved in one write, so the row is never half-numbered.`}
             </p>
 
             <div className="flex justify-end gap-2 pt-1">
@@ -2977,15 +3011,19 @@ export const AdminRegistrationsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  const result = assignFestWideCodeLetters()
+                  const result = renumberCodeLetters()
                   setAssignLettersOpen(false)
                   showToast(
-                    `Code letters assigned: ${result.total} students, ${result.changed} renumbered, ${result.firstTime} new`,
+                    result.total === 0
+                      ? 'No students to number yet'
+                      : `${result.total} students renumbered: ${result.blocks
+                          .map((block) => `${gatewayShort(block.gateway)} ${block.from}-${block.to}`)
+                          .join(', ')}${result.cleared > 0 ? ` · ${result.cleared} old letter${result.cleared === 1 ? '' : 's'} cleared` : ''}`,
                   )
                 }}
                 className="rounded-xl bg-[#F4A629] px-3.5 py-2 text-xs font-extrabold text-[#0D0D0D] cursor-pointer hover:brightness-105"
               >
-                Assign letters
+                Renumber everyone
               </button>
             </div>
           </div>

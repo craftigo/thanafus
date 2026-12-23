@@ -1,4 +1,5 @@
 import type { College, Participant, Registration } from '@/types'
+import { collegeGateway, gatewayOrder } from '@/utils/gateways'
 
 /** Names are compared trimmed, with collapsed spaces and ignoring case. */
 const normalizeName = (value: string): string => value.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -134,6 +135,119 @@ export const buildFestWideCodeLetterPlan = (
 
 /** Printed wherever a code letter would appear but none has been assigned yet. */
 export const NO_CODE_YET = 'No code yet'
+
+/** Shown for a student whose college is not in the college list at all. */
+const NO_COLLEGE = '(college not in the list)'
+
+/** Colleges in code order, so a gateway is numbered college by college. */
+const collegeOrderMap = (colleges: College[]): Map<string, number> => {
+  const order = new Map<string, number>()
+  ;[...colleges]
+    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }))
+    .forEach((college, index) => order.set(college.id, index))
+  return order
+}
+
+/** One gateway's slice of a renumber run: the letters it took and the colleges they cover. */
+export interface GatewayCodeBlock {
+  gateway: string
+  from: string
+  to: string
+  count: number
+  firstCollege: string
+  lastCollege: string
+  /** Students here whose letter changes because they already held a different one. */
+  replaced: number
+}
+
+export interface CodeLetterRenumber {
+  entries: CodeLetterPlanEntry[]
+  blocks: GatewayCodeBlock[]
+  total: number
+  /** Students who already hold a letter, which the run clears before handing out new ones. */
+  existing: number
+  /** Students whose old letter differs from the one the plan gives them. */
+  replaced: number
+}
+
+/**
+ * The whole fest renumbered in one run: Gateway 1 first from HFZ001, Gateway 2 carrying on
+ * from where Gateway 1 ended, Gateway 3 after that. Inside a gateway the colleges go by
+ * code and the students by chest number. Every student is planned, so an old letter (say
+ * T11) is replaced rather than kept, and the series has no gaps and no repeats anywhere.
+ */
+export const buildCodeLetterRenumber = (
+  participants: Participant[],
+  colleges: College[],
+): CodeLetterRenumber => {
+  const collegeOrder = collegeOrderMap(colleges)
+  const collegeById = new Map(colleges.map((college) => [college.id, college]))
+  const gatewayOf = (person: Participant): string => {
+    const college = collegeById.get(person.collegeId)
+    return college ? collegeGateway(college) : NO_COLLEGE
+  }
+  const collegeLabelOf = (collegeId: string): string => {
+    const college = collegeById.get(collegeId)
+    return college ? `${college.code} ${college.name}` : collegeId
+  }
+
+  const sorted = [...participants].sort((a, b) => {
+    const gatewayA = gatewayOf(a)
+    const gatewayB = gatewayOf(b)
+    const orderA = gatewayOrder(gatewayA)
+    const orderB = gatewayOrder(gatewayB)
+    if (orderA !== orderB) return orderA - orderB
+    if (gatewayA !== gatewayB) return gatewayA.localeCompare(gatewayB, undefined, { sensitivity: 'base' })
+    const collegeA = collegeOrder.get(a.collegeId) ?? Number.MAX_SAFE_INTEGER
+    const collegeB = collegeOrder.get(b.collegeId) ?? Number.MAX_SAFE_INTEGER
+    if (collegeA !== collegeB) return collegeA - collegeB
+    const chest = (a.chestNumber || '').localeCompare(b.chestNumber || '', undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    })
+    if (chest !== 0) return chest
+    return (a.fullName || '').localeCompare(b.fullName || '', undefined, { sensitivity: 'base' })
+  })
+
+  const entries: CodeLetterPlanEntry[] = sorted.map((person, index) => ({
+    participantId: person.id,
+    collegeId: person.collegeId,
+    oldLetter: (person.codeLetter ?? '').trim().toUpperCase(),
+    newLetter: `HFZ${String(index + 1).padStart(3, '0')}`,
+  }))
+
+  const blocks: GatewayCodeBlock[] = []
+  entries.forEach((entry, index) => {
+    const gateway = gatewayOf(sorted[index])
+    const college = collegeLabelOf(entry.collegeId)
+    const replaced = entry.oldLetter && entry.oldLetter !== entry.newLetter ? 1 : 0
+    const last = blocks[blocks.length - 1]
+    if (last && last.gateway === gateway) {
+      last.to = entry.newLetter
+      last.count += 1
+      last.lastCollege = college
+      last.replaced += replaced
+      return
+    }
+    blocks.push({
+      gateway,
+      from: entry.newLetter,
+      to: entry.newLetter,
+      count: 1,
+      firstCollege: college,
+      lastCollege: college,
+      replaced,
+    })
+  })
+
+  return {
+    entries,
+    blocks,
+    total: entries.length,
+    existing: entries.filter((entry) => entry.oldLetter !== '').length,
+    replaced: entries.filter((entry) => entry.oldLetter && entry.oldLetter !== entry.newLetter).length,
+  }
+}
 
 /** The code letter itself, trimmed, or '' when the student has none yet. */
 export const codeText = (letter?: string | null): string => (letter ?? '').trim()
