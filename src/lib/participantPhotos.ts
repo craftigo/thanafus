@@ -18,8 +18,12 @@ export type CollegePhotoMap = Record<string, string>
 /** Photos read during this page load, one entry per college. Memory only. */
 const collegeCache = new Map<string, CollegePhotoMap>()
 const collegeInFlight = new Map<string, Promise<CollegePhotoMap | null>>()
-/** Colleges whose read was refused or timed out, so a broken read is not retried in a loop. */
-const collegeFailed = new Set<string>()
+/**
+ * How many times a college's read has failed. One failure is a spike, so the next call
+ * tries again; only after a second failure is the college left alone for this page load.
+ */
+const collegeFailures = new Map<string, number>()
+const MAX_COLLEGE_ATTEMPTS = 2
 const participantInFlight = new Map<string, Promise<string | null>>()
 
 /** Photos this page knows are already stored, so a write is never repeated for them. */
@@ -55,7 +59,7 @@ export async function fetchCollegePhotos(
   if (!force) {
     const cached = collegeCache.get(collegeId)
     if (cached) return cached
-    if (collegeFailed.has(collegeId)) return null
+    if ((collegeFailures.get(collegeId) ?? 0) >= MAX_COLLEGE_ATTEMPTS) return null
   }
   const running = collegeInFlight.get(collegeId)
   if (running) return running
@@ -64,17 +68,17 @@ export async function fetchCollegePhotos(
     try {
       const { data, error } = await supabase.rpc('college_photos', { p_college_id: collegeId })
       if (error) {
-        collegeFailed.add(collegeId)
+        collegeFailures.set(collegeId, (collegeFailures.get(collegeId) ?? 0) + 1)
         console.warn('[Photos] college_photos failed:', error.message || error.code, collegeId)
         return null
       }
       const photos =
         data && typeof data === 'object' && !Array.isArray(data) ? (data as CollegePhotoMap) : {}
       rememberCollegePhotos(collegeId, photos)
-      collegeFailed.delete(collegeId)
+      collegeFailures.delete(collegeId)
       return photos
     } catch (err) {
-      collegeFailed.add(collegeId)
+      collegeFailures.set(collegeId, (collegeFailures.get(collegeId) ?? 0) + 1)
       console.warn('[Photos] college_photos exception:', err)
       return null
     } finally {
@@ -148,5 +152,5 @@ export async function saveParticipantPhoto(
 /** Forget what this page knows about a college, so the next read goes to the database. */
 export function forgetCollegePhotos(collegeId: string): void {
   collegeCache.delete(collegeId)
-  collegeFailed.delete(collegeId)
+  collegeFailures.delete(collegeId)
 }
