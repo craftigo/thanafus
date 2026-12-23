@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { clearRemoteFestState, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, fetchStateVersion, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
+import { clearRemoteFestState, fetchJudgeSnapshot, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, fetchStateVersion, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetLeaderPasswordResult, deleteRegistrationRemote, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemote, submitScoreRemote, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
@@ -99,7 +99,7 @@ const IDLE_ROSTER_SYNC: RosterSyncState = { status: 'idle', message: null, at: n
 export interface RemoteSyncStatus {
   phase: 'idle' | 'loading' | 'ready' | 'failed'
   /** The view the data on screen came from. Null until a read succeeds. */
-  source: 'fest_state' | 'leader_snapshot' | 'public_snapshot' | null
+  source: 'fest_state' | 'leader_snapshot' | 'judge_snapshot' | 'public_snapshot' | null
   /** True only when that view carries everything this role needs; the public view does not. */
   authoritative: boolean
   attempts: number
@@ -759,10 +759,19 @@ export const useFestStore = create<FestState>()(
       return {
       ...getInitialState(),
 
-      setRole: (role) =>
-        set((state) => ({
-          currentRole: state.lockedCollegeSession ? 'college_leader' : role,
-        })),
+      setRole: (role) => {
+        const state = get()
+        const nextRole = state.lockedCollegeSession ? 'college_leader' : role
+        const enteringLeaderPanel =
+          nextRole === 'college_leader' && state.currentRole !== 'college_leader'
+        set({ currentRole: nextRole })
+        // An admin opening the leader panel in this browser must see the shared row, not
+        // whatever this browser saved last. One silent read on the way in; the tick and
+        // the leader pages' own reads keep it current after that.
+        if (enteringLeaderPanel && state.authenticatedRole === 'super_admin') {
+          void syncFestStateFromSupabase()
+        }
+      },
       setCurrentCollege: (collegeId) => {
         rememberSelectedCollege(collegeId)
         set((state) => ({
@@ -2604,10 +2613,12 @@ async function syncOnce(force: boolean): Promise<void> {
     lastRemoteUpdatedAt = 0
     lastSeenStateVersion = null
   }
-  // Judges, coordinators, media and participants read nothing from the shared row here,
-  // so their pages must never be gated on a read that is not going to happen.
+  // Coordinators, media and participants read nothing from the shared row here, so their
+  // pages must never be gated on a read that is not going to happen. A judge reads their
+  // own slice of it through judge_snapshot, below.
   const role = useFestStore.getState().authenticatedRole
-  const readsSharedData = role === null || role === 'super_admin' || role === 'college_leader'
+  const readsSharedData =
+    role === null || role === 'super_admin' || role === 'college_leader' || role === 'judge'
   if (!readsSharedData) return
   // One cheap question before the expensive one: has the row changed at all? Every write
   // bumps fest_state.updated_at, so an unchanged version means there is nothing to
@@ -2616,10 +2627,14 @@ async function syncOnce(force: boolean): Promise<void> {
   if (!force) {
     const version = await fetchStateVersion()
     if (version !== null) {
-      if (
-        version === lastSeenStateVersion &&
-        useFestStore.getState().remoteSync.phase === 'ready'
-      ) {
+      const lastRead = useFestStore.getState().remoteSync
+      // An unchanged row means there is nothing to download - but only for a browser that
+      // already holds its own slice of it. The public view is not a judge's or a leader's
+      // data, so signing in after a visitor read must still pull their own slice even when
+      // the row has not moved.
+      const unchangedAndAuthoritative =
+        version === lastSeenStateVersion && lastRead.phase === 'ready' && (role === null || lastRead.authoritative)
+      if (unchangedAndAuthoritative) {
         return
       }
       lastSeenStateVersion = version
@@ -2737,7 +2752,48 @@ async function syncOnce(force: boolean): Promise<void> {
       return
     }
 
-    // Only super_admin reads and writes the full fest_state row. Judges never overwrite it.
+    // A judge reads their own slice of the row: the programs assigned to them, the entries
+    // in those programs by code letter, and the scores already recorded. Read-only - a
+    // judge never writes the shared row here, only through submit_score(). Before this the
+    // read stopped at the role gate above, so a judge on a fresh device had no entries at
+    // all and would have graded from an empty screen on fest day.
+    if (useFestStore.getState().authenticatedRole === 'judge') {
+      const snapshot = await fetchJudgeSnapshot()
+      if (myGen !== syncGeneration) return
+      if (snapshot) {
+        const judgeHasRemoteData =
+          ((snapshot.events as unknown[] | undefined)?.length ?? 0) > 0 ||
+          ((snapshot.registrations as unknown[] | undefined)?.length ?? 0) > 0
+        if (snapshot.clearedAt) adoptRemoteClear(snapshot.clearedAt, judgeHasRemoteData)
+        isHydratingFromRemote = true
+        try {
+          useFestStore.setState((prev) => ({
+            ...prev,
+            ...(Array.isArray(snapshot.events) ? { events: snapshot.events as EventItem[] } : {}),
+            ...(Array.isArray(snapshot.colleges) && snapshot.colleges.length > 0
+              ? { colleges: mergeCollegesWithSeeds(snapshot.colleges as College[]) }
+              : {}),
+            ...(Array.isArray(snapshot.registrations)
+              ? { registrations: snapshot.registrations as Registration[] }
+              : {}),
+            ...(Array.isArray(snapshot.scores) ? { scores: snapshot.scores as ScoreEntry[] } : {}),
+            ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0
+              ? { judges: snapshot.judges as Judge[] }
+              : {}),
+          }))
+        } finally {
+          isHydratingFromRemote = false
+        }
+        noteSyncSuccess('judge_snapshot', true)
+      } else {
+        // The saved copy stays on screen and the page says the read failed - the same
+        // honest banner the leader panel shows, never "0 entries" as if it were true.
+        noteSyncFailure(getLastRemoteSyncError() ?? 'The judge view of the database did not answer')
+      }
+      return
+    }
+
+    // Only super_admin reads and writes the full fest_state row.
     if (useFestStore.getState().authenticatedRole !== 'super_admin') {
       return
     }
