@@ -95,6 +95,37 @@ export async function fetchLeaderSnapshot(): Promise<SyncableFestData | null> {
   }
 }
 
+/**
+ * What a signed-in judge may read: the programs assigned to them, the entries in those
+ * programs by code letter, and the scores already recorded for them. No student names.
+ */
+export async function fetchJudgeSnapshot(): Promise<SyncableFestData | null> {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.rpc('judge_snapshot')
+    if (error) {
+      // A refused read is not an empty program list. Keep the reason so the page can say
+      // what went wrong instead of showing "No programs loaded yet" as if it were true.
+      lastRemoteError = error.message || error.code || 'Judge view read failed'
+      console.warn('[Supabase] fetchJudgeSnapshot failed:', error)
+      return null
+    }
+    if (!data || typeof data !== 'object') {
+      lastRemoteError = 'The judge view came back empty'
+      return null
+    }
+    const raw = data as SyncableFestData & { clearedAt?: unknown }
+    const payload = { ...raw } as SyncableFestData
+    payload.clearedAt = parseTimestamp(raw.clearedAt)
+    lastRemoteError = null
+    return payload
+  } catch (err) {
+    lastRemoteError = err instanceof Error ? err.message : 'Network error reading the judge view'
+    console.warn('[Supabase] fetchJudgeSnapshot exception:', err)
+    return null
+  }
+}
+
 /** What a visitor who is not signed in may read: the public view of the fest. */
 export async function fetchPublicSnapshot(): Promise<SyncableFestData | null> {
   if (!supabase) return null
