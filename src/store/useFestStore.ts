@@ -13,7 +13,12 @@ import {
   type UnscheduledProgram,
 } from '@/lib/scheduleEngine'
 import { GATEWAYS, collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
-import { buildFestWideCodeLetterPlan, normalizeParticipantCodes } from '@/utils/participantCodes'
+import {
+  buildFestWideCodeLetterPlan,
+  buildCodeLetterRenumber,
+  normalizeParticipantCodes,
+  type GatewayCodeBlock,
+} from '@/utils/participantCodes'
 import { categoryFromDob } from '@/config/ageCategories'
 import { saveRosterBackup } from '@/utils/rosterRescue'
 import {
@@ -532,13 +537,25 @@ interface FestState {
   ) => Participant
   /** Renumber every student in the fest from T11 upward, one series across all colleges. */
   assignFestWideCodeLetters: () => { total: number; changed: number; firstTime: number }
+  /**
+   * Renumber every student in the fest in one run: Gateway 1 from HFZ001, Gateway 2
+   * carrying on from where Gateway 1 ended, Gateway 3 after that. A letter someone
+   * already holds is replaced, so the series has no gaps and no repeats anywhere.
+   */
+  renumberCodeLetters: () => {
+    blocks: GatewayCodeBlock[]
+    total: number
+    /** Students whose old letter was cleared before the new one was handed out. */
+    cleared: number
+    replaced: number
+  }
   /** Put students that exist only on this device (or only on old entries) into the roster. */
   adoptRoster: (rows: Participant[]) => number
   updateParticipant: (id: string, patch: Partial<Participant>) => void
   deleteParticipant: (id: string) => void
   toggleCheckIn: (chestOrId: string) => Participant | null
   updateCollegeStatus: (collegeId: string, status: College['status']) => void
-  addCollege: (input: { name: string; shortName: string; city: string; district: string; principal: string; leaderName: string }) => void
+  addCollege: (input: { name: string; shortName: string; city: string; district: string; principal: string; leaderName: string }) => College
   updateCollege: (collegeId: string, patch: Partial<College>) => void
   deleteCollege: (collegeId: string) => void
   extendCollegeDeadline: (collegeId: string, untilDate: string) => void
@@ -1022,6 +1039,49 @@ export const useFestStore = create<FestState>()(
         set({ participants: participantsNext, registrations: registrationsNext, scores: scoresNext })
         saveRosterBackup(state.currentCollegeId, participantsNext)
         return { total: plan.length, changed, firstTime }
+      },
+
+      // One press renumbers every student in the fest: Gateway 1 from HFZ001, Gateway 2
+      // carrying on from where Gateway 1 ended, Gateway 3 after that. An old letter is
+      // replaced, entries and scores follow their student, and the roster goes out in a
+      // single write.
+      renumberCodeLetters: () => {
+        const state = get()
+        const run = buildCodeLetterRenumber(state.participants, state.colleges)
+        // Step one, clear: every letter in the row goes, on students, entries and scores, so
+        // an old letter like T11 cannot survive anywhere. A student the plan could not place
+        // ends up with no letter rather than keeping a stale one.
+        const clearedParticipants = state.participants.map((person) =>
+          (person.codeLetter ?? '').trim() ? { ...person, codeLetter: '' } : person,
+        )
+        const clearedRegistrations = state.registrations.map((reg) =>
+          (reg.codeLetter ?? '').trim() ? { ...reg, codeLetter: '' } : reg,
+        )
+        const clearedScores = state.scores.map((score) =>
+          (score.codeLetter ?? '').trim() ? { ...score, codeLetter: '' } : score,
+        )
+        const cleared = state.participants.filter((person) => (person.codeLetter ?? '').trim()).length
+        // Step two, assign: one plan built before anything changes, so the letters are known
+        // in full first. Both steps land in one state update and one save, so the row can
+        // never hold half a series.
+        const letterByParticipant = new Map(run.entries.map((row) => [row.participantId, row.newLetter]))
+        const participantsNext = clearedParticipants.map((person) => {
+          const letter = letterByParticipant.get(person.id)
+          return letter ? { ...person, codeLetter: letter } : person
+        })
+        const registrationsNext = clearedRegistrations.map((reg) => {
+          const captainId = reg.captainId ?? reg.participantIds[0]
+          const letter = captainId ? letterByParticipant.get(captainId) : undefined
+          return letter ? { ...reg, codeLetter: letter } : reg
+        })
+        const letterByRegistration = new Map(registrationsNext.map((reg) => [reg.id, reg.codeLetter]))
+        const scoresNext = clearedScores.map((score) => {
+          const letter = letterByRegistration.get(score.registrationId)
+          return letter ? { ...score, codeLetter: letter } : score
+        })
+        set({ participants: participantsNext, registrations: registrationsNext, scores: scoresNext })
+        saveRosterBackup(state.currentCollegeId, participantsNext)
+        return { blocks: run.blocks, total: run.total, cleared, replaced: run.replaced }
       },
 
       addParticipant: (input) => {
@@ -2079,40 +2139,43 @@ export const useFestStore = create<FestState>()(
           toastMessage: `Issued certificate for ${cert.recipientName}`,
         })),
 
-      addCollege: (input) =>
-        set((state) => {
-          const num = state.colleges.length + 1
-          const code = `DSAHFZ${String(num).padStart(3, '0')}`
-          const created: College = {
-            id: `col-${Date.now()}`,
-            code,
-            username: code,
-            password: String(100000 + Math.floor(Math.random() * 900000)),
-            name: input.name,
-            shortName: input.shortName,
-            city: input.city,
-            district: input.district,
-            principal: input.principal,
-            leaderName: input.leaderName,
-            leaderEmail: `leader.${input.shortName.toLowerCase().replace(/[^a-z]/g, '')}@demo.thanafus.edu`,
-            status: 'approved',
-            crestColor: '#2E4DFF',
-            accentColor: '#F5A623',
-            earnedPoints: 0,
-            penaltyPoints: 0,
-            totalPoints: 0,
-            rank: num,
-            previousRank: num,
-            goldMedals: 0,
-            silverMedals: 0,
-            bronzeMedals: 0,
-            entryLimit: 45,
-          }
-          return {
-            colleges: [...state.colleges, created],
-            toastMessage: `Added college ${created.name}`,
-          }
-        }),
+      addCollege: (input) => {
+        const state = get()
+        const num = state.colleges.length + 1
+        const code = `DSAHFZ${String(num).padStart(3, '0')}`
+        const created: College = {
+          id: `col-${Date.now()}`,
+          code,
+          username: code,
+          password: String(100000 + Math.floor(Math.random() * 900000)),
+          name: input.name,
+          shortName: input.shortName,
+          city: input.city,
+          district: input.district,
+          principal: input.principal,
+          leaderName: input.leaderName,
+          leaderEmail: `leader.${input.shortName.toLowerCase().replace(/[^a-z]/g, '')}@demo.thanafus.edu`,
+          status: 'approved',
+          crestColor: '#2E4DFF',
+          accentColor: '#F5A623',
+          earnedPoints: 0,
+          penaltyPoints: 0,
+          totalPoints: 0,
+          rank: num,
+          previousRank: num,
+          goldMedals: 0,
+          silverMedals: 0,
+          bronzeMedals: 0,
+          entryLimit: 45,
+        }
+        set({
+          colleges: [...state.colleges, created],
+          toastMessage: `Added college ${created.name}`,
+        })
+        // The caller gets the college it just created, so a password can be set for it
+        // in the same step instead of a second trip through the edit form.
+        return created
+      },
 
       extendCollegeDeadline: (collegeId, untilDate) =>
         set((state) => ({
