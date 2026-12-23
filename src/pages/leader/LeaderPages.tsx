@@ -120,6 +120,7 @@ export const LeaderDashboardPage: React.FC = () => {
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const participants = useFestStore((s) => s.participants)
   const registrations = useFestStore((s) => s.registrations)
+  const events = useFestStore((s) => s.events)
 
   const [showPasswordModal, setShowPasswordModal] = useState(false)
   const [currentPass, setCurrentPass] = useState('')
@@ -142,9 +143,11 @@ export const LeaderDashboardPage: React.FC = () => {
   }
   const myParticipants = participants.filter((p) => p.collegeId === college.id)
   const myRegs = registrations.filter((r) => r.collegeId === college.id)
-  // A college read from the public view of the board carries no quota, so fall back to
-  // the festival's standard 45 entries instead of printing "undefined" next to the count.
-  const entryQuota = entryQuotaOf(college)
+  // One entry per event is the rule, so the events on the board are the quota: it follows
+  // the event list instead of a fixed number. A college read from the public view carries
+  // no quota of its own, and the count is never printed as "undefined".
+  const entryQuota = entryQuotaOf(college, events.length)
+  const overQuota = Math.max(0, myRegs.length - entryQuota)
 
   // Rank is gateway-wise: the leader is ranked only against the colleges competing in their gateway.
   const myGateway = collegeGateway(college)
@@ -203,7 +206,12 @@ export const LeaderDashboardPage: React.FC = () => {
           },
           { label: 'Total Points', val: college.totalPoints, badge: 'Net Score', to: '/leaderboard' },
           { label: 'Participants', val: myParticipants.length, badge: 'Roster', to: '/leader/participants' },
-          { label: 'Event Entries', val: `${myRegs.length}/${entryQuota}`, badge: `${quotaPct}% used`, to: '/leader/register' },
+          {
+            label: 'Events',
+            val: `${myRegs.length}/${entryQuota}`,
+            badge: overQuota > 0 ? `${overQuota} over` : `${quotaPct}% used`,
+            to: '/leader/register',
+          },
         ].map((kpi, idx) => (
           <motion.div
             key={kpi.label}
@@ -296,7 +304,11 @@ export const LeaderDashboardPage: React.FC = () => {
             </div>
             <div className={cn('flex items-center justify-between text-[11px] tabular-nums', mutedText)}>
               <span>{quotaPct}% utilized</span>
-              <span>{Math.max(0, entryQuota - myRegs.length)} slots remaining</span>
+              <span>
+                {overQuota > 0
+                  ? `${overQuota} over the ${entryQuota}-event quota`
+                  : `${Math.max(0, entryQuota - myRegs.length)} slots remaining`}
+              </span>
             </div>
           </div>
         </div>
