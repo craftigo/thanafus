@@ -62,6 +62,7 @@ import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/ga
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
+import { printedChestNumber } from '@/utils/participantCodes'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 
 type EntryPerson = { id: string; fullName: string; chestNumber: string }
@@ -1975,7 +1976,14 @@ export const AdminRegistrationsPage: React.FC = () => {
             if (reg.eventId !== event.id) return false
             if (reg.status === 'rejected') return false
             const college = colleges.find((c) => c.id === reg.collegeId)
-            return college ? collegeGateway(college) === gateway : false
+            if (!college || collegeGateway(college) !== gateway) return false
+            // An entry left over from before a wipe can point at students who are no
+            // longer on any roster. It has nobody to print, so it must not take a
+            // numbered line on the sheet and push every real contestant down one.
+            return reg.participantIds.some(
+              (pid) => participants.some((person) => person.id === pid) ||
+                Boolean(reg.participants?.find((carried) => carried.id === pid && carried.fullName)),
+            )
           })
           .slice()
           .sort((a, b) => codeText(a.codeLetter).localeCompare(codeText(b.codeLetter), undefined, { numeric: true }))
@@ -1993,7 +2001,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           const withPosition = eventScores.find((score) => score.position)
           const points = Math.max(0, ...eventScores.map((score) => Number(score.pointsAwarded) || 0))
           const chestNumbers = reg.participantIds
-            .map((pid) => participants.find((p) => p.id === pid)?.chestNumber ?? '')
+            .map((pid) => printedChestNumber(participants.find((p) => p.id === pid)?.chestNumber))
             .filter(Boolean)
             .join(', ')
           return {
@@ -2013,12 +2021,10 @@ export const AdminRegistrationsPage: React.FC = () => {
           const people = reg.participantIds
             .map((pid) => participants.find((p) => p.id === pid))
             .filter(Boolean)
-          if (people.length === 0) {
-            return [{ codeLetter: codeText(reg.codeLetter), chest: '', name: '', college: college?.name ?? '' }]
-          }
+          if (people.length === 0) return []
           return people.map((person) => ({
             codeLetter: codeText(reg.codeLetter),
-            chest: person!.chestNumber,
+            chest: printedChestNumber(person!.chestNumber),
             name: person!.fullName,
             college: college?.name ?? '',
           }))

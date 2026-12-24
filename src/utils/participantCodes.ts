@@ -263,3 +263,16 @@ export const codeSuffix = (letter?: string | null): string => {
   const code = codeText(letter)
   return code ? ` · Code ${code}` : ''
 }
+
+/**
+ * The chest number as it should print. Some rosters still carry the old system's
+ * "TH " prefix in front of the number (a handful of students from before the
+ * re-entry); the number itself is the current one, so the prefix is dropped and
+ * the paper matches the plain numbers everywhere else. Anything else is left
+ * exactly as the roster has it.
+ */
+export const printedChestNumber = (chestNumber?: string): string => {
+  const value = String(chestNumber ?? '').trim()
+  const legacy = /^TH\s*(\d+)$/i.exec(value)
+  return legacy ? legacy[1] : value
+}
