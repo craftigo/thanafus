@@ -23,6 +23,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
   UNIT_MINUTES,
   dateLabelOf,
+  minutesOf,
   detectProgramConflicts,
   contestantsFor,
   hasEntries,
@@ -40,7 +41,13 @@ import {
   type VenueSetting,
 } from '@/lib/scheduleEngine'
 import { downloadCsv, columnIndex, parseCsv } from '@/lib/csv'
-import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
+import {
+  GATEWAY_SHEET_COLORS,
+  buildScheduleSheetPdf,
+  downloadSheet,
+  type SheetRow,
+  type SheetStage,
+} from '@/utils/scheduleSheetPdf'
 import { contestantCounts, entriesByProgram } from '@/utils/contestants'
 import { programIdentity } from '@/data/mock/schedulePrograms'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
@@ -280,54 +287,111 @@ export const AdminScheduleManagerPage: React.FC = () => {
     downloadCsv(`thanafus-${gatewayShort(gateway).replace(/\s+/g, '-').toLowerCase()}-schedule.csv`, rows)
   }
 
-  /** The day's schedule as a printable PDF: gateway and date, the window, then each stage in order. */
-  const exportSchedulePdf = () => {
-    const placed = gatewayPrograms.filter((program) => program.placement !== null)
-    const times = timesForPrograms(placed, settings)
-    const columns = [
-      { label: 'Time', width: 62 },
-      { label: 'Program', width: 247.28 },
-      { label: 'Contestants', width: 90 },
-      { label: 'Minutes', width: 100 },
-    ]
-    const rowOf = (program: FestProgram) => [
-      times.get(program.id)?.start ?? '-',
-      program.title,
-      String(contestantsFor(program, settings)),
-      `${programMinutes(program, settings)} min`,
-    ]
-    const sections: PdfTableSection[] = gatewayVenues.map((venue) => ({
-      heading: venue.name,
-      emptyNote: 'Nothing placed on this stage yet.',
-      columns,
-      rows: placed
+  /** The real logo as a flattened JPEG, so the printed sheet carries the artwork. */
+  const sheetLogo = async (): Promise<string | undefined> => {
+    try {
+      const image = new Image()
+      image.src = '/thanafus-logo.png'
+      await image.decode()
+      const scale = 3
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth * scale
+      canvas.height = image.naturalHeight * scale
+      const context = canvas.getContext('2d')
+      if (!context) return undefined
+      context.fillStyle = '#FFFFFF'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL('image/jpeg', 0.95)
+    } catch {
+      return undefined
+    }
+  }
+
+  /** "13:30" as "01:30 PM", the way the printed sheet shows a time. */
+  const clock12 = (clock: string): string => {
+    if (!clock) return ''
+    const total = minutesOf(clock)
+    const hour24 = Math.floor(total / 60) % 24
+    const suffix = hour24 >= 12 ? 'PM' : 'AM'
+    const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12
+    return `${String(hour12).padStart(2, '0')}:${String(total % 60).padStart(2, '0')} ${suffix}`
+  }
+
+  /**
+   * The day's schedule as the printed sheet: four stage blocks in two columns, a time
+   * chip and the program on every line, the lunch and prayer break in each stage, the
+   * gateway's own colour, and the fest logo. One page per gateway day.
+   */
+  const exportSchedulePdf = async () => {
+    const placedPrograms = gatewayPrograms.filter((program) => program.placement !== null)
+    const times = timesForPrograms(placedPrograms, settings)
+    const codeById = new Map(colleges.map((college) => [college.id, college.code ?? '']))
+    const codeByName = new Map(colleges.map((college) => [college.shortName, college.code ?? '']))
+    const letterOf = new Map(
+      participants.map((person) => [person.id, (person.codeLetter || person.chestNumber || '').trim()]),
+    )
+    const rowOf = (program: FestProgram): SheetRow => {
+      const time = times.get(program.id)
+      const letters = program.registeredParticipants
+        .map((id) => letterOf.get(id) ?? '')
+        .filter(Boolean)
+      return {
+        start: clock12(time?.start ?? ''),
+        end: clock12(time?.end ?? ''),
+        title: program.title,
+        group:
+          program.categoryGroup === 'Juniors'
+            ? 'Junior'
+            : program.categoryGroup === 'Seniors'
+              ? 'Senior'
+              : 'General',
+        collegeCode: codeById.get(program.collegeId ?? '') ?? codeByName.get(program.collegeName) ?? '',
+        chestLetters: letters.join(', '),
+      }
+    }
+
+    const lunchStart = minutesOf('12:30')
+    const lunchEnd = minutesOf('13:30')
+    const stages: SheetStage[] = gatewayVenues.map((venue) => {
+      const onStage = placedPrograms
         .filter((program) => program.placement?.venueId === venue.id)
         .sort((a, b) =>
           (times.get(a.id)?.start ?? '99:99').localeCompare(times.get(b.id)?.start ?? '99:99'),
         )
-        .map(rowOf),
-    }))
-    const unplaced = gatewayPrograms.filter((program) => program.placement === null)
-    if (unplaced.length > 0) {
-      sections.push({
-        heading: `Not placed yet (${unplaced.length})`,
-        emptyNote: '',
-        columns,
-        rows: unplaced.map(rowOf),
-      })
-    }
-    const printedOn = new Date().toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
+      const ends = (program: FestProgram) => minutesOf(times.get(program.id)?.end ?? '00:00')
+      const starts = (program: FestProgram) => minutesOf(times.get(program.id)?.start ?? '00:00')
+      const morning = onStage.filter((program) => ends(program) <= lunchStart || starts(program) < lunchEnd)
+      const afternoon = onStage.filter((program) => starts(program) >= lunchEnd)
+      return {
+        name: venue.name,
+        note: `${onStage.length} program${onStage.length === 1 ? '' : 's'}`,
+        morning: morning.map(rowOf),
+        afternoon: afternoon.map(rowOf),
+      }
     })
-    const blob = buildTablePdf({
-      title: 'THANAFUS 7.0 - SCHEDULE',
-      subtitle: `${gatewayShort(gateway)} - ${day.dateLabel}`,
-      meta: `Day window ${day.dayStart} - ${day.dayEnd} | ${gatewayPrograms.length} programs | ${placed.length} placed | printed ${printedOn}`,
-      sections,
+
+    const isoDate = day.isoDate
+    const date = isoDate ? new Date(`${isoDate}T00:00:00`) : new Date()
+    const gatewayNumber = gatewayShort(gateway).replace(/\D/g, '')
+    const accent = GATEWAY_SHEET_COLORS[gatewayShort(gateway)] ?? GATEWAY_SHEET_COLORS['Gateway 1']
+    const blob = buildScheduleSheetPdf({
+      gatewayTitle: `Gateway ${gatewayNumber.padStart(2, '0')}`,
+      place: gateway.split('\u00b7')[1]?.trim() || gatewayShort(gateway),
+      venue: gatewayShort(gateway),
+      dateDay: String(date.getDate()).padStart(2, '0'),
+      dateMonth: `${date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase()} ${date.getFullYear()}`,
+      weekday: date.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase(),
+      windowLabel: `${clock12(day.dayStart ?? settings.dayStart)} - ${clock12(day.dayEnd ?? settings.dayEnd)}`,
+      accent,
+      stages,
+      programCount: gatewayPrograms.length,
+      collegeCount: colleges.filter((college) => college.district === gateway).length,
+      unplacedCount: gatewayPrograms.filter((program) => program.placement === null).length,
+      logoJpeg: await sheetLogo(),
+      printedOn: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
     })
-    downloadBlob(
+    downloadSheet(
       blob,
       `thanafus-${gatewayShort(gateway).replace(/\s+/g, '-').toLowerCase()}-${day.dateLabel.replace(/\s+/g, '-').toLowerCase()}.pdf`,
     )
