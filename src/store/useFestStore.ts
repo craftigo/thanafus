@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { clearRemoteFestState, fetchJudgeSnapshot, fetchLeaderSnapshot, fetchPublicSnapshot, fetchRemoteFestState, fetchStateVersion, getLastRemoteSyncError, pushRemoteFestState, resetRemoteSyncError, type SyncableFestData } from '@/lib/supabaseSync'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { adminSetLeaderPasswordResult, deleteRegistrationRemote, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemoteDetailed, submitScoreRemoteDetailed, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
+import { adminSetLeaderPasswordResult, deleteRegistrationRemote, describeLeaderSession, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemoteDetailed, submitScoreRemoteDetailed, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
@@ -588,9 +588,21 @@ interface FestState {
   dismissPasswordReset: (requestId: string) => Promise<ResetRequestOutcome>
 
   // Registrations
-  submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => { ok: boolean; error?: string }
+  submitRegistration: (reg: Omit<Registration, 'id' | 'codeLetter' | 'status' | 'submittedAt'>) => {
+    ok: boolean
+    error?: string
+    /** The new entry's id, so the page can show whether that entry reached the database. */
+    id?: string
+  }
   /** Push one held entry to the shared database again, retries included. Never drops it. */
   saveRegistrationNow: (registrationId: string) => Promise<{ ok: boolean; message?: string }>
+  /**
+   * Push every entry this browser is holding to the shared database, once the browser is
+   * signed in as a college. Called after a college sign-in and on load, so an entry that
+   * was kept on the phone while the sign-in was wrong lands without the leader having to
+   * find the Retry button.
+   */
+  resumePendingRegistrations: () => Promise<void>
   /** Entries on this device that the shared row does not have yet, with the reason. */
   pendingRegistrations: PendingRegistrationInfo[]
   deleteRegistration: (regId: string) => void
@@ -916,8 +928,12 @@ export const useFestStore = create<FestState>()(
         // Opening the panel puts this college's roster in the shared row, so the
         // admin can read the names on entries that are already registered.
         void saveRoster(get().participants)
-        // Signing in is exactly when the shared copy should replace this browser's own.
-        void syncFestStateFromSupabase()
+        // Signing in is exactly when the shared copy should replace this browser's own,
+        // and when every entry this browser was holding is offered to the database again.
+        void (async () => {
+          await syncFestStateFromSupabase(true)
+          await get().resumePendingRegistrations()
+        })()
       },
       loginJudgeSession: (judgeId, username) => {
         set({
@@ -1335,7 +1351,7 @@ export const useFestStore = create<FestState>()(
           toastMessage: `Entry added for ${event.title} (Code ${codeLetter}) - saving to the shared database`,
         })
         void get().saveRegistrationNow(newReg.id)
-        return { ok: true }
+        return { ok: true, id: newReg.id }
       },
 
       saveRegistrationNow: async (registrationId) => {
@@ -1368,12 +1384,29 @@ export const useFestStore = create<FestState>()(
           }
           last = { ok: false, message: result.message }
           mark(result.message, attempt + 1)
+          // A refusal that names the account (signed out, signed in as the admin, another
+          // college) cannot be fixed by trying again: the leader has to sign in as the
+          // college. Keep the entry and say so once.
+          if (!result.retryable) break
         }
         // Still held: say so in plain words and keep the row until it is saved or discarded.
         set({
           toastMessage: `Entry not saved: ${last.message} It is still on this device - Retry when you are ready.`,
         })
         return last
+      },
+
+      resumePendingRegistrations: async () => {
+        if (get().authenticatedRole !== 'college_leader') return
+        if (get().pendingRegistrations.length === 0) return
+        const session = await describeLeaderSession()
+        // Only a college session can save an entry; anything else would be refused again.
+        if (session.kind !== 'college') return
+        const held = get().pendingRegistrations.map((p) => p.id)
+        for (const id of held) {
+          if (!get().registrations.find((r) => r.id === id)) continue
+          await get().saveRegistrationNow(id)
+        }
       },
 
       reviewRegistration: (regId, status, remarks) =>

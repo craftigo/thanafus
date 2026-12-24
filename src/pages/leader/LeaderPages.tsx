@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { entryQuotaOf } from '@/utils/entryQuota'
 import { RosterRescue } from '@/components/leader/RosterRescue'
 import {
@@ -38,7 +38,7 @@ import {
 } from 'lucide-react'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { useCollegePhotos } from '@/lib/useCollegePhotos'
-import { changeCollegePassword } from '@/lib/supabaseAuth'
+import { changeCollegePassword, describeLeaderSession } from '@/lib/supabaseAuth'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { StatusBadge } from '@/components/ui/StatusBadge'
@@ -1447,6 +1447,38 @@ export const LeaderRegisterEventPage: React.FC = () => {
   const [teamName, setTeamName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  // Which entry the review screen is about, and whether the shared database has it yet.
+  const [lastEntryId, setLastEntryId] = useState<string | null>(null)
+  const [retryingSave, setRetryingSave] = useState(false)
+  const pendingRegistrations = useFestStore((s) => s.pendingRegistrations)
+  const saveRegistrationNow = useFestStore((s) => s.saveRegistrationNow)
+  // A browser signed in as the Super Admin (or as anything that is not this college) can
+  // fill this form, and the database then refuses the entry. Say so before the work.
+  const [sessionWarning, setSessionWarning] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    void describeLeaderSession().then((session) => {
+      if (!alive) return
+      if (session.kind === 'admin') {
+        setSessionWarning(
+          "This browser is signed in as the Super Admin, not as a college. The shared database only accepts entries from the college's own login, so an entry added here stays on this device. Sign out and sign in with the college's username (DSAHFZ...) to register.",
+        )
+      } else if (session.kind === 'other') {
+        setSessionWarning(
+          "This browser is signed in with an account that is not a college account, so the shared database will refuse entries added here. Sign in with the college's own username and password to register.",
+        )
+      } else if (session.kind === 'signed-out') {
+        setSessionWarning(
+          "This browser is not signed in to the shared database, so an entry added here stays on this device. Sign in with the college's username and password to register.",
+        )
+      } else {
+        setSessionWarning(null)
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const filteredEvents = events.filter((ev) => catTab === 'all' || ev.ageCategories.includes(catTab))
   const event = events.find((e) => e.id === eventId) ?? filteredEvents[0] ?? events[0]
@@ -1512,6 +1544,7 @@ export const LeaderRegisterEventPage: React.FC = () => {
       setError(res.error ?? 'Validation error')
     } else {
       setSuccess(true)
+      setLastEntryId(res.id ?? null)
       setSelectedIds([])
     }
   }
@@ -1601,28 +1634,92 @@ export const LeaderRegisterEventPage: React.FC = () => {
       </ol>
 
       <div className={panel}>
-        {success ? (
-          <div className="space-y-4 py-6 text-center">
-            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15">
-              <CheckCircle2 className="h-9 w-9 text-emerald-400" />
-            </div>
-            <div className="space-y-1.5">
-              <h2 className="font-heading text-xl font-extrabold">Registration approved &amp; live</h2>
-              <p className="mx-auto max-w-md text-xs opacity-75 leading-relaxed">
-                Your entry is immediately approved and visible across Code Letters, Judge Sheet, and Candidate Portal.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setSuccess(false)
-                setStep(1)
-              }}
-              className={primaryButton}
-            >
-              <Plus className="h-4 w-4" /> Register another entry
-            </button>
+        {sessionWarning && !success ? (
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2 rounded-2xl border border-[#B45309]/40 bg-[#F4A629]/12 px-3.5 py-2.5 text-[11px] font-semibold text-[#FCE08B]">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>{sessionWarning}</span>
+            </span>
+            <Link to="/login" className="rounded-full border border-current/30 px-2.5 py-1 text-[10px] font-bold">
+              Sign in
+            </Link>
           </div>
+        ) : null}
+        {success ? (
+          (() => {
+            const pending = lastEntryId ? pendingRegistrations.find((p) => p.id === lastEntryId) : undefined
+            const saving = pending ? /^saving/i.test(pending.message) : false
+            const saved = !pending
+            return (
+              <div className="space-y-4 py-6 text-center">
+                <div
+                  className={cn(
+                    'mx-auto grid h-16 w-16 place-items-center rounded-full',
+                    saved ? 'bg-emerald-500/15' : 'bg-[#F4A629]/15',
+                  )}
+                >
+                  {saved ? (
+                    <CheckCircle2 className="h-9 w-9 text-emerald-400" />
+                  ) : (
+                    <AlertTriangle className="h-9 w-9 text-[#F4A629]" />
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="font-heading text-xl font-extrabold">
+                    {saved
+                      ? 'Registration saved & live'
+                      : saving
+                        ? 'Entry added - saving to the shared database'
+                        : 'Entry added - not saved yet'}
+                  </h2>
+                  <p className="mx-auto max-w-md text-xs opacity-75 leading-relaxed">
+                    {saved
+                      ? 'The shared database has this entry, so it appears across Code Letters, Judge Sheet and Candidate Portal.'
+                      : saving
+                        ? 'This page says saved only when the database confirms it. Give it a moment.'
+                        : pending?.message}
+                  </p>
+                </div>
+                {!saved && !saving ? (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      disabled={retryingSave}
+                      onClick={async () => {
+                        if (!lastEntryId) return
+                        setRetryingSave(true)
+                        await saveRegistrationNow(lastEntryId)
+                        setRetryingSave(false)
+                      }}
+                      className={primaryButton}
+                    >
+                      <RefreshCw className={cn('h-4 w-4', retryingSave && 'animate-spin')} />
+                      {retryingSave ? 'Saving...' : 'Retry save'}
+                    </button>
+                    <Link
+                      to="/login"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-4 py-2 text-xs font-bold"
+                    >
+                      Sign in as the college
+                    </Link>
+                  </div>
+                ) : null}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSuccess(false)
+                      setLastEntryId(null)
+                      setStep(1)
+                    }}
+                    className={primaryButton}
+                  >
+                    <Plus className="h-4 w-4" /> Register another entry
+                  </button>
+                </div>
+              </div>
+            )
+          })()
         ) : (
           <>
             {step === 1 && (
@@ -2239,19 +2336,27 @@ export const LeaderEntriesPage: React.FC = () => {
                           Not saved to the shared database yet
                         </p>
                         <p className="text-[11px] leading-relaxed text-[#FF6B4A]/90">{pending.message}</p>
-                        <button
-                          type="button"
-                          disabled={retryingId === r.id}
-                          onClick={async () => {
-                            setRetryingId(r.id)
-                            await saveRegistrationNow(r.id)
-                            setRetryingId(null)
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E45231]/50 bg-[#E45231]/20 px-3 py-1.5 text-[11px] font-bold text-[#FF6B4A] disabled:opacity-60 cursor-pointer"
-                        >
-                          <RefreshCw className={cn('h-3 w-3', retryingId === r.id && 'animate-spin')} />
-                          {retryingId === r.id ? 'Saving...' : 'Retry save'}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={retryingId === r.id}
+                            onClick={async () => {
+                              setRetryingId(r.id)
+                              await saveRegistrationNow(r.id)
+                              setRetryingId(null)
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E45231]/50 bg-[#E45231]/20 px-3 py-1.5 text-[11px] font-bold text-[#FF6B4A] disabled:opacity-60 cursor-pointer"
+                          >
+                            <RefreshCw className={cn('h-3 w-3', retryingId === r.id && 'animate-spin')} />
+                            {retryingId === r.id ? 'Saving...' : 'Retry save'}
+                          </button>
+                          <Link
+                            to="/login"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-current/25 px-3 py-1.5 text-[11px] font-bold"
+                          >
+                            Sign in as the college
+                          </Link>
+                        </div>
                       </div>
                     )
                   })()}

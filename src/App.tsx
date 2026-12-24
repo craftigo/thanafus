@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { isLocalHostEnvironment } from '@/utils/hostGuard'
-import { syncFestStateFromSupabase } from '@/store/useFestStore'
+import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { OpeningCurtain } from '@/components/motion/OpeningCurtain'
@@ -112,7 +112,13 @@ const NotFoundPage: React.FC = () => (
 
 export function App() {
   useEffect(() => {
-    syncFestStateFromSupabase()
+    void (async () => {
+      await syncFestStateFromSupabase()
+      // An entry kept on this phone while the browser was signed in as something other
+      // than its college is offered to the database again on every load, so it lands as
+      // soon as the right sign-in is in place.
+      void useFestStore.getState().resumePendingRegistrations()
+    })()
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         // The tick asks the database for the row's version only; the payload is
