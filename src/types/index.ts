@@ -453,6 +453,8 @@ export interface FestProgram {
   durationSlots: number
   /** The program's own length in minutes, when the admin set one. */
   durationMinutes?: number
+  /** A length that does not scale with the contestants, for a group or general item. */
+  fixedMinutes?: number
   placement: ProgramPlacement | null
   /** Left over from the old three-slot day; nothing reads it now. */
   pinnedSlot: SlotNumber | null

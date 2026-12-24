@@ -75,6 +75,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const addProgram = useFestStore((s) => s.addProgram)
   const setGatewayProgramStatus = useFestStore((s) => s.setGatewayProgramStatus)
   const restoreSeedPrograms = useFestStore((s) => s.restoreSeedPrograms)
+  const applyCircularEventTimes = useFestStore((s) => s.applyCircularEventTimes)
 
   const [gateway, setGateway] = useState<string>(GATEWAYS[0])
   const [collegeFilter, setCollegeFilter] = useState('all')
@@ -100,6 +101,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const [copyOpen, setCopyOpen] = useState(false)
   useEffect(() => {
     tidyProgramList()
+    // The circular's event times go onto the saved programs, not just the screen.
+    applyCircularEventTimes()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

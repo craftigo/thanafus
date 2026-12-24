@@ -31,6 +31,7 @@ import {
   type CollegePhotoMap,
 } from '@/lib/participantPhotos'
 import { INITIAL_EVENTS } from '@/data/mock/events'
+import { circularTimePatch } from '@/data/circularEventTimes'
 import { INITIAL_PROGRAMS, balanceGatewayPrograms, dedupePrograms, programDedupeKey, programIdentity } from '@/data/mock/schedulePrograms'
 import { EVENT_SECTION_VERSION, withEventSections } from '@/utils/eventSection'
 import { INITIAL_PARTICIPANTS } from '@/data/mock/participants'
@@ -642,6 +643,8 @@ interface FestState {
   copyGatewayPrograms: (fromGateway: string, toGateway: string) => number
   /** Drop duplicate copies of a program on a day, keeping the copy that carries work. */
   tidyProgramList: () => number
+  /** Put the circular's event times onto the saved programs, by their event. */
+  applyCircularEventTimes: () => number
   setScheduleSettings: (settings: ScheduleSettings) => void
 
   // Judging & Scoring
@@ -1710,6 +1713,29 @@ export const useFestStore = create<FestState>()(
               : `${levelled.added} item${levelled.added === 1 ? '' : 's'} added so every gateway day has the full list`,
         })
         return cleaned.removed + levelled.added
+      },
+
+      applyCircularEventTimes: () => {
+        const state = get()
+        let changed = 0
+        const programs = state.programs.map((program) => {
+          const patch = circularTimePatch(program.eventId)
+          if (!patch) return program
+          if (
+            program.minutesPerContestant === patch.minutesPerContestant &&
+            program.fixedMinutes === patch.fixedMinutes
+          ) {
+            return program
+          }
+          changed += 1
+          return {
+            ...program,
+            minutesPerContestant: patch.minutesPerContestant,
+            fixedMinutes: patch.fixedMinutes,
+          }
+        })
+        if (changed > 0) set({ programs })
+        return changed
       },
 
       autoSchedulePrograms: (gateway) => {

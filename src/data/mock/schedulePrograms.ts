@@ -2,6 +2,7 @@ import type { EventItem, FestProgram, ProgramCategoryGroup, ProgramType } from '
 import { INITIAL_COLLEGES } from './colleges'
 import { INITIAL_EVENTS } from './events'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
+import { circularTimePatch } from '@/data/circularEventTimes'
 
 const groupFor = (event: EventItem): ProgramCategoryGroup => {
   const age = event.ageCategories[0]
@@ -39,8 +40,9 @@ const buildPrograms = (): FestProgram[] => {
         id: `prog-${tag}-${event.id}-${college.code}`,
         title: event.title,
         eventId: event.id,
-        // One contestant's time; the program's length is this times the contestants.
-        minutesPerContestant: event.durationMinutes,
+        // One contestant's time from the circular; a group item carries its own length.
+        minutesPerContestant: circularTimePatch(event.id)?.minutesPerContestant ?? event.durationMinutes,
+        fixedMinutes: circularTimePatch(event.id)?.fixedMinutes,
         gateway,
         categoryGroup: groupFor(event),
         type: typeFor(event),
