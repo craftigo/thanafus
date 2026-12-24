@@ -13,10 +13,11 @@ export const DEFAULT_MINUTES_PER_CONTESTANT = 2
 /** Every program is worked out for this many contestants until its entries say otherwise. */
 export const DEFAULT_CONTESTANTS_PER_PROGRAM = 13
 
-/** A gateway with more colleges fills a program with one more contestant. */
+/** A full house for each gateway, as he set it: the number a program is planned for
+ *  until someone types a different one in its Contestants box. */
 export const DEFAULT_CONTESTANTS_BY_GATEWAY: Record<string, number> = {
-  'Gateway 1': 13,
-  'Gateway 2': 13,
+  'Gateway 1': 12,
+  'Gateway 2': 14,
   'Gateway 3': 14,
 }
 
