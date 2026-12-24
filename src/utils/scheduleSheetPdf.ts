@@ -131,10 +131,6 @@ const fill = (c: Rgb): string => `${c.r.toFixed(3)} ${c.g.toFixed(3)} ${c.b.toFi
 const rect = (x: number, y: number, w: number, h: number, c: Rgb): string =>
   `q ${fill(c)} ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f Q`
 
-const stroke = (x: number, y: number, w: number, h: number, c: Rgb, weight = 0.5): string =>
-  `q ${weight.toFixed(2)} w ${c.r.toFixed(3)} ${c.g.toFixed(3)} ${c.b.toFixed(3)} RG ` +
-  `${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re S Q`
-
 const line = (x1: number, y1: number, x2: number, y2: number, c: Rgb, weight = 0.5): string =>
   `q ${weight.toFixed(2)} w ${c.r.toFixed(3)} ${c.g.toFixed(3)} ${c.b.toFixed(3)} RG ` +
   `${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S Q`
