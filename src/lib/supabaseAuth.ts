@@ -30,6 +30,39 @@ export async function hasSupabaseSession(): Promise<boolean> {
   }
 }
 
+/**
+ * Which account this browser is actually signed in as.
+ *
+ * "Signed in" is not one thing. A browser can hold the Super Admin's session, a judge's,
+ * another college's, or none at all, while the app still shows a college leader's panel
+ * from its saved role. The database only accepts an entry from the college's own session,
+ * so every write asks this first and says what it found.
+ */
+export type LeaderSessionState =
+  | { kind: 'no-supabase' }
+  | { kind: 'signed-out' }
+  | { kind: 'admin' }
+  | { kind: 'other' }
+  | { kind: 'college'; collegeId: string }
+
+export async function describeLeaderSession(): Promise<LeaderSessionState> {
+  if (!supabase || !isSupabaseConfigured) return { kind: 'no-supabase' }
+  if (!(await hasSupabaseSession())) return { kind: 'signed-out' }
+  try {
+    const { data, error } = await supabase.rpc('current_college_id')
+    if (!error && typeof data === 'string' && data) return { kind: 'college', collegeId: data }
+  } catch {
+    // Fall through: the answer is "signed in, but not a college" until proven otherwise.
+  }
+  try {
+    const { data } = await supabase.rpc('is_app_admin')
+    if (data === true) return { kind: 'admin' }
+  } catch {
+    // Fall through to the generic answer.
+  }
+  return { kind: 'other' }
+}
+
 async function signInAs(email: string, password: string): Promise<boolean> {
   if (!supabase) return false
   try {
@@ -130,25 +163,36 @@ export async function signOutSupabase(): Promise<void> {
 export type RegistrationSyncFailure =
   | 'not-configured'
   | 'not-signed-in'
+  | 'admin-account'
+  | 'not-college-account'
   | 'pre-clear'
   | 'timeout'
   | 'wrong-college'
   | 'server'
 
-export type RegistrationSyncResult = { ok: true } | { ok: false; reason: RegistrationSyncFailure; message: string }
+export type RegistrationSyncResult =
+  | { ok: true }
+  | { ok: false; reason: RegistrationSyncFailure; message: string; retryable: boolean }
+
+const SIGN_IN_AS_COLLEGE =
+  "Sign out, sign in with this college's own username and password, then press Retry save."
 
 export function registrationFailureMessage(reason: RegistrationSyncFailure, serverMessage?: string): string {
   switch (reason) {
     case 'not-configured':
       return 'This build is not connected to the shared database, so the entry is only on this device.'
     case 'not-signed-in':
-      return 'This browser is not signed in to the shared database (or the sign-in has expired), so the entry is only on this device. Sign in again, then retry.'
+      return `This browser is not signed in to the shared database, so the entry is only on this device. ${SIGN_IN_AS_COLLEGE}`
+    case 'admin-account':
+      return `This browser is signed in as the Super Admin, not as the college. The shared database only accepts entries from the college's own login, so the entry is only on this device. ${SIGN_IN_AS_COLLEGE}`
+    case 'not-college-account':
+      return `This browser is signed in with an account that is not a college account, so the shared database refused the entry. ${SIGN_IN_AS_COLLEGE}`
     case 'pre-clear':
       return 'This page was loaded before the board was last cleared. Reload the page, then save the entry again.'
     case 'timeout':
       return 'The shared database did not answer in time, so the entry is only on this device. It usually clears in a moment - retry.'
     case 'wrong-college':
-      return 'The database refused the entry because it is not filed under your college. Sign in again, then retry.'
+      return `This browser is signed in to a different college, so the shared database refused the entry. ${SIGN_IN_AS_COLLEGE}`
     default:
       return serverMessage
         ? `The shared database refused the entry: ${serverMessage}`
@@ -156,19 +200,54 @@ export function registrationFailureMessage(reason: RegistrationSyncFailure, serv
   }
 }
 
+/** Only a refusal the database may take back on its own is worth retrying blindly. */
+function retryableFailure(reason: RegistrationSyncFailure): boolean {
+  return reason === 'timeout' || reason === 'server'
+}
+
 function registrationFailureReason(error: { message?: string; code?: string } | null): RegistrationSyncFailure {
   const message = error?.message ?? ''
   if (error?.code === '57014' || /statement timeout|canceling statement/i.test(message)) return 'timeout'
   if (/before the last clear/i.test(message)) return 'pre-clear'
   if (/does not belong to your college/i.test(message)) return 'wrong-college'
-  if (/not a college account/i.test(message)) return 'not-signed-in'
+  if (/not a college account/i.test(message)) return 'not-college-account'
   return 'server'
+}
+
+/** The college an entry is filed under, when the caller sent one. */
+function collegeIdOf(registration: unknown): string {
+  if (!registration || typeof registration !== 'object') return ''
+  const value = (registration as { collegeId?: unknown }).collegeId
+  return typeof value === 'string' ? value : ''
 }
 
 /** Submit one entry, and say exactly why when it is refused. Never throws. */
 export async function submitRegistrationRemoteDetailed(registration: unknown): Promise<RegistrationSyncResult> {
   if (!supabase || !isSupabaseConfigured) {
-    return { ok: false, reason: 'not-configured', message: registrationFailureMessage('not-configured') }
+    return { ok: false, reason: 'not-configured', message: registrationFailureMessage('not-configured'), retryable: false }
+  }
+  // Who is this browser, before the entry is offered to the database? A browser signed in
+  // as the Super Admin (or as any other account) can fill the whole form, and the database
+  // then refuses the entry with "not a college account" - which used to read as an expired
+  // sign-in and invited a retry that could never work. Name the real account instead.
+  const session = await describeLeaderSession()
+  if (session.kind === 'signed-out' || session.kind === 'no-supabase') {
+    return { ok: false, reason: 'not-signed-in', message: registrationFailureMessage('not-signed-in'), retryable: false }
+  }
+  if (session.kind === 'admin') {
+    return { ok: false, reason: 'admin-account', message: registrationFailureMessage('admin-account'), retryable: false }
+  }
+  if (session.kind === 'other') {
+    return {
+      ok: false,
+      reason: 'not-college-account',
+      message: registrationFailureMessage('not-college-account'),
+      retryable: false,
+    }
+  }
+  const wantedCollege = collegeIdOf(registration)
+  if (wantedCollege && session.collegeId !== wantedCollege) {
+    return { ok: false, reason: 'wrong-college', message: registrationFailureMessage('wrong-college'), retryable: false }
   }
   try {
     const { error } = await supabase.rpc('submit_registration', {
@@ -177,11 +256,11 @@ export async function submitRegistrationRemoteDetailed(registration: unknown): P
     })
     if (!error) return { ok: true }
     const reason = registrationFailureReason(error)
-    return { ok: false, reason, message: registrationFailureMessage(reason, error.message) }
+    return { ok: false, reason, message: registrationFailureMessage(reason, error.message), retryable: retryableFailure(reason) }
   } catch (err) {
     const message = err instanceof Error ? err.message : ''
     const reason: RegistrationSyncFailure = /timeout|fetch failed|network/i.test(message) ? 'timeout' : 'server'
-    return { ok: false, reason, message: registrationFailureMessage(reason, message) }
+    return { ok: false, reason, message: registrationFailureMessage(reason, message), retryable: retryableFailure(reason) }
   }
 }
 
