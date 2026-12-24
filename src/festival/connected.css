@@ -29,11 +29,10 @@
 .festivalTV:fullscreen{border-radius:0}
 .festivalTV:fullscreen .infoActions{justify-content:center}
 .chestArt>span .phoneIdentity{position:absolute;width:50%;top:26%;left:25%}
-.chestSamples button{max-width:100%;overflow-wrap:anywhere}
-.identitySheet:empty,.hasRecord .folioLeft>:not(.identitySheet),.mobileIdentity{display:none}
+.identitySheet:empty,.hasRecord .folioLeft>:not(.identitySheet){display:none}
 /* Let the taller page size both leaves without a nested scroll area. */
 .identitySheet{width:100%;padding:10% 8%;min-width:0}
-@media screen and (min-width:821px){
+@media screen{
   .folio.hasRecord{display:grid;grid-template-columns:100%}
   .hasRecord .leafBase{grid-area:1/1;position:relative;min-width:0}
   .hasRecord .folioLeft{inset:auto auto auto -100%}
@@ -63,7 +62,11 @@
 .hasRecord .folioRight .chestCard h2{font-size:clamp(23px,calc(.07 * var(--leaf)),32px)}
 .hasRecord .folioRight .chestBadge{margin-bottom:8px}
 .bookScores{padding:7px 3px 12px;overflow-wrap:anywhere;font-size:14px}
-.bookScores>b{color:var(--navy);font-size:13px}
+.programCounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px;background:#fff1ce;border:1px solid #c5a878;border-radius:12px}
+.programCounts div{display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:6px 2px}
+.programCounts div+div{border-left:1px solid #ccb478}
+.programCounts small{font:750 12px/1.2 var(--body)}
+.programCounts strong{color:var(--navy);font:850 21px/1.14 var(--body)}
 .bookStats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .bookStats div{background:#ffe1d6;border:1.5px solid var(--ink);box-shadow:0 2px var(--ink);border-radius:12px;padding:8px}
 .bookStats div:nth-child(2),.bookStats div:nth-child(3){background:var(--ice)}
@@ -73,11 +76,10 @@
 .hasRecord .bookScores li span{margin:4px 0;color:var(--navy);font-size:12px}
 .hasRecord .bookActions button{font:700 12px var(--body)}
 .hasRecord .chestResult .chestPrimary{margin-top:12px;min-height:42px;font-size:15px}
-.bookTabs{display:none}
 .hasRecord .folioNum{display:none}
 @media screen and (min-width:821px) and (max-height:840px){
   .chestView:has(.hasRecord){padding-top:22px}
-  .hasRecord .folioRight .chestBadge,.hasRecord .bookScores>b{display:none}
+  .hasRecord .folioRight .chestBadge{display:none}
   .hasRecord .folioRight .chestCard,.identitySheet{padding:7% 8%}
   .bookIdentity{gap:8px}
   .bookPhotos .portrait,.bookPhotos a{width:min(38%,135px)}
@@ -86,34 +88,14 @@
   .bookScores{padding-bottom:0}
   .hasRecord .chestResult .chestPrimary{margin-top:8px}
 }
-@media screen and (max-width:820px){
-  .bookTabs{display:flex;padding:3px;border-radius:99px;background:#f6eaca;border:1px solid #9f6c3b75;margin:0 auto 12px}
-  .bookTabs button{flex:1;min-height:38px;font:800 15px var(--body);border-radius:99px}
-  .bookTabs button[aria-pressed=true]{background:var(--navy);color:white}
-  .bookTabs:has(button:first-child[aria-pressed=true])~.mobileIdentity{display:block;animation:scoreIn .24s ease-out}
-  .bookTabs:has(button:first-child[aria-pressed=true])~.bookScores{display:none}
-  .bookIdentity{gap:8px}
-  .bookStats{margin:5px 0 10px}
-  .bookStats div{padding:5px}
-  .bookScores{padding-block:0}
-  .bookScores .scoreSheets ul{margin-block:8px}
-  .bookIdentity>h3{font-size:clamp(19px,5.5vw,23px)}
-  .hasRecord .folioRight .chestCard h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  .hasRecord .chestResult .chestPrimary{margin-top:10px}
-  .bookScores>b{display:block;overflow-wrap:anywhere}
-  .mobileIdentity .bookIdentity>small:first-child{display:none}
-  .bookPhotos .portrait,.bookPhotos a{width:min(36%,110px)}
-  .hasRecord .folioRight .chestCard{width:92%;padding:9% 3%}
-  .hasRecord .folioRight .chestBadge{display:none}
-}
 @media print{
   #sitebar,#footer,#progress,.folioSky,.bookmark,.foldBook,.bookActions,.chestPrimary,.folioBits,.binding,.pullNote,.turningPaper,body:after{display:none!important}
   .chestView,.folio,.hasRecord .folioRight,.hasRecord .folioRight .chestCard{position:static;display:block;transform:none;padding:0;width:100%;overflow:visible;border:none;box-shadow:none}
-  .hasRecord .folioLeft{display:none}
-  .mobileIdentity{display:block}
+  .hasRecord .folioLeft{display:flex;position:relative;inset:auto;width:100%;visibility:visible;border:none;box-shadow:none}
+  .identitySheet{padding-block:8px}
+  .hasRecord .leafBase::before{display:none}
   .bookScores li{break-inside:avoid}
-  .bookScores>b{display:none}
-  .scorePaging,.bookTabs{display:none}
+  .scorePaging{display:none}
   .bookScores .scoreSheets{display:block}
   .scoreSheets ul[aria-hidden]{visibility:visible;animation:none}
 }

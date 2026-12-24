@@ -3,13 +3,19 @@ import shell from './shell.html?raw'
 import './theme.css'
 import './connected.css'
 import './phone.css'
-import jsQR from 'jsqr'
 import { initialFestival, loadFestival, escapeText, candidateDetails } from './data'
-import { mountBook, chestNumber } from './book'
+import { mountBook } from './book'
+import { chestNumber } from './scores'
 import { mountPage, resultCards } from './pages'
-import { mountLogin } from '@/pages/public/DemoLoginPage'
 
 document.body.className = ''
+// Keep the supplied PNG as a fallback if a display copy cannot be decoded.
+document.getElementById('root').addEventListener('error',event=>{
+ const img=event.target
+ if(img instanceof HTMLImageElement && img.getAttribute('src')?.startsWith('/festival/assets/') && img.src.endsWith('.webp')){
+   img.src=img.src.replace(/\.webp$/,'.png')
+ }
+},true)
 document.getElementById('root').innerHTML = shell
 let cdic = initialFestival
 let loading = null
@@ -47,18 +53,23 @@ const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAl
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const ord=['1st','2nd','3rd'];
 const dialog=$('dialog'), view=$('#view');
+// Suspend decorative motion outside the viewport, including the footer skyline.
+const motionObserver=new IntersectionObserver(entries=>{
+ for(const entry of entries)entry.target.classList.toggle('outOfView',!entry.isIntersecting)
+},{rootMargin:'130px'})
+all('.world,.storyArt,.chart,.skyline,.strip').forEach(el=>motionObserver.observe(el))
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let paused=reducedMotion.matches;
-// Each item uses art coordinates within a 400 × 340 frame. Every object is a different transparent PNG.
+// Each item uses art coordinates within a 400 × 340 frame. Each object uses a separate transparent image.
 function layer(name,x,y,w,style='',angle=0){
- const file='/festival/assets/'+name+'.png';
- return `<img class="piece ${style}" src="${file}" alt="" style="left:${x/4}%;top:${y/3.4}%;width:${w/4}%;--lean:${angle}deg">`;
+ const file='/festival/assets/'+name+'.webp';
+ return `<img class="piece ${style}" decoding="async" src="${file}" alt="" style="left:${x/4}%;top:${y/3.4}%;width:${w/4}%;--lean:${angle}deg">`;
 }
 function palm(x,y,s=1){
  return layer('palm-trunk',x-9*s,y-3*s,32*s,'trunk')+layer('palm-crown',x-78*s,y-68*s,156*s,'crown');
 }
 function phone(){
- return '<div class="device">'+layer('phone',0,0,400,'phone')+'<div class="screen"><img src="/festival/assets/phone-feed.png" alt=""><img src="/festival/assets/phone-feed.png" alt=""></div>'+layer('pause',112,111,192,'pauseIcon')+'</div>';
+ return '<div class="device">'+layer('phone',0,0,400,'phone')+'<div class="screen"><img src="/festival/assets/phone-feed.webp" alt=""><img src="/festival/assets/phone-feed.webp" alt=""></div>'+layer('pause',112,111,192,'pauseIcon')+'</div>';
 }
 function mast(i){
  const tower=layer(gateways[i].img,125,18,150,'steel')+layer('dish',211,86,54,'aerial')+layer('dish',143,126,42,'aerial flip')+
@@ -94,12 +105,17 @@ function mast(i){
  }
  return `<div class="mast art-${i}" aria-hidden="true">${art}${land}</div>`;
 }
+// Gate artwork is static. Live updates must not restart the tower animations.
+$('.gateways').innerHTML=gateways.map((g,i)=>`<button class="gate" aria-haspopup="dialog" data-gate="${i}" style="--accent:${g.accent};--i:${i}">${mast(i)}<div class="tag">${g.name}${icon('arrow')}</div></button>`).join('');
 function updateHome(){
-$('.gateways').innerHTML=gateways.map((g,i)=>`<button class="gate" aria-label="${g.name} gateway, explore ${g.colleges.length} colleges" aria-haspopup="dialog" data-gate="${i}" style="--accent:${g.accent};--i:${i}">${mast(i)}<div class="tag">${g.name}${icon('arrow')}</div></button>`).join('');
-$('.origins').innerHTML=gateways.map((g,i)=>`<button class="origin" data-gate="${i}" aria-haspopup="dialog"><img alt="" src="/festival/assets/${g.img}.png"><b>${g.name}</b><small>${gatewayDate(g)}</small><span class="rank">${ord.map(r=>'<i>'+r+'</i>').join('')}</span></button>`).join('');
+all('.gateways .gate').forEach((button,i)=>{
+ const g=gateways[i]
+ button.setAttribute('aria-label',g.name+' gateway, explore '+g.colleges.length+' colleges')
+})
+$('.origins').innerHTML=gateways.map((g,i)=>`<button class="origin" data-gate="${i}" aria-haspopup="dialog"><img loading="lazy" alt="" src="/festival/assets/${g.img}.webp"><b>${g.name}</b><small>${gatewayDate(g)}</small><span class="rank">${ord.map(r=>'<i>'+r+'</i>').join('')}</span></button>`).join('');
 $('.events').innerHTML=cdic.programs.slice(0,4).map((p,i)=>
- '<details><summary><span>'+p.code+'<small>'+p.duration+'</small></span><img src="/festival/assets/'+
- ['microphone','books','open-book','radio'][i]+'.png" alt=""><b>'+p.title+'</b></summary><p>'+
+ '<details><summary><span>'+p.code+'<small>'+p.duration+'</small></span><img loading="lazy" src="/festival/assets/'+
+ ['microphone','books','open-book','radio'][i]+'.webp" alt=""><b>'+p.title+'</b></summary><p>'+
  (p.rules[0]||'')+'<br>'+p.age+' · '+p.participationType+'</p></details>').join('');
 $('.programs .lead').textContent = [...new Set(cdic.programs.map(p=>p.age))].map(age=>
  cdic.programs.filter(p=>p.age===age).length+' '+age.charAt(0).toUpperCase()+age.slice(1)).join(' · ')
@@ -108,7 +124,7 @@ $('.directoryLink').firstChild.textContent='Browse all '+publicSchools.length+' 
 }
 updateHome()
 $('.strip div').textContent='Thanafus 7.0　 ✦　 UNLIMITED DATA　 ✦　 1G SUPPORT　 ✦　 CDIC 2026–27　 ✦　 '.repeat(6);
-$('.stars').innerHTML=Array.from({length:48},(_,i)=>'<span style="left:'+((i*37)%98+1)+'%;top:'+((i*53)%94+3)+'%;animation-delay:-'+(i*.16)+'s">'+(i%5===0?'<img alt="" src="/festival/assets/sparkle.png">':'')+'</span>').join('');
+$('.stars').innerHTML=Array.from({length:48},(_,i)=>'<span style="left:'+((i*37)%98+1)+'%;top:'+((i*53)%94+3)+'%;animation-delay:-'+(i*.16)+'s">'+(i%5===0?'<img alt="" src="/festival/assets/sparkle.webp">':'')+'</span>').join('');
 const storyArt=$('.storyArt');
 const chapters=all('.chapters article');
 const leaves=layer('leaf-cluster',16,235,120,'leaves')+layer('flowering-branch',297,191,100,'sprig');
@@ -184,7 +200,7 @@ function showGateway(i){
  <div class="panelTop"><button class="prev box" aria-label="Previous gateway">${icon('arrow')}</button><h2 id="panelTitle">${g.name}</h2><button class="next box" aria-label="Next gateway">${icon('arrow')}</button></div>
  <div class="gateMeta">${gatewayDate(g)}　·　${g.colleges.length} colleges</div>
  <div class="branchMap"><svg class="wires" aria-hidden="true"></svg>${mast(i)}
- <div class="network">${g.colleges.map((n,j)=>`<button class="panelCell" aria-pressed="false" style="--i:${j}"><img alt="" src="/festival/assets/college.png"><span>${n.shortName}</span></button>`).join('')}</div></div>
+ <div class="network">${g.colleges.map((n,j)=>`<button class="panelCell" aria-pressed="false" style="--i:${j}"><img alt="" src="/festival/assets/college.webp"><span>${n.shortName}</span></button>`).join('')}</div></div>
  <div class="readout" role="status">Select a college to see its name, town and team code.</div>
  <div class="branchLinks"><a class="box action" href="#teams/${i}">All teams ${icon('arrow')}</a>
  <a class="box action yellow" href="#scoreboard/${i}">Scoreboard ${icon('arrow')}</a></div>
@@ -216,14 +232,19 @@ const sitebar=$('#sitebar');
 let waiting=false;
 function layout(){
  waiting=false;
- const fraction=clamp(scrollY/150);
+ // Read geometry before changing the header and parallax styles.
+ const home=!$('#homePage').hidden;
+ const H=innerHeight,Y=scrollY,amount=paused?0:Math.min(Y,H);
+ const t=home?tracks.getBoundingClientRect():null;
+ const height=home?Math.max(1,document.documentElement.scrollHeight-H):1;
+ if(home)chapterUpdate();
+ const fraction=clamp(Y/150);
  const shrink=paused?0:fraction*fraction*(3-2*fraction);
  sitebar.style.setProperty('--shrink',shrink.toFixed(4));
  sitebar.classList.toggle('pinned',scrollY>1);
- if($('#homePage').hidden){progress.style.width='0';return}
- chapterUpdate();
- const H=innerHeight,Y=scrollY,amount=paused?0:Math.min(Y,H),t=tracks.getBoundingClientRect(),q=paused?1:clamp((H*.83-t.top)/t.height);
- progress.style.width=100*Y/(document.documentElement.scrollHeight-H)+'%';
+ if(!t){progress.style.width='0';return}
+ const q=paused?1:clamp((H*.83-t.top)/Math.max(1,t.height));
+ progress.style.width=100*Y/height+'%';
  sky.style.setProperty('--dusk',clamp(amount/H*1.4));
  sky.style.setProperty('--far',amount*.28+'px');
  sky.style.setProperty('--mid',amount*.11+'px');
@@ -544,9 +565,19 @@ function makeCandidateBook(root, onClose) {
  const turn=q('.turningPaper'),ctx=turn.getContext('2d'),left=q('.folioLeft');
  const coverTitle=q('.frontTitle'),close=q('.foldBook');
  const mobile=matchMedia('(max-width:820px)');
+ function resize(){
+  if(moving)settle();
+  q('.chestForm input').placeholder=mobile.matches?'Chest no.':'Chest number';
+ }
  let open=false, moving=false, ticket=0, start=null, images=[], finished=null;
  const plates=[['Azhiyur','books'],['Athinhal','campus'],['Alakkode','microphone'],['Nandi','trophy']];
+ // Decode the hidden page illustrations while the visitor sees the cover.
+ const stamps=Array.from(book.querySelectorAll('.folioStamps img'));
+ const paperCache=new Map();
+ for(const img of stamps)img.decode().catch(()=>{});
  function artSheet(heading,picture,index){
+  const key=picture+index;
+  if(paperCache.has(key))return paperCache.get(key);
   const paper=document.createElement('canvas'),c=paper.getContext('2d');
   paper.width=440;paper.height=580;
   c.fillStyle=['#fff8da','#fffaee','#fff0cd','#fffbea'][index%4];
@@ -558,24 +589,28 @@ function makeCandidateBook(root, onClose) {
   c.fillText('Thanafus 7.0   /   2026–27',220,70);
   c.font='48px "Yatra One", serif';c.fillText(heading,220,157);
   c.font='900 17px Nunito, sans-serif';c.fillText('·   '+String(index+1).padStart(2,'0')+'   ·',220,530);
-  const img=q('.folioStamps [data-art="'+picture+'"]');
-  if(img?.naturalWidth){
+  const img=stamps.find(el=>el.dataset.art===picture);
+  function stamp(){
+   if(!img?.naturalWidth)return;
    const s=Math.min(254/img.naturalWidth,223/img.naturalHeight);
    const w=img.naturalWidth*s,h=img.naturalHeight*s;
    c.drawImage(img,220-w/2,305-h/2,w,h);
+   paperCache.set(key,paper);
   }
+  if(img?.complete)stamp();
+  else img?.addEventListener('load',stamp,{once:true});
   for(let i=0;i<3;i++){c.fillStyle='#cdb381';c.fillRect(90+i*13,447+i*14,260-26*i,1.8)}
   return paper;
  }
  function sizePaper(){
-  const w=book.offsetWidth,h=book.offsetHeight,d=Math.min(1.5,devicePixelRatio||1);
+  const w=book.offsetWidth,h=book.offsetHeight,d=Math.min(mobile.matches?1.25:1.5,devicePixelRatio||1);
   turn.width=Math.round(2.4*w*d);turn.height=Math.round(1.56*h*d);
   ctx.setTransform(d,0,0,d,turn.width/2,turn.height/2);
   return [w,h];
  }
  function leaf(p,index,w,h){
   // Project points along the bent sheet through a perspective camera above the book.
-  const rad=Math.PI*p, curve=.51*Math.sin(rad),N=p<=0?1:64;
+  const rad=Math.PI*p, curve=.51*Math.sin(rad),N=p<=0?1:Math.min(64,Math.ceil(w/6));
   const prev=images[index],back=images[(index+1)%images.length];
   let x=0,z=0,u=0,y=h*.492;
   for(let k=0;k<N;k++){
@@ -631,7 +666,7 @@ function makeCandidateBook(root, onClose) {
   left.style.visibility=open?'visible':'hidden';
   turn.hidden=true;
   images=[];turn.width=turn.height=1;
-  card.inert=!open;cover.inert=open;ribbon.inert=false;
+  card.inert=!open;left.inert=!open;cover.inert=open;ribbon.inert=false;
   ribbon.setAttribute('aria-expanded',String(open));
   ribbon.setAttribute('aria-label',open?'Close candidate book':'Pull the ribbon to open the candidate book');
   close.hidden=!open;
@@ -642,10 +677,12 @@ function makeCandidateBook(root, onClose) {
   if(moving)settle();
   const opening=direction!=='next',reverse=direction==='close';
   if(opening)open=!reverse;
+  // A tall score card can leave the shorter cover above the viewport.
+  if(scrollY>0)window.scrollTo({top:0,behavior:reverse||paused?'instant':'smooth'});
   moving=true;finished=done;
   if(paused){settle();return}
   book.classList.add('turning');
-  close.hidden=true;card.inert=true;cover.inert=true;ribbon.inert=true;
+  close.hidden=true;card.inert=true;left.inert=true;cover.inert=true;ribbon.inert=true;
   turn.hidden=false;
   const dims=sizePaper(),count=opening?4:3;
   const duration=opening?1.89:.98;
@@ -665,8 +702,9 @@ function makeCandidateBook(root, onClose) {
  function focusTitle(){
   q('#chestTitle').focus({preventScroll:true});
   const rect=book.getBoundingClientRect();
-  const bar=document.getElementById('sitebar').getBoundingClientRect().bottom;
-  if(rect.top<bar||rect.top>innerHeight*.5)window.scrollBy({top:rect.top-bar-12,behavior:paused?'instant':'smooth'});
+  // Scrolling up expands the sticky header, so leave room for its full height.
+  const bar=parseFloat(getComputedStyle(sitebar).getPropertyValue('--bar'))||sitebar.offsetHeight;
+  if(rect.top<bar+12||rect.top>innerHeight*.5)window.scrollBy({top:rect.top-bar-12,behavior:paused?'instant':'smooth'});
  }
  function openBook(){
   if(moving||open)return;
@@ -707,14 +745,18 @@ function makeCandidateBook(root, onClose) {
   if(moving){settle();return}
   if(open&&q('.chestReader').hidden)closeBook();
  }
- function resize(){if(moving)settle()}
+ resize();
  mobile.addEventListener('change',resize);
  document.addEventListener('keydown',key);
  settle();
  return {
   open:openBook,
-  reveal(gate=0){if(open)play('next',focusTitle,gate);else openBook()},
-  destroy(){cancelAnimationFrame(ticket);document.removeEventListener('keydown',key);mobile.removeEventListener('change',resize);images=[]}
+  reveal(gate=0){
+   // A direct candidate link may resolve while the cover is still opening.
+   if(moving && open)return
+   if(open)play('next',focusTitle,gate);else openBook()
+  },
+  destroy(){cancelAnimationFrame(ticket);document.removeEventListener('keydown',key);mobile.removeEventListener('change',resize);paperCache.clear();images=[]}
  };
 }
 
@@ -727,7 +769,7 @@ function renderCandidate(root,initialChest='') {
     ${still('cloud','fc1')+still('cloud','fc2')+still('cloud','fc3')+still('flying-bird-gold','fb1')+still('flying-bird-coral','fb2')}
    </div>
    <div class="folio">
-    <div class="folioStamps" hidden>${['books','campus','microphone','trophy'].map(n=>'<img alt="" data-art="'+n+'" src="'+portalAsset(n+'.png')+'">').join('')}</div>
+    <div class="folioStamps" hidden>${['books','campus','microphone','trophy'].map(n=>'<img alt="" data-art="'+n+'" src="'+portalAsset(n+'.webp')+'">').join('')}</div>
     <div class="folioBits" aria-hidden="true">${still('fountain-pen','folioPen')+still('sparkle','sparkleA')+still('sparkle','sparkleB')+still('sparkle','sparkleC')+still('lotus','folioFlower')}</div>
     <div class="folioLeft leafBase">
      <div class="folioBrand">Thanafus 7.0</div>
@@ -753,11 +795,10 @@ function renderCandidate(root,initialChest='') {
       <div class="chestStart">
         <p>Find your registered programs and results.</p>
         <form class="chestForm">
-          <label>${portalIcon('search')}<input aria-label="Chest number" type="text" placeholder="Chest number" required maxlength="38" spellcheck="false" autocapitalize="characters" autocomplete="off"></label>
+          <label>${portalIcon('search')}<input aria-label="Chest number" type="text" enterkeyhint="search" placeholder="Chest number" required maxlength="38" spellcheck="false" autocapitalize="characters" autocomplete="off"></label>
           <p class="chestError" role="status" hidden></p>
           <button class="chestPrimary" type="submit">Search ${portalIcon('arrow')}</button>
         </form>
-        <div class="chestSamples" aria-label="Candidate numbers" hidden></div>
         <div class="chestDivider">OR</div>
         <button type="button" class="chestScan">${portalIcon('camera')} Scan QR code</button>
       </div>
@@ -808,7 +849,7 @@ function renderCandidate(root,initialChest='') {
  const title=el('#chestTitle'), form=el('.chestForm'), field=el('.chestForm input'), error=el('.chestError');
  const reader=el('.chestReader'), result=el('.chestResult'), video=el('video'), message=el('.chestMessage'), file=el('[type=file]');
  const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true});
- let stream, timer, epoch=0, destroyBook, request=0, activeId=''
+ let stream, timer, epoch=0, record, request=0, activeId=''
  const folio=root.querySelector('.folio')
  const identity=document.createElement('div')
  identity.className='identitySheet'
@@ -816,19 +857,20 @@ function renderCandidate(root,initialChest='') {
  function clearProfile(){
    request++
    activeId=''
-   destroyBook?.()
-   destroyBook=null
+   record?.destroy()
+   record=null
    folio.classList.remove('hasRecord')
  }
  const book=makeCandidateBook(root,()=>{
   stop();field.value='';error.hidden=true;
+  if(location.hash!=='#candidate')history.replaceState(null,'','#candidate');
   panel(el('.chestStart'),'Chest number');
  });
  root.querySelector('.pullNote').onclick=book.open;
  function station(i){
   const phone=root.querySelector('.chestArt>span'),pass=root.querySelector('.folioPass');
   phone.hidden=i>=0;pass.hidden=i<0;
-  root.querySelector('.chestTower').src=portalAsset(gateways[Math.max(i,0)].img+'.png');
+  root.querySelector('.chestTower').src=portalAsset(gateways[Math.max(i,0)].img+'.webp');
   root.querySelectorAll('.folioSlot').forEach((tag,n)=>tag.classList.toggle('stampOn',n===i));
   pass.querySelector('b').textContent=i<0?'':field.value;
   root.querySelector('.folioNum').textContent=i>=0?'0'+(4+i*2):'02';
@@ -858,24 +900,6 @@ function renderCandidate(root,initialChest='') {
    }
    else{field.focus({preventScroll:true});field.select()}
  }
- function candidateNumbers(){
-   const container=el('.chestSamples')
-   const unique=new Set()
-   for(const g of gateways){
-     const student=cdic.participants.find(p=>g.colleges.some(c=>c.id===p.collegeId)&&chestNumber(p.chestNumber||''))
-     if(student)unique.add(student.chestNumber)
-   }
-   container.hidden=!unique.size
-   container.replaceChildren()
-   for(const id of unique){
-     const entry=document.createElement('button')
-     entry.type='button'
-     entry.textContent=id
-     entry.onclick=()=>lookup(id)
-     container.append(entry)
-   }
- }
- candidateNumbers()
  async function lookup(raw,update=false){
    const id=chestNumber(raw)
    if(!id){reset('Please enter a valid chest number.');return}
@@ -892,21 +916,26 @@ function renderCandidate(root,initialChest='') {
      return
    }
    const person=matches[0]
-   const details=await candidateDetails(person).catch(()=>null)
-   if(version!==request)return
+   // Start the animation, photo, QR and score request together.
+   const details=candidateDetails(person).catch(()=>null)
+   if(update && record){record.show(cdic,person,details);return}
    const gateway=Math.max(0,gateways.findIndex(g=>g.colleges.some(c=>c.id===person.collegeId)))
-   destroyBook?.()
    activeId=id
    panel(result,'Score card')
    station(gateway)
    folio.classList.add('hasRecord')
    history.replaceState(null,'','#candidate/'+encodeURIComponent(person.chestNumber))
-   destroyBook=mountBook(identity,result,cdic,person,details,()=>reset())
-   if(!update)book.reveal(gateway)
+   record??=mountBook(identity,result,()=>reset())
+   record.show(cdic,person,details)
+   book.reveal(gateway)
  }
  form.onsubmit=e=>{e.preventDefault(); void lookup(field.value)};
  field.oninput=()=>{request++;error.hidden=true};
  el('.chestReturn').onclick=()=>reset();
+ let jsQR
+ async function loadScanner(){
+   jsQR??=(await import('jsqr')).default
+ }
  function readFrame(source, width, height, limit){
    const ratio=Math.min(1,limit/Math.max(width,height));
    canvas.width=Math.max(1,Math.round(width*ratio));
@@ -938,6 +967,8 @@ function renderCandidate(root,initialChest='') {
    message.textContent='Waiting for camera access…';
    const token=epoch;
    try{
+     await loadScanner();
+     if(token!==epoch)return;
      const feed=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
      if(token!==epoch){feed.getTracks().forEach(t=>t.stop());return}
      stream=feed;
@@ -962,6 +993,8 @@ function renderCandidate(root,initialChest='') {
    message.textContent='Reading QR image…';
    let image;
    try{
+     await loadScanner();
+     if(token!==epoch)return;
      image=await createImageBitmap(imageFile);
      if(token!==epoch)return;
      const text=readFrame(image,image.width,image.height,1280);
@@ -994,7 +1027,7 @@ function renderCandidate(root,initialChest='') {
    document.removeEventListener('visibilitychange',onHide);
    document.removeEventListener('keydown',onKey);
    window.removeEventListener('pagehide',stop);
- },{refresh(){candidateNumbers();if(activeId)void lookup(activeId,true)}})
+ },{refresh(){if(activeId)void lookup(activeId,true)}})
 }
 function renderStandings(root, page, gatewayIndex = -1, initialMode = 'table') {
   const score = page === 'scoreboard', teams = page === 'teams';
@@ -1408,8 +1441,8 @@ function portalAsset(file){
  return typeof inlinePictures==='undefined'?'/festival/assets/'+file:inlinePictures[file];
 }
 function portalImage(name,cssClass=''){
- const file=name+'.png';
- return `<img class="${cssClass}" src="${portalAsset(file)}" alt="">`;
+ const file=name+'.webp';
+ return `<img class="${cssClass}" decoding="async" src="${portalAsset(file)}" alt="">`;
 }
 function portalHeading(kicker,title,description,artName){
  return `<div class="pageHeading"><div><div class="p-eyebrow">${kicker}</div><h1>${title}</h1>${description?'<p>'+description+'</p>':''}</div>
@@ -1550,13 +1583,22 @@ function renderGallery(root){
  document.addEventListener('keydown',keys);
  return Object.assign(()=>document.removeEventListener('keydown',keys),{refresh});
 }
+function renderLogin(root,page){
+ let disposed=false, cleanup
+ root.innerHTML='<div class="pageHeading" role="status">Loading login…</div>'
+ import('@/pages/public/DemoLoginPage').then(({mountLogin})=>{
+  if(!disposed)cleanup=mountLogin(root,page,()=>cdic)
+ }).catch(()=>{
+  if(!disposed)root.textContent='Login could not load. Please reload and try again.'
+ })
+ return Object.assign(()=>{disposed=true;cleanup?.()},{refresh:()=>cleanup?.refresh?.()})
+}
 const publicPages={
  ...Object.fromEntries(Object.keys(festivalPages).map(name=>[name,renderFestivalPage])),
  teams:renderStandings,scoreboard:renderStandings,results:renderStandings,
  candidate:root=>{const id=pendingChest;pendingChest='';return renderCandidate(root,id)},
  downloads:renderDownloads,gallery:renderGallery,about:renderAbout,contact:renderContact,
- login:root=>mountLogin(root,'login',()=>cdic),
- 'forgot-password':root=>mountLogin(root,'forgot-password',()=>cdic),
+ login:renderLogin,'forgot-password':renderLogin,
  school:renderSchool,directory:renderFinder,
  ...Object.fromEntries(['kiosk','eventResult','album','member','article'].map(name=>[name,
    (root,page,id)=>mountPage(root,page,id,cdic,portalHeading)]))

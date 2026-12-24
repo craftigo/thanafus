@@ -279,6 +279,7 @@ footer{background:var(--ink)}
 @media(max-width:365px){
  .brand{font-size:21px}
 }
+.outOfView *,.outOfView *:before,.outOfView *:after{animation-play-state:paused!important}
 .paused *,.paused *:before,.paused *:after{animation:none!important;transition:none!important}
 html:has(.paused){scroll-behavior:auto}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -803,11 +804,6 @@ html:has(.inDashboard){scroll-padding-top:0}
 .chestCard .chestScan{background:var(--cyan)}
 .chestCard :is(.chestPrimary,.chestScan):hover{transform:translateY(-2px);box-shadow:2px 5px var(--ink)}
 .chestCard :is(.chestPrimary,.chestScan):active{transform:translate(1px,2px);box-shadow:1px 1px var(--ink)}
-.chestCard .chestSamples{margin:20px 0 0;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:14px}
-.chestSamples button{padding:5px 10px;font-weight:700;color:var(--ink);border:1.5px solid var(--ink);border-radius:10px;background:#EBECF5;transition:transform .18s}
-.chestSamples button:nth-of-type(2){background:#B9DCED}
-.chestSamples button:nth-of-type(3){background:#FFE1D6}
-.chestSamples button:hover{transform:rotate(-5deg) translateY(-2px);box-shadow:1px 2px var(--ink)}
 .chestDivider{display:flex;align-items:center;gap:15px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.12em;margin:18px 0}
 .chestDivider:before,.chestDivider:after{content:'';height:1px;border-top:1.5px dashed #231F20;flex:1}
 .chestCard .chestExternal{font-size:14px;margin-top:21px}
@@ -833,11 +829,8 @@ html:has(.inDashboard){scroll-padding-top:0}
  .chestCard{padding:33px 17px 22px;border-radius:21px;box-shadow:3px 4px var(--ink)}
  .chestCard h2{font-size:clamp(26px,8vw,36px)}
  .chestCard p{font-size:15px}
- .chestCard .chestSamples{font-size:13px;gap:5px}
- .chestSamples button{padding:6px 8px}
  .chestForm{margin-top:20px}
 }
-@media(max-width:356px){.chestCard .chestSamples{max-width:180px;margin-inline:auto;gap:8px}}
 @media(prefers-reduced-motion:reduce){.chestArt :is(span,img){animation:none!important}}
 
 /* Shared directory, leaderboard and results pages */
@@ -1242,7 +1235,6 @@ html:has(.inDashboard){scroll-padding-top:0}
 .folioRight .chestCard h2{font-size:calc(.095 * var(--leaf))}
 .folioRight .chestBadge{position:static;translate:none;rotate:0;background:none;border:none;box-shadow:none;padding:0;margin-bottom:1.1em;font:700 calc(var(--leaf)*.029)/1.1 var(--body);letter-spacing:.16em;color:#2B388E}
 .folioRight .chestCard p{font-size:clamp(14px,calc(.036*var(--leaf)),17px)}
-.folioRight .chestCard .chestSamples{font-size:clamp(13px,calc(.033*var(--leaf)),16px)}
 .folioRight .chestCard .chestError{font-size:14px;color:#2B388E}
 .folioRight .chestForm{margin-top:1.1em}
 .folioRight .chestReader .chestScan{margin-bottom:1em}
@@ -1254,14 +1246,11 @@ html:has(.inDashboard){scroll-padding-top:0}
 @media(max-width:820px){
  .chestView{--leaf:min(86vw,396px);padding:36px 0 116px}
  .folio{--paper-height:max(466px,calc(1.3 * var(--leaf)));transform:rotate(calc(-2deg + var(--tip) + 2deg * var(--opening)))}
- .folioLeft{display:none}
- .foldBook{right:52%}
  .folioSky .fb1,.folioSky .fb2{width:15%}
  .folioSky .fc1,.folioSky .fc2{width:30%}
  .folioRight .chestCard{padding-inline:7.2%}
  .folioRight .chestCard :is(.chestScan,.chestPrimary,.chestForm label){min-height:46px;font-size:16px}
  .folioRight .chestForm{gap:12px}
- .folioRight .chestCard .chestSamples{gap:7px;margin-top:15px}
  .folioRight .chestDivider{margin:11px auto}
  .folioRight .chestFinder video{max-height:134px}
 }
@@ -1283,7 +1272,6 @@ html:has(.inDashboard){scroll-padding-top:0}
 }
 @media(max-width:359px){
  .folioRight .chestCard h2{font-size:26px}
- .folioRight .chestCard .chestSamples{max-width:none}
  .folioRight .chestResult li span{font-size:12px}
  .folioRight .chestCollege{font-size:14px}
  .folioRight .chestResult ul{margin:8px 0}
@@ -1296,7 +1284,6 @@ html:has(.inDashboard){scroll-padding-top:0}
 }
 
 .folio:not(.turning):not(.unbound) .chestCard{position:absolute;inset:0}
-.folio .chestSamples{flex-wrap:nowrap}
 @media(max-width:530px) and (max-height:755px){
  .chestView{padding:21px 0 95px}
  .folio{--paper-height:max(390px,min(100svh - 254px,460px))}
@@ -1304,9 +1291,7 @@ html:has(.inDashboard){scroll-padding-top:0}
  .folio .coverArt{width:min(89%,32svh)}
 }
 @media(max-width:375px){
- .folioRight .chestCard .chestSamples{gap:5px;font-size:12px}
- .folioRight .chestSamples button{padding:5px 7px}
- .folio .foldBook{font-size:13px;right:55%}
+ .folio .foldBook{font-size:13px}
 }
 
 /* The program guide uses the same dialog as the gateway and festival desk. */
@@ -1781,23 +1766,20 @@ html{scroll-padding-top:var(--short-bar)}
 .intro #heading{display:flex;align-items:center;justify-content:center;padding:calc(var(--mark-h)*.27);margin:0;background:transparent;font-size:1rem;line-height:1;animation:none}
 #heading .themeLockup{position:relative;display:block;flex:none}
 #heading img{width:auto;height:var(--mark-h)}
-#heading .emblemInk{position:absolute;inset:0 auto 0 0;width:calc(100% * 580 / 1696);height:100%;animation:none;pointer-events:none}
-.emblemInk .inkPaper,.emblemInk .inkGlint{opacity:0}
+#heading .emblemInk{position:absolute;inset:0 auto 0 0;width:calc(100% * 580 / 1696);height:100%;animation:none;pointer-events:none;mix-blend-mode:lighten}
+.emblemInk .inkPaper,.emblemInk .inkGlint circle{opacity:0}
+.emblemInk .inkGlint{display:none}
 @media(prefers-reduced-motion:no-preference){
- /* Draw through a white overlay, leaving the original artwork intact at rest. */
+ /* Trace over pale amber ink to keep the entire emblem visible while the stroke advances. */
  .emblemInk .inkPaper{animation:liftPaper 2.65s linear}
  .emblemInk :is(.inkStem,.inkRibbon,.inkDots){stroke-dasharray:1 1;animation:drawInk .92s ease-in-out .08s both}
  .emblemInk .inkRibbon{animation-duration:1.68s;animation-delay:.52s}
  .emblemInk .inkDots{animation-duration:.5s;animation-delay:1.87s}
- .emblemInk .inkGlint{stroke-dasharray:.052 1.1;animation:followInk 6.8s ease-in-out 3s infinite}
+ /* Lighten only the orange lines. White paper stays white through the entire loop. */
+ .emblemInk .inkGlint{display:inline}
 }
 @keyframes drawInk{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes liftPaper{0%,86%{opacity:1}100%{opacity:0}}
-@keyframes followInk{
- 0%{stroke-dashoffset:.06;opacity:0}
- 6%,29%{opacity:.52}
- 36%,100%{stroke-dashoffset:-1;opacity:0}
-}
 .world .sky{z-index:-1}
 .world:before{content:"";position:absolute;inset:0;z-index:-3;background:linear-gradient(180deg,#fff 41%,#f1f9fc 58%,#D6EFF9 89%,#E7F3F8);pointer-events:none}
 .frequency{position:absolute;z-index:-2;bottom:10%;width:100%;height:31%;overflow:visible;color:#389AC439;pointer-events:none}

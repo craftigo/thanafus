@@ -234,7 +234,7 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
   const [role,art,color,userLabel,passLabel] = roles[choice]
   const active = authenticatedRole && (!isSupabaseConfigured || sharedSession ||
     authenticatedRole === 'participant' || authenticatedRole === 'media_team')
-  const picture = (id:string, style:string) => <img className={style} src={'/festival/assets/'+id+'.png'} alt="" />
+  const picture = (id:string, style:string) => <img className={style} src={'/festival/assets/'+id+'.webp'} alt="" />
   return <div className="pagewrap ac-wrap">
     <div className="ac-heading"><div className="p-eyebrow">Thanafus 7.0 · 2026–27</div>
       <h1>{reset ? 'College login help' : 'Festival sign in'}</h1>

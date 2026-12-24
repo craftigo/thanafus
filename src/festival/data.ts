@@ -75,9 +75,12 @@ export async function loadFestival(): Promise<Festival | null> {
     const { useFestStore } = await import('@/store/useFestStore')
     return festivalData(useFestStore.getState())
   }
-  const version = await fetchStateVersion()
+  // On first load the snapshot is always needed. Polls can skip unchanged data.
+  const [version, initial] = await Promise.all([
+    fetchStateVersion(), lastVersion == null ? fetchPublicSnapshot() : undefined,
+  ])
   if (version != null && version === lastVersion) return null
-  const data = await fetchPublicSnapshot()
+  const data = initial === undefined ? await fetchPublicSnapshot() : initial
   if (!data) return null
   lastVersion = version
   return festivalData(data)

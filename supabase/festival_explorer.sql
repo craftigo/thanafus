@@ -7,9 +7,9 @@ create or replace function public.festival_candidate(p_id text)
 returns jsonb language sql stable security definer set search_path = public
 as $$
   select jsonb_build_object('registrations', coalesce((
-    select jsonb_agg(jsonb_build_object(
-      'id',r->'id','eventId',r->'eventId','status',r->'status'
-    ))
+    select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+      'id',r->'id','eventId',r->'eventId','status',r->'status','gateway',r->'gateway'
+    )))
     from jsonb_array_elements(f.data->'registrations') r
     where r->>'status' = 'approved'
       and r->>'collegeId' = p->>'collegeId'
