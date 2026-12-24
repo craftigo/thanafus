@@ -2,6 +2,7 @@
 import shell from './shell.html?raw'
 import './theme.css'
 import './connected.css'
+import './phone.css'
 import jsQR from 'jsqr'
 import { initialFestival, loadFestival, escapeText, candidateDetails } from './data'
 import { mountBook, chestNumber } from './book'
@@ -45,25 +46,9 @@ const gatewayDate=g=>new Date(g.date+'T12:00:00').toLocaleDateString('en-GB',{da
 const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const ord=['1st','2nd','3rd'];
-const dialog=$('dialog'), view=$('#view'), motion=$('#motion'), sound=$('#sound');
-let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let audio=null, audioOn=false;
-function chime(notes){
- if(!audioOn||!audio)return;
- notes.forEach((freq,i)=>{
-  const oscillator=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+i*.085;
-  oscillator.type='sine'; oscillator.frequency.value=freq;
-  gain.gain.setValueAtTime(.07,t); gain.gain.exponentialRampToValueAtTime(.0001,t+.17);
-  oscillator.connect(gain);gain.connect(audio.destination);oscillator.start(t);oscillator.stop(t+.2);
- });
-}
-sound.onclick=()=>{
- try{
-  audio ||= new (window.AudioContext||window.webkitAudioContext)();
-  audio.resume();audioOn=!audioOn;
-  sound.setAttribute('aria-pressed',audioOn);sound.title=audioOn?'Mute sounds':'Enable sounds';chime([392,523,659]);
- }catch{sound.title='Sound unavailable'}
-};
+const dialog=$('dialog'), view=$('#view');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let paused=reducedMotion.matches;
 // Each item uses art coordinates within a 400 × 340 frame. Every object is a different transparent PNG.
 function layer(name,x,y,w,style='',angle=0){
  const file='/festival/assets/'+name+'.png';
@@ -160,7 +145,7 @@ document.addEventListener('click',e=>{
 });
 $('.close').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
-dialog.onclose=()=>{if(!dialog.open){view.replaceChildren();chime([440,330])}};
+dialog.onclose=()=>{if(!dialog.open){view.replaceChildren()}};
 function showPage(html){
  view.innerHTML=html;
  if(!dialog.open)dialog.showModal();
@@ -195,7 +180,6 @@ function markWire(i){
 }
 function showGateway(i){
  const g=gateways[i];
- chime([392,523,659,784]);
  showPage(`<div class="kicker">GATEWAY 0${i+1} / 03</div>
  <div class="panelTop"><button class="prev box" aria-label="Previous gateway">${icon('arrow')}</button><h2 id="panelTitle">${g.name}</h2><button class="next box" aria-label="Next gateway">${icon('arrow')}</button></div>
  <div class="gateMeta">${gatewayDate(g)}　·　${g.colleges.length} colleges</div>
@@ -216,7 +200,6 @@ function showGateway(i){
   profile.innerHTML='View profile '+icon('arrow');
   $('.readout').replaceChildren(c.name+' · '+c.town+' · '+c.code,profile);
   $('.readout').scrollIntoView({block:'nearest',behavior:paused?'instant':'smooth'});
-  chime([392,523]);
  });
  drawWires();document.fonts.ready.then(drawWires);
 }
@@ -229,10 +212,14 @@ lit.forEach(el=>{
  tracks.append(pulse);
 });
 const clamp=v=>Math.max(0,Math.min(1,v));
+const sitebar=$('#sitebar');
 let waiting=false;
 function layout(){
  waiting=false;
- $('#sitebar').classList.toggle('pinned',scrollY>16);
+ const fraction=clamp(scrollY/150);
+ const shrink=paused?0:fraction*fraction*(3-2*fraction);
+ sitebar.style.setProperty('--shrink',shrink.toFixed(4));
+ sitebar.classList.toggle('pinned',scrollY>1);
  if($('#homePage').hidden){progress.style.width='0';return}
  chapterUpdate();
  const H=innerHeight,Y=scrollY,amount=paused?0:Math.min(Y,H),t=tracks.getBoundingClientRect(),q=paused?1:clamp((H*.83-t.top)/t.height);
@@ -258,18 +245,16 @@ function observeHome(){
 all('.zone h2,.events details,.posters div,.podium div,.aboutcopy,.origin').forEach(el=>{
  el.style.setProperty('--delay',Array.from(el.parentNode.children).indexOf(el)*.07+'s');observer.observe(el)
 });
-all('.gate').forEach((btn,i)=>{
- btn.onpointerenter=()=>{if(!paused)chime([330+65*i])};
-});
 }
 observeHome()
 function syncMotion(){
+ paused=reducedMotion.matches;
  document.body.classList.toggle('paused',paused);
- motion.setAttribute('aria-pressed',paused);
- motion.title=paused?'Play animation':'Pause animation';
- motion.setAttribute('aria-label',motion.title);sky.style.setProperty('--mx','0px');layout();
+ sky.style.setProperty('--mx','0px');
+ layout();
 }
-motion.onclick=()=>{paused=!paused;syncMotion()};syncMotion();
+reducedMotion.addEventListener('change',syncMotion);
+syncMotion();
 
 const siteLink=(title,path)=>`<a href="#${path}">${title}</a>`;
 $('.candidate').onsubmit=e=>{
@@ -369,7 +354,6 @@ function showPrograms(){
  list.addEventListener('toggle',async e=>{
   const item=e.target;
   if(!item.open)return;
-  if(!paused)chime([523,659]);
   // Let the sheet unfold before measuring the scroll range of the last ticket.
   if(!paused&&item.getAnimations){
    const sheet=item.querySelector('.ticketBody');
@@ -547,9 +531,8 @@ function setupFooter(){
   clearTimeout(burstId);scene.classList.remove('burst');
   void wave.offsetWidth;scene.classList.add('burst');
   burstId=setTimeout(()=>scene.classList.remove('burst'),1770);
-  chime([392,523,659,784]);
  });
- motion.addEventListener('click',()=>{if(paused){stop();drops=[];scene.classList.remove('burst');ctx.clearRect(0,0,w,h)}});
+ reducedMotion.addEventListener('change',()=>{if(paused){stop();drops=[];scene.classList.remove('burst');ctx.clearRect(0,0,w,h)}});
 }
 setupFooter();
 
@@ -571,10 +554,10 @@ function makeCandidateBook(root, onClose) {
   c.strokeStyle='#947954';c.lineWidth=1.8;
   c.strokeRect(21,18,398,544);
   c.strokeStyle='#b78d4a';c.strokeRect(26,23,388,534);
-  c.textAlign='center';c.fillStyle='#231F20';c.font='700 14px Inter, sans-serif';
+  c.textAlign='center';c.fillStyle='#231F20';c.font='900 14px Nunito, sans-serif';
   c.fillText('Thanafus 7.0   /   2026–27',220,70);
-  c.font='700 41px Inter, sans-serif';c.fillText(heading,220,157);
-  c.font='700 17px Inter, sans-serif';c.fillText('·   '+String(index+1).padStart(2,'0')+'   ·',220,530);
+  c.font='48px "Yatra One", serif';c.fillText(heading,220,157);
+  c.font='900 17px Nunito, sans-serif';c.fillText('·   '+String(index+1).padStart(2,'0')+'   ·',220,530);
   const img=q('.folioStamps [data-art="'+picture+'"]');
   if(img?.naturalWidth){
    const s=Math.min(254/img.naturalWidth,223/img.naturalHeight);
@@ -670,7 +653,6 @@ function makeCandidateBook(root, onClose) {
   images=order.map(([label,img],i)=>artSheet(label,img,i));
   const paint=t=>render(reverse?duration-t:t,opening,dims,count);
   paint(0);
-  chime(reverse?[392,330]:opening?[330,392,493,659]:[440,554]);
   let first;
   function tick(now){
    first??=now;
@@ -1438,14 +1420,19 @@ const publicLinks=['Teams','Scoreboard','Results','Candidate','Downloads','Galle
 // A single tapered ink stroke.
 const inkDash='<svg class="inkDash" aria-hidden="true" viewBox="0 0 100 12" preserveAspectRatio="none"><path d="M1 9 Q33 -1 94 4 Q99 4.7 99 7 Q54 3 5 11 Z" fill="currentColor"/></svg>';
 const linkMarkup=(name,label)=>`<a href="#${name}"><span>${label}</span>${inkDash}</a>`;
-nav.innerHTML=linkMarkup('gateways','Home')+publicLinks.map((label,i)=>(i===4?'<i class="rowBreak" aria-hidden="true"></i>':'')+linkMarkup(label.toLowerCase(),label)).join('')+
- `<button id="festivalMenu" type="button" data-hub aria-haspopup="dialog" aria-controls="festivalDialog" aria-expanded="false">More <svg class="moreChevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>${inkDash}</button>`;
+// The desktop bar and the phone shortcuts share the same routes and active state.
+const menuLink=label=>linkMarkup(label.toLowerCase(),label);
+nav.innerHTML=`<div class="quickNav">${linkMarkup('gateways','Home')}${publicLinks.slice(0,4).map(menuLink).join('')}</div>`+
+ publicLinks.slice(4).map(menuLink).join('')+
+ `<button id="festivalMenu" type="button" data-hub aria-haspopup="dialog" aria-controls="festivalDialog" aria-expanded="false">
+  <span class="menuLabel">More</span><svg class="moreChevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>
+  <span class="phoneMenu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Menu</span>
+  ${inkDash}</button>`;
 const festivalMenu=$('#festivalMenu');
 dialog.addEventListener('close',()=>{if(!dialog.open)festivalMenu.setAttribute('aria-expanded','false')});
 $('.authLink').innerHTML='Login'+portalIcon('arrow',16);
 nav.querySelectorAll('a,button').forEach((a,i)=>{
  a.style.setProperty('--i',i);
- a.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!paused)chime([392+i*24])});
 });
 function repeatDash(el){
  if(!el||paused)return;
@@ -1634,10 +1621,6 @@ function routePage(){
   const behavior=(paused||previousPage!=='home')?'instant':'smooth';
   if(id==='gateways')window.scrollTo({top:0,behavior});
   else document.getElementById(id).scrollIntoView({block:'start',behavior});
- }
- {
-  const parent=home?sky:$('.contact-row');
-  if($('#controls').parentNode!==parent)parent.append($('#controls'));
  }
  previousPage=home?'home':page;
  schedule();

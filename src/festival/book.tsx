@@ -21,6 +21,8 @@ function RecordPages({ left, data, person, details, reset }: {
   const [photo,setPhoto] = useState(person.photoUrl)
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
+  const [page,setPage] = useState(0)
+  const [showScores,setShowScores] = useState(false)
   const college = data.colleges.find(c=>c.id===person.collegeId)
   const base = {chestNumber:person.chestNumber, fullName:person.fullName, collegeName:college?.name ?? '',
     ageCategory:person.ageCategory || '', course:person.course || '',
@@ -33,6 +35,10 @@ function RecordPages({ left, data, person, details, reset }: {
     return ()=>{cancelled=true}
   },[person.id,person.photoUrl,base.profileUrl])
   const summary = scoreSummary(details?.registrations || [],data.events,data.scores)
+  // Keep totals for the entire record. Each sheet has room for one award or three entries.
+  const perPage = summary.count ? 1 : 3
+  const sheets = Array.from({length:Math.ceil(summary.lines.length/perPage)}, (_, i) =>
+    summary.lines.slice(i*perPage,(i+1)*perPage))
   async function download(kind: 'ID'|'Certificate'|'Poster',line?: typeof summary.lines[number]){
     if(busy)return
     setBusy(true)
@@ -73,6 +79,10 @@ function RecordPages({ left, data, person, details, reset }: {
     ['Points',decimal(summary.points)],['Percentage',summary.percentage===null?'—':decimal(summary.percentage)+'%']]
   return <>
     {createPortal(identity,left)}
+    <div className="bookTabs" role="group" aria-label="Candidate book pages">
+      <button type="button" aria-pressed={!showScores} onClick={()=>setShowScores(false)}>Profile</button>
+      <button type="button" aria-pressed={showScores} onClick={()=>setShowScores(true)}>Scores</button>
+    </div>
     <div className="mobileIdentity">{identity}</div>
     <div className="bookScores">
       <b>{person.fullName}</b>
@@ -82,21 +92,28 @@ function RecordPages({ left, data, person, details, reset }: {
           {stats.map(([name,value])=><div key={name}><small>{name}</small><strong>{value}</strong></div>)}
         </div>}
         <p>{summary.count ? summary.count+' published · '+(summary.max?decimal(summary.total)+' / '+summary.max+' possible':'Maximum unavailable') : 'No results published yet.'}</p>
-        {summary.lines.length>0 && <ul>{summary.lines.map(line=>{
-          const {event,score,reg,max}=line
-          return <li key={reg.id}>
-            <span>{event.code} · {score ? (score.position ? 'Place '+score.position+' · ' : '')+(score.grade?'Grade '+score.grade:'Published') : 'Registered'}</span>
-            {event.title}
-            {score && <><span>Score {score.totalScore}{max?' / '+max:''} · {score.pointsAwarded} pts</span>
-              {(score.position||score.grade)&&<div className="bookActions">
-                <button disabled={busy} onClick={()=>download('Poster',line)}>Poster</button>
-                <button disabled={busy} onClick={()=>download('Certificate',line)}>Certificate</button></div>}</>}
-          </li>
-        })}</ul>}
+        {sheets.length>0 && <div className="scoreSheets" aria-live="polite">
+          {sheets.map((lines,i)=><ul key={i} aria-hidden={page!==i}>{lines.map(line=>{
+            const {event,score,reg,max}=line
+            return <li key={reg.id}>
+              <span>{event.code} · {score ? (score.position ? 'Place '+score.position+' · ' : '')+(score.grade?'Grade '+score.grade:'Published') : 'Registered'}</span>
+              {event.title}
+              {score && <><span>Score {score.totalScore}{max?' / '+max:''} · {score.pointsAwarded} pts</span>
+                {(score.position||score.grade)&&<div className="bookActions">
+                  <button disabled={busy} onClick={()=>download('Poster',line)}>Poster</button>
+                  <button disabled={busy} onClick={()=>download('Certificate',line)}>Certificate</button></div>}</>}
+            </li>
+          })}</ul>)}
+        </div>}
+        {sheets.length>1 && <div className="scorePaging" role="group" aria-label="Program pages">
+          <button type="button" disabled={page===0} onClick={()=>setPage(page-1)}>← Prev</button>
+          <span aria-live="polite">{page+1} / {sheets.length}</span>
+          <button type="button" disabled={page===sheets.length-1} onClick={()=>setPage(page+1)}>Next →</button>
+        </div>}
       </>}
-      {error && <p role="alert">{error}</p>}
-      <button type="button" className="chestPrimary" onClick={reset}>Search again →</button>
     </div>
+    {error && <p role="alert">{error}</p>}
+    <button type="button" className="chestPrimary" onClick={reset}>Search again →</button>
   </>
 }
 

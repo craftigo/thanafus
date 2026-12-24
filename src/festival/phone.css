@@ -1,0 +1,157 @@
+/* On a phone the same five primary links stay within reach. The rest are in the desk. */
+@media screen and (max-width:729px), screen and (max-width:1000px) and (max-height:520px) {
+  :root {
+    --bar:76px;
+    --short-bar:60px;
+    --logo-w:clamp(94px,27vw,114px);
+    --short-logo:80px;
+    --dock: calc(69px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-block: var(--short-bar) var(--dock);
+  }
+  #root { padding-bottom:var(--dock) }
+  #sitebar {
+    top:0;
+    padding:0 clamp(13px,4vw,24px);
+    flex-wrap:nowrap;
+    gap:10px;
+  }
+  #sitebar .siteTitle { height:auto; margin:0 }
+  #sitebar .siteactions { margin-left:auto; flex-direction:row }
+  #sitebar .authLink, #sitebar #links #festivalMenu {
+    min-width:44px;
+    height:42px;
+    padding:0 14px;
+    border-radius:24px;
+    font:800 14px/1 var(--body);
+  }
+  #sitebar #links { order:3; flex:0 0 auto; width:auto; margin:0 }
+  #sitebar #links>a, #links .inkDash, #festivalMenu :is(.menuLabel,.moreChevron) { display:none }
+  #sitebar #links #festivalMenu { color:var(--navy); border:1.5px solid; animation:none }
+  .phoneMenu { display:flex; align-items:center; gap:6px }
+  #festivalMenu:is(.inSection,[aria-expanded=true]) { background:var(--tint) }
+  #sitebar #links .quickNav {
+    position:fixed;
+    inset:auto 0 0;
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    align-items:center;
+    height:var(--dock);
+    padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));
+    border-top:1px solid #2b388e26;
+    background:white;
+    box-shadow:0 -3px 16px #1d36700b;
+  }
+  #sitebar #links .quickNav a {
+    height:100%;
+    flex-direction:column;
+    justify-content:center;
+    gap:3px;
+    animation:none;
+    padding:0;
+    font:800 clamp(10px,2.95vw,13px)/1.2 var(--body);
+    letter-spacing:-.01em;
+    touch-action:manipulation;
+  }
+  .quickNav a[href="#gateways"] { --icon:url(/festival/assets/festival-mark.png) }
+  .quickNav a[href="#teams"] { --icon:url(/festival/assets/nav-teams.png) }
+  .quickNav a[href="#candidate"] { --icon:url(/festival/assets/nav-candidate.png) }
+  .quickNav a[href="#scoreboard"] { --icon:url(/festival/assets/nav-scoreboard.png) }
+  .quickNav a[href="#results"] { --icon:url(/festival/assets/nav-results.png) }
+  .quickNav a::before {
+    content:"";
+    width:min(54px,90%);
+    height:33px;
+    border-radius:18px;
+    background:var(--icon) center / 25px 25px no-repeat;
+    transition:background-color .2s, scale .2s;
+  }
+  .quickNav a[aria-current]::before { background-color:#ffdf98 }
+  .quickNav a:active::before { scale:.9 }
+  body:has(input:focus,textarea:focus) #sitebar #links .quickNav { display:none }
+
+  #gateways { min-height:calc(100svh - var(--dock)); padding-bottom:clamp(20px,3.4svh,34px) }
+  #gateways .intro { --mark-h:clamp(94px,min(31vw,15svh),148px); margin:clamp(18px,3svh,34px) auto 0 }
+  .intro #heading { padding-block:calc(var(--mark-h) * .18) }
+  #gateways .gateways { width:min(100%, max(310px, 54svh), 500px); gap:clamp(12px,2.5svh,25px) 0 }
+  #gateways .gate .tag { min-height:38px; margin-top:5px; padding-inline:1.05em }
+  .world .cloud-l { top:31% }
+  .world .cloud-s { top:34% }
+  .world .goldbird { top:69%; right:6% }
+  .world .redbird { left:8% }
+  .storyArt { top:var(--short-bar); height:min(32svh,260px) }
+  .storyArt .themeArt { width:min(90%,36svh) }
+  .chapters article,.chapters article:first-child,.chapters article:last-child { min-height:54svh }
+  .hasPortal #portalPage, .chestView { min-height:calc(100svh - var(--bar) - var(--dock)) }
+  .chestView { padding-block:clamp(22px,4svh,36px) 100px }
+  .folio .chestSamples button { min-height:38px; padding-inline:7px }
+  .hasRecord .bookActions :is(a,button) { min-height:40px; padding:10px 12px }
+  .scorePaging button { min-height:42px; padding-inline:9px }
+  .bookStats div { min-width:0 }
+  .bookScores,.bookIdentity { font-size:15px }
+  .accessForm input, .festivalFilters select, #portalPage input[type=search] { font-size:16px }
+  #festivalDialog:has(.festivalHub) { max-height:94dvh; margin:auto auto 0; padding:0; width:min(100%,560px); border-radius:22px 22px 0 0 }
+  .window:has(.festivalHub) { border:0; padding:22px 14px calc(22px + env(safe-area-inset-bottom)); box-shadow:none }
+  .window:has(.festivalHub) .close { width:40px; height:40px; top:16px; right:14px }
+  .festivalHub .services :is(a,button) { min-height:42px; padding-block:8px; font-weight:750 }
+  .festivalHub #panelTitle { margin:0 40px; line-height:1.2 }
+  .festivalHub .services { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .festivalHub .services>div:last-child { grid-column:1/-1; grid-template-columns:1fr 1fr; column-gap:16px }
+  .festivalHub .services>div:last-child h3 { grid-column:1/-1 }
+  .deskLinks a { min-height:54px }
+  .contact-row { justify-items:center; text-align:center; gap:22px }
+  .contact-row>div { justify-items:center }
+  .contact-row .brand { margin:0; padding:8px }
+}
+/* Fade the moving chapter copy into the paper below the stationary illustration. */
+@media screen and (max-width:729px) and (orientation:portrait),
+       screen and (max-width:729px) and (min-height:521px) {
+  .theme { --fade-height:clamp(46px,7svh,66px) }
+  .storyArt::after {
+    content:"";
+    position:absolute;
+    inset:calc(100% - 1px) 0 auto;
+    height:var(--fade-height);
+    pointer-events:none;
+    background:linear-gradient(to bottom, #fff, #fffe 19%, #fff8 52%, #fff2 83%, #fff0);
+  }
+  .chapters article:first-child { padding-top:var(--fade-height) }
+}
+@media screen and (max-width:530px) and (max-height:685px) {
+  #gateways .intro { --mark-h:clamp(77px,13svh,90px); margin-top:12px }
+  #gateways .gateways { width:min(100%,45svh); gap:10px 0 }
+  #gateways .gate .tag { min-height:34px; font-size:13px }
+  .chestView { padding-top:16px }
+  .folio { --paper-height:clamp(350px,100svh - 268px,410px) }
+}
+@media screen and (max-width:359px) {
+  #sitebar { gap:7px }
+  #sitebar #links #festivalMenu, #sitebar .authLink { padding-inline:10px; font-size:13px }
+  #gateways .eyebrow { font-size:12px }
+  #gateways .gate .tag { font-size:13px; gap:6px }
+}
+@media screen and (max-width:1000px) and (max-height:520px) and (orientation:landscape) {
+  :root { --bar:60px; --short-bar:52px; --logo-w:86px; --short-logo:72px; --dock:0px }
+  #sitebar #links { display:contents }
+  #sitebar #links .quickNav { position:static; display:flex; height:auto; box-shadow:none; border:none; gap:1.6vw; padding:0 }
+  #sitebar #links .quickNav a { font-size:clamp(11px,1.6vw,14px); min-height:40px }
+  .quickNav a::before { display:none }
+  #sitebar #links .quickNav [aria-current] { text-decoration:underline 2px var(--orange); text-underline-offset:5px }
+  #sitebar .siteactions { margin-left:0 }
+  #sitebar #links #festivalMenu { order:3; padding:0 10px }
+  #gateways { --scene-height:100svh; min-height:100svh; padding-bottom:14px }
+  #gateways .intro { --mark-h:clamp(68px,17svh,96px); flex:none; margin:12px auto 2px; padding:0 }
+  #gateways .eyebrow { font-size:12px }
+  #gateways .gateways { flex-wrap:nowrap; width:min(96%,139svh); margin:auto }
+  #gateways .gate, #gateways .gate:last-child { width:32% }
+  .world .scroll { display:none }
+  .storyArt { height:calc(100svh - var(--short-bar)); top:var(--short-bar) }
+  .storyArt .themeArt { width:70svh }
+  .theme { display:grid; grid-template-columns:45% 55% }
+  .chapters article,.chapters article:first-child,.chapters article:last-child { min-height:90svh }
+}
+@media screen and (max-width:640px) and (max-height:520px) and (orientation:landscape) {
+  #sitebar { padding-inline:12px; gap:6px }
+  #sitebar .authLink svg { display:none }
+  #sitebar #links #festivalMenu, #sitebar .authLink { font-size:13px; padding-inline:10px }
+  #sitebar #links .quickNav { gap:1.2vw }
+}

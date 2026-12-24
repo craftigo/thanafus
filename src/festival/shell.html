@@ -12,9 +12,6 @@
 </header>
 <main id="homePage">
 <section class="world" id="gateways" aria-labelledby="heading">
-<div class="tools" id="controls"><a href="#directory" class="searchFestival" aria-label="Search the festival"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M13 13l5 5"/></svg>Search<span> festival</span></a><button class="box" id="sound" title="Sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" /><path class="mute" d="M16 10L21 15M21 10L16 15"/><path class="play" d="M15 9Q18 12 15 15M18 6Q24 12 18 18"/></svg></button>
-<button class="box" id="motion" title="Pause animation" aria-label="Pause animation"><svg viewBox="0 0 24 24"><path class="mute" stroke-width="3" d="M8 5V19M16 5V19"/><path class="play" d="M7 4L20 12L7 20Z"/></svg></button>
-</div>
 <div class="sky" aria-hidden="true">
  <img src="/festival/assets/cloud.png" class="cloud cloud-l" alt=""><img src="/festival/assets/cloud.png" class="cloud cloud-r" alt="">
  <img src="/festival/assets/cloud.png" class="cloud cloud-m" alt=""><img src="/festival/assets/cloud.png" class="cloud cloud-s" alt="">
@@ -24,7 +21,25 @@
 <div class="intro">
  <div class="eyebrow">CDIC INTER-COLLEGIATE FEST <i></i> 2026–27</div>
  <h1 id="heading" aria-label="Thanafus 7.0 — Unlimited Data, 1G Support">
-  <img class="themeMark" src="/festival/assets/brand-theme.png" width="1696" height="725" fetchpriority="high" alt="Unlimited Data, 1G Support">
+  <span class="themeLockup">
+   <img class="themeMark" src="/festival/assets/brand-theme.png" width="1696" height="725" fetchpriority="high" alt="Unlimited Data, 1G Support">
+   <!-- The orange emblem occupies the first 580 of the artwork's 1696 pixels. -->
+   <svg class="emblemInk" viewBox="0 0 580 725" aria-hidden="true" focusable="false">
+    <defs>
+     <path id="inkLoop" pathLength="1" d="M256 375 C108 372 -2 352 32 506 C92 693 428 747 480 472 C511 308 350 143 441 93 C498 61 581 240 491 298 Q419 354 302 372"/>
+     <mask id="tracedEmblem" maskUnits="userSpaceOnUse" x="0" y="0" width="580" height="725">
+      <rect width="580" height="725" fill="white"/>
+      <g fill="none" stroke="black" stroke-linejoin="round" stroke-linecap="round">
+       <path class="inkStem" stroke-width="18" pathLength="1" d="M259 502 V125 Q259 112 245 86 L285 61 Q314 110 322 166 L300 152 V416 Q300 464 259 502"/>
+       <use class="inkRibbon" href="#inkLoop" stroke-width="144"/>
+       <path class="inkDots" stroke-width="63" pathLength="1" d="M158 546 H370"/>
+      </g>
+     </mask>
+    </defs>
+    <rect class="inkPaper" width="580" height="725" fill="white" mask="url(#tracedEmblem)"/>
+    <use class="inkGlint" href="#inkLoop" fill="none" stroke="white" stroke-width="125"/>
+   </svg>
+  </span>
  </h1>
 </div>
 <svg class="frequency" viewBox="0 0 1440 236" preserveAspectRatio="none" fill="none" aria-hidden="true">
@@ -35,7 +50,6 @@
  </g>
 </svg>
 <div class="gateways" aria-label="Choose a gateway"></div>
-<div class="hint"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 14a7 7 0 1 1 11-6M2 14a10 10 0 0 1 16-9M6 8L13 25L16 18L24 15Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Tap a tower to explore its colleges</div>
 <a class="scroll" href="#theme" aria-label="Explore the festival theme"><svg><use href="#arrow"/></svg></a>
 </section>
 <section id="theme" class="theme" aria-label="Festival theme">
@@ -97,8 +111,6 @@
 </form>
 <div class="deskLinks">
 <a href="#teams"><img src="/festival/assets/nav-teams.png" alt="">Participating colleges <svg><use href="#arrow"/></svg></a>
-<a href="#downloads"><img src="/festival/assets/nav-downloads.png" alt="">Downloads <svg><use href="#arrow"/></svg></a>
-<a href="#gallery"><img src="/festival/assets/nav-gallery.png" alt="">Gallery <svg><use href="#arrow"/></svg></a>
 <a href="#about"><img src="/festival/assets/nav-about.png" alt="">About CDIC <svg><use href="#arrow"/></svg></a>
 <a href="#contact"><img src="/festival/assets/nav-contact.png" alt="">Contact &amp; helpdesk <svg><use href="#arrow"/></svg></a>
 <a href="#directory"><img src="/festival/assets/verify.png" alt="">Festival directory <svg><use href="#arrow"/></svg></a>
@@ -124,7 +136,6 @@
  <section class="contact-row" aria-label="Festival contact">
   <div><a class="brand" href="#gateways"><img src="/festival/assets/brand-wordmark.png" width="1131" height="581" alt="Thanafus 7.0"></a><p>Jamia Darussalam Al Islamiyya<br>Nandi, Calicut</p></div>
   <div><a href="mailto:dsanandi@gmail.com">dsanandi@gmail.com</a><a href="tel:+914962690391">0496 2690391</a></div>
-  <a class="box action" href="#gateways">Back to towers ↑</a>
  </section>
 <section class="credits"><span>Thanafus 7.0 ・ Inter-Collegiate Fest 2026–27</span><span>Developed by <a href="https://afvan.pages.dev/" target="_blank" rel="noopener">Afvan</a></span><a href="#theme">Unlimited Data ・ 1G Support</a></section>
 </footer>
