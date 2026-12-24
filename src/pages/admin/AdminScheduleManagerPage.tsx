@@ -257,7 +257,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
    * this times the contestants; a group or general item takes it as its own length.
    */
   const renderMinutesField = (program: FestProgram) => {
-    const scales = !(program.fixedMinutes && program.fixedMinutes > 0)
+    const scales = !program.runsAtOnce && !(program.fixedMinutes && program.fixedMinutes > 0)
     return (
     <label className="inline-flex items-center gap-1.5">
       <span className={cn('text-[10px] font-semibold uppercase tracking-wide', muted)}>

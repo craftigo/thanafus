@@ -1,6 +1,6 @@
 import type { FestProgram, ProgramPlacement } from '@/types'
 import { GATEWAYS } from '@/utils/gateways'
-import { stageNumberForEvent } from '@/data/circularStageDefaults'
+import { orderInStageForEvent, stageNumberForEvent } from '@/data/circularStageDefaults'
 
 /** How long one block of a running order is, when a program has no length of its own. */
 export const UNIT_MINUTES = 30
@@ -305,6 +305,16 @@ export const programMinutes = (program: FestProgram, settings?: ScheduleSettings
   // What the admin typed beats anything the app works out: minutes a contestant for a
   // program that scales, the whole item's minutes for a group or general one.
   const typed = program.manualMinutes && program.manualMinutes > 0 ? program.manualMinutes : 0
+  // An off-stage item runs for everyone at once, so it takes its own minutes once.
+  if (program.runsAtOnce) {
+    const own =
+      typed > 0
+        ? typed
+        : program.fixedMinutes && program.fixedMinutes > 0
+          ? program.fixedMinutes
+          : minutesPerContestantOf(program)
+    return Math.max(0, Math.round(own))
+  }
   if (typed) {
     return Math.round(typed * (scalesWithContestants ? contestantsFor(program, settings) : 1))
   }
@@ -552,15 +562,17 @@ export function autoScheduleGateway(
     return true
   }
 
-  // Run order first, then the usual shape of a day: general items, groups, individuals.
+  // Run order first, then longest first: a long item needs one wide window, and
+  // placing the short ones first chops the day into gaps it can no longer use.
+  // The usual shape of a day (general items, groups, individuals) breaks ties.
   const ordered = [...movable].sort((a, b) => {
     const aSeq = a.sequence ?? Number.MAX_SAFE_INTEGER
     const bSeq = b.sequence ?? Number.MAX_SAFE_INTEGER
     if (aSeq !== bSeq) return aSeq - bSeq
-    const byPriority = priorityOf(a) - priorityOf(b)
-    if (byPriority !== 0) return byPriority
     const byLength = programMinutes(b, settings) - programMinutes(a, settings)
     if (byLength !== 0) return byLength
+    const byPriority = priorityOf(a) - priorityOf(b)
+    if (byPriority !== 0) return byPriority
     return a.title.localeCompare(b.title)
   })
 
@@ -570,49 +582,115 @@ export function autoScheduleGateway(
   const placements = new Map<string, ProgramPlacement | null>()
   const unscheduled: UnscheduledProgram[] = []
 
-  for (const program of ordered) {
+  // Where each stage has got to: a stage runs its list in order, so the next item
+  // never starts before the one before it has finished.
+  const stageEnd = new Map<string, number>(venueIds.map((id) => [id, from]))
+  const put = (program: FestProgram, venueId: string, start: number) => {
+    placements.set(program.id, { venueId, startTime: clockOf(start) })
+    mark(venueId, program, start)
+    stageEnd.set(venueId, Math.max(stageEnd.get(venueId) ?? from, start + programMinutes(program, settings)))
+  }
+  const leave = (program: FestProgram, reason: string, kind: UnscheduledProgram['kind']) => {
+    placements.set(program.id, null)
+    unscheduled.push({ programId: program.id, title: program.title, collegeName: program.collegeName, reason, kind })
+  }
+
+  /** The earliest start on one of these stages where nothing already on the day clashes. */
+  const earliestFit = (program: FestProgram, stages: string[], notBefore = from) => {
     const length = programMinutes(program, settings)
-    // A program with no entries has no length yet, so there is nothing to place.
-    if (length === 0) {
-      placements.set(program.id, null)
-      unscheduled.push({
-        programId: program.id,
-        title: program.title,
-        collegeName: program.collegeName,
-        reason: 'No entries yet, so there is no length to schedule',
-        kind: 'no-entries',
-      })
-      continue
-    }
-    // Its own stage first, then the quietest ones.
-    const preferred = program.placement?.venueId
-    const stages = [...venueIds].sort((a, b) => {
-      if (a === preferred) return -1
-      if (b === preferred) return 1
-      return load(a) - load(b)
-    })
-    let best: { venueId: string; start: number } | null = null
+    let found: { venueId: string; start: number } | null = null
     for (const venueId of stages) {
-      for (let start = from; start + length <= to; start += STEP_MINUTES) {
+      const opens = Math.max(from, notBefore, stageEnd.get(venueId) ?? from)
+      for (let start = opens; start + length <= to; start += STEP_MINUTES) {
         if (!fits(program, venueId, start)) continue
-        if (!best || start < best.start) best = { venueId, start }
+        if (!found || start < found.start) found = { venueId, start }
         break
       }
     }
-    if (!best) {
-      placements.set(program.id, null)
-      unscheduled.push({
-        programId: program.id,
-        title: program.title,
-        collegeName: program.collegeName,
-        reason: `No free ${length} minutes on any stage between ${clockOf(from)} and ${clockOf(to)} without a clash`,
-        kind: 'no-space',
-      })
+    return found
+  }
+
+  // The stage each program runs on, in the order that stage runs them: his own run
+  // order when he set one, then the order the circular prints the items in, then
+  // the usual shape of a day (general items, groups, individuals).
+  const stageOf = (program: FestProgram): string | null => {
+    // The stage an item runs on is the one the circular gives it, so the day is laid
+    // out the way the print reads. A program he pinned keeps the stage he put it on;
+    // one with no event of its own keeps the stage it already had.
+    const venueId = defaultVenueFor(settings, program.gateway, program.eventId) ?? program.placement?.venueId
+    return venueId && venueIds.includes(venueId) ? venueId : null
+  }
+  const queues = new Map<string, FestProgram[]>(venueIds.map((id) => [id, []]))
+  const loose: FestProgram[] = []
+  for (const program of ordered) {
+    // A program with no entries has no length yet, so there is nothing to place.
+    if (programMinutes(program, settings) === 0) {
+      leave(program, 'No entries yet, so there is no length to schedule', 'no-entries')
       continue
     }
-    const placement: ProgramPlacement = { venueId: best.venueId, startTime: clockOf(best.start) }
-    placements.set(program.id, placement)
-    mark(best.venueId, program, best.start)
+    const venueId = stageOf(program)
+    if (venueId) queues.get(venueId)!.push(program)
+    else loose.push(program)
+  }
+  const runOrder = (program: FestProgram) =>
+    program.sequence ?? orderInStageForEvent(program.eventId) ?? Number.MAX_SAFE_INTEGER
+  for (const list of queues.values()) {
+    list.sort((a, b) => {
+      const aSeq = runOrder(a)
+      const bSeq = runOrder(b)
+      if (aSeq !== bSeq) return aSeq - bSeq
+      const byPriority = priorityOf(a) - priorityOf(b)
+      if (byPriority !== 0) return byPriority
+      const byLength = programMinutes(b, settings) - programMinutes(a, settings)
+      if (byLength !== 0) return byLength
+      return a.title.localeCompare(b.title)
+    })
+  }
+
+  // Each stage runs its list in order, and the four stages run side by side: of the
+  // stages whose next item is ready, the one that can start soonest goes next, so a
+  // stage waits only while a student it needs is on another stage.
+  const pointer = new Map<string, number>(venueIds.map((id) => [id, 0]))
+  for (let guard = 0; guard < 1000; guard += 1) {
+    let chosen: { venueId: string; program: FestProgram; found: { venueId: string; start: number } } | null =
+      null
+    for (const venueId of venueIds) {
+      const program = queues.get(venueId)![pointer.get(venueId)!]
+      if (!program) continue
+      const found = earliestFit(program, [venueId])
+      if (found && (!chosen || found.start < chosen.found.start)) {
+        chosen = { venueId, program, found }
+      }
+    }
+    if (!chosen) break
+    put(chosen.program, chosen.found.venueId, chosen.found.start)
+    pointer.set(chosen.venueId, pointer.get(chosen.venueId)! + 1)
+  }
+  const pending = new Map<string, FestProgram[]>(
+    venueIds.map((venueId) => [venueId, queues.get(venueId)!.slice(pointer.get(venueId)!)]),
+  )
+
+  // Anything its own stage could not take goes to the earliest free time anywhere,
+  // and so does a program that has no stage of its own.
+  const spill = [...venueIds.flatMap((venueId) => pending.get(venueId) ?? []), ...loose]
+  for (const program of spill) {
+    const length = programMinutes(program, settings)
+    if (length === 0) {
+      leave(program, 'No entries yet, so there is no length to schedule', 'no-entries')
+      continue
+    }
+    const own = stageOf(program)
+    const elsewhere = venueIds.filter((id) => id !== own).sort((a, b) => load(a) - load(b))
+    const found = (own ? earliestFit(program, [own]) : null) ?? earliestFit(program, elsewhere)
+    if (!found) {
+      leave(
+        program,
+        `No free ${length} minutes on any stage between ${clockOf(from)} and ${clockOf(to)} without a clash`,
+        'no-space',
+      )
+      continue
+    }
+    put(program, found.venueId, found.start)
   }
 
   return {

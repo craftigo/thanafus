@@ -5,6 +5,7 @@ import { isSupabaseConfigured } from '@/utils/supabase'
 import { adminSetLeaderPasswordResult, deleteRegistrationRemote, describeLeaderSession, hasSupabaseSession, listPasswordResetRequests, requestPasswordResetRemote, resolvePasswordResetRequest, submitRegistrationRemoteDetailed, submitScoreRemoteDetailed, syncCollegeParticipants, updateRegistrationRemote, type RosterSyncResult } from '@/lib/supabaseAuth'
 import { CLEARED_AT_KEY, LAST_PUSH_KEY, addDeletedId, canRescueLocalEntries, loadDeletedIds, loadSeenIds, mergeMissingById, readStoredTime, saveSeenIds, withoutDeleted, writeStoredTime } from '@/lib/stateMerge'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
+import { contestantCounts, entriesByProgram } from '@/utils/contestants'
 import {
   DEFAULT_SCHEDULE_SETTINGS,
   autoScheduleGateway,
@@ -1764,8 +1765,13 @@ export const useFestStore = create<FestState>()(
           // carried over every time, even on a program that already has its minutes.
           const event = program.eventId ? eventById.get(program.eventId) : undefined
           const groupProgram = event ? event.participationType === 'group' : program.groupProgram
-          const flagChanged = program.groupProgram !== groupProgram
-          const next = flagChanged ? { ...program, groupProgram } : program
+          // An off-stage item runs for everyone at once: the event's own setting says
+          // so, so the length is the item's minutes and never one contestant's times
+          // the number of them.
+          const runsAtOnce = event ? event.stageType === 'off_stage' : program.runsAtOnce
+          const flagChanged =
+            program.groupProgram !== groupProgram || program.runsAtOnce !== runsAtOnce
+          const next = flagChanged ? { ...program, groupProgram, runsAtOnce } : program
           if (flagChanged) changed += 1
           // A flipped flag changes what the stored number means, so it is worked out again.
           if (next.circularMinutes && !flagChanged) return next
@@ -1812,7 +1818,17 @@ export const useFestStore = create<FestState>()(
 
       autoSchedulePrograms: (gateway) => {
         const state = get()
-        const result = autoScheduleGateway(state.programs, gateway, state.scheduleSettings)
+        // The day is planned for the entries the colleges actually sent: an item's
+        // length and the students who cannot be in two places at once both come from
+        // them, not from the list the programs were first created with.
+        const counts = contestantCounts(state.programs, state.registrations, state.colleges)
+        const entries = entriesByProgram(state.programs, state.registrations, state.colleges)
+        const prepared = state.programs.map((program) => ({
+          ...program,
+          registeredContestants: counts.get(program.id),
+          registeredParticipants: entries.get(program.id) ?? program.registeredParticipants,
+        }))
+        const result = autoScheduleGateway(prepared, gateway, state.scheduleSettings)
         const waiting = result.unscheduled.filter((entry) => entry.kind === 'no-entries').length
         const overflow = result.unscheduled.length - waiting
         set({
