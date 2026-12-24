@@ -245,6 +245,28 @@ export const AdminScheduleManagerPage: React.FC = () => {
     moveProgram(program.id, startTime ? { venueId, startTime } : { venueId }, false)
   }
 
+  /** How long this program runs, typed by hand where the circular gives no time. */
+  const renderMinutesField = (program: FestProgram) => (
+    <label className="inline-flex items-center gap-1.5">
+      <span className={cn('text-[10px] font-semibold uppercase tracking-wide', muted)}>Minutes</span>
+      <input
+        type="number"
+        min={1}
+        inputMode="numeric"
+        value={program.manualMinutes ?? ''}
+        placeholder={String(programMinutes(program, settings))}
+        onChange={(event) => {
+          const next = Number.parseInt(event.target.value, 10)
+          updateProgram(program.id, {
+            manualMinutes: Number.isFinite(next) && next > 0 ? next : undefined,
+          })
+        }}
+        aria-label={`Minutes for ${program.title}`}
+        className={cn(field, 'w-16 py-1 text-[11px]')}
+      />
+    </label>
+  )
+
   /** The plain Stage dropdown every program carries in the list. */
   const renderStagePicker = (program: FestProgram) => (
     <label className="inline-flex items-center gap-1.5">
@@ -650,6 +672,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
             <Pencil className="h-3 w-3" /> Edit
           </button>
           {renderStagePicker(program)}
+          {renderMinutesField(program)}
           <button
             type="button"
             onClick={() => deleteProgram(program.id)}
@@ -986,6 +1009,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {renderStagePicker(program)}
+                    {renderMinutesField(program)}
                     <button
                       type="button"
                       onClick={() => openEdit(program)}

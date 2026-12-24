@@ -16,8 +16,8 @@ export interface CircularEventTime {
 export const CIRCULAR_EVENT_TIMES: Record<number, CircularEventTime> = {
   // Junior
   1: { perContestant: 4 }, // Qiraath: 2:30 + 1
-  2: { perContestant: 10 }, // Hifz 4 Juz: no time in the chart, kept as it was
-  3: { perContestant: 10 }, // Hifz 10 Juz: no time in the chart, kept as it was
+  // 2 Hifz 4 Juz: the chart's time cell is empty, so no number is invented here.
+  // 3 Hifz 10 Juz: same.
   4: { perContestant: 4 }, // Vaank / Adhan: 4
   5: { perContestant: 5 }, // Arabic Song: 4 + 1
   6: { perContestant: 5 }, // Madhunnubi Song: 4 + 1
@@ -28,8 +28,8 @@ export const CIRCULAR_EVENT_TIMES: Record<number, CircularEventTime> = {
   11: { perContestant: 10 }, // Handwriting Malayalam: 10
   // Senior
   12: { perContestant: 4 }, // Qiraath: 2:30 + 1
-  13: { perContestant: 10 }, // Hifz 15 Juz: no time in the chart, kept as it was
-  14: { perContestant: 10 }, // Hifz 30 Juz: no time in the chart, kept as it was
+  // 13 Hifz 15 Juz: empty in the chart.
+  // 14 Hifz 30 Juz: empty in the chart.
   15: { perContestant: 4 }, // Vaank / Adhan: 4
   16: { perContestant: 5 }, // Arabic Song: 4 + 1
   17: { perContestant: 5 }, // Madhunnubi Song: 4 + 1

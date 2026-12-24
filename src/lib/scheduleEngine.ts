@@ -13,6 +13,19 @@ export const DEFAULT_MINUTES_PER_CONTESTANT = 2
 /** Every program is worked out for this many contestants until its entries say otherwise. */
 export const DEFAULT_CONTESTANTS_PER_PROGRAM = 13
 
+/** A gateway with more colleges fills a program with one more contestant. */
+export const DEFAULT_CONTESTANTS_BY_GATEWAY: Record<string, number> = {
+  'Gateway 1': 13,
+  'Gateway 2': 13,
+  'Gateway 3': 14,
+}
+
+/** How many contestants a program is planned for on its gateway. */
+export const defaultContestantsFor = (gateway: string): number => {
+  const short = (gateway.split('\u00b7')[0] || gateway).trim()
+  return DEFAULT_CONTESTANTS_BY_GATEWAY[short] ?? DEFAULT_CONTESTANTS_PER_PROGRAM
+}
+
 /** A stage or arena the timetable can use, and the gateways that may book it. */
 export interface VenueSetting {
   id: string
@@ -122,7 +135,7 @@ export const normaliseSettings = (raw?: Partial<ScheduleSettings> | null): Sched
 export const contestantsFor = (program: FestProgram, _settings?: ScheduleSettings): number => {
   const entered = Math.max(0, program.registeredContestants ?? 0)
   // Entries decide it once they are in; until then a program is planned for a full house.
-  return entered > 0 ? entered : DEFAULT_CONTESTANTS_PER_PROGRAM
+  return entered > 0 ? entered : defaultContestantsFor(program.gateway)
 }
 
 /** True when the program has entries, so a length means something. */
@@ -224,6 +237,8 @@ const priorityOf = (program: FestProgram): number => {
  * contestants entered on that gateway's day.
  */
 export const programMinutes = (program: FestProgram, settings?: ScheduleSettings): number => {
+  // What the admin typed for this program beats anything the app works out.
+  if (program.manualMinutes && program.manualMinutes > 0) return Math.round(program.manualMinutes)
   // A group or general item runs once for the team, so its length never multiplies.
   if (program.fixedMinutes && program.fixedMinutes > 0) return program.fixedMinutes
   if (settings) {

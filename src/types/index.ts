@@ -457,6 +457,8 @@ export interface FestProgram {
   fixedMinutes?: number
   /** Set once the circular's time has been put on this program, so a later edit is kept. */
   circularMinutes?: boolean
+  /** Minutes the admin typed for this program; wins over anything worked out. */
+  manualMinutes?: number
   placement: ProgramPlacement | null
   /** Left over from the old three-slot day; nothing reads it now. */
   pinnedSlot: SlotNumber | null
