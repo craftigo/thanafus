@@ -453,6 +453,12 @@ export interface FestProgram {
   durationSlots: number
   /** The program's own length in minutes, when the admin set one. */
   durationMinutes?: number
+  /** A length that does not scale with the contestants, for a group or general item. */
+  fixedMinutes?: number
+  /** Set once the circular's time has been put on this program, so a later edit is kept. */
+  circularMinutes?: boolean
+  /** Minutes the admin typed for this program; wins over anything worked out. */
+  manualMinutes?: number
   placement: ProgramPlacement | null
   /** Left over from the old three-slot day; nothing reads it now. */
   pinnedSlot: SlotNumber | null
