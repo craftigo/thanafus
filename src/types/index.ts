@@ -463,3 +463,34 @@ export interface FestProgram {
   status: ProgramStatus
   notes?: string
 }
+
+export type MediaFramePurpose =
+  | 'Winner Poster'
+  | 'Event Photo'
+  | 'Story / Reel'
+  | 'Stage Highlight'
+  | 'General'
+
+export interface MediaFrameTemplate {
+  id: string
+  name: string
+  purpose: MediaFramePurpose
+  frameDataUrl: string
+  width: number
+  height: number
+  createdAt: string
+}
+
+export interface MediaCreatedPost {
+  id: string
+  kind: 'poster' | 'photo'
+  title: string
+  subtitle?: string
+  frameId: string | null
+  frameName: string
+  width: number
+  height: number
+  imageDataUrl: string
+  status: 'published' | 'draft'
+  createdAt: string
+}

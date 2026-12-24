@@ -67,6 +67,8 @@ import type {
   IncidentReport,
   Judge,
   MediaAlbum,
+  MediaCreatedPost,
+  MediaFrameTemplate,
   NewsUpdate,
   Participant,
   Penalty,
@@ -488,6 +490,8 @@ interface FestState {
   committeeMembers: CommitteeMember[]
   tasks: TaskItem[]
   albums: MediaAlbum[]
+  mediaFrames: MediaFrameTemplate[]
+  mediaPosts: MediaCreatedPost[]
   news: NewsUpdate[]
   certificates: CertificateRecord[]
   auditLogs: AuditLog[]
@@ -669,12 +673,55 @@ interface FestState {
   updateCommitteeMember: (id: string, patch: Partial<CommitteeMember>) => void
   deleteCommitteeMember: (id: string) => void
   addNewsUpdate: (item: Omit<NewsUpdate, 'id' | 'date'>) => void
+  addMediaFrame: (frame: Omit<MediaFrameTemplate, 'id' | 'createdAt'>) => MediaFrameTemplate
+  deleteMediaFrame: (id: string) => void
+  addMediaPost: (post: Omit<MediaCreatedPost, 'id' | 'createdAt'>) => MediaCreatedPost
+  toggleMediaPostStatus: (id: string) => void
+  deleteMediaPost: (id: string) => void
   addAnnouncement: (ann: Omit<Announcement, 'id' | 'createdAt'>) => void
   issueCertificate: (cert: Omit<CertificateRecord, 'id' | 'verificationCode' | 'issuedDate'>) => void
 
   // Reset
   resetDemoData: () => void
   clearAllEventData: () => Promise<boolean>
+}
+
+const MEDIA_STUDIO_STORAGE_KEY = 'thanafus-media-studio-v1'
+
+function loadMediaStudioBucket(): {
+  mediaFrames: MediaFrameTemplate[]
+  mediaPosts: MediaCreatedPost[]
+} {
+  if (typeof window === 'undefined') return { mediaFrames: [], mediaPosts: [] }
+  try {
+    const raw = window.localStorage.getItem(MEDIA_STUDIO_STORAGE_KEY)
+    if (!raw) return { mediaFrames: [], mediaPosts: [] }
+    const parsed = JSON.parse(raw) as {
+      mediaFrames?: MediaFrameTemplate[]
+      mediaPosts?: MediaCreatedPost[]
+    }
+    return {
+      mediaFrames: Array.isArray(parsed.mediaFrames) ? parsed.mediaFrames : [],
+      mediaPosts: Array.isArray(parsed.mediaPosts) ? parsed.mediaPosts : [],
+    }
+  } catch {
+    return { mediaFrames: [], mediaPosts: [] }
+  }
+}
+
+function saveMediaStudioBucket(
+  mediaFrames: MediaFrameTemplate[],
+  mediaPosts: MediaCreatedPost[]
+): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      MEDIA_STUDIO_STORAGE_KEY,
+      JSON.stringify({ mediaFrames, mediaPosts })
+    )
+  } catch {
+    // Ignore storage quota errors cleanly so UI stays responsive.
+  }
 }
 
 /**
@@ -764,6 +811,8 @@ const getInitialState = () => ({
   committeeMembers: [],
   tasks: INITIAL_TASKS,
   albums: INITIAL_ALBUMS,
+  mediaFrames: loadMediaStudioBucket().mediaFrames,
+  mediaPosts: loadMediaStudioBucket().mediaPosts,
   news: INITIAL_NEWS,
   certificates: INITIAL_CERTIFICATES,
   auditLogs: INITIAL_AUDIT_LOGS,
@@ -2115,6 +2164,72 @@ export const useFestStore = create<FestState>()(
           ],
           toastMessage: `Update "${item.title}" saved (${item.status})`,
         })),
+
+      addMediaFrame: (frame) => {
+        const created: MediaFrameTemplate = {
+          ...frame,
+          id: `frm-${Date.now()}`,
+          createdAt: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+        }
+        set((state) => {
+          const nextFrames = [created, ...state.mediaFrames]
+          saveMediaStudioBucket(nextFrames, state.mediaPosts)
+          return {
+            mediaFrames: nextFrames,
+            toastMessage: `Frame "${created.name}" (${created.width}×${created.height}) saved`,
+          }
+        })
+        return created
+      },
+
+      deleteMediaFrame: (id) =>
+        set((state) => {
+          const nextFrames = state.mediaFrames.filter((f) => f.id !== id)
+          saveMediaStudioBucket(nextFrames, state.mediaPosts)
+          return {
+            mediaFrames: nextFrames,
+            toastMessage: 'Model frame removed',
+          }
+        }),
+
+      addMediaPost: (post) => {
+        const created: MediaCreatedPost = {
+          ...post,
+          id: `mpost-${Date.now()}`,
+          createdAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+        }
+        set((state) => {
+          const nextPosts = [created, ...state.mediaPosts]
+          saveMediaStudioBucket(state.mediaFrames, nextPosts)
+          return {
+            mediaPosts: nextPosts,
+            toastMessage: `${created.kind === 'poster' ? 'Poster' : 'Photo'} "${created.title}" saved (${created.status})`,
+          }
+        })
+        return created
+      },
+
+      toggleMediaPostStatus: (id) =>
+        set((state) => {
+          const nextPosts = state.mediaPosts.map((p) =>
+            p.id === id ? { ...p, status: (p.status === 'published' ? 'draft' : 'published') as 'published' | 'draft' } : p
+          )
+          saveMediaStudioBucket(state.mediaFrames, nextPosts)
+          return {
+            mediaPosts: nextPosts,
+            toastMessage: 'Media item visibility updated',
+          }
+        }),
+
+      deleteMediaPost: (id) =>
+        set((state) => {
+          const nextPosts = state.mediaPosts.filter((p) => p.id !== id)
+          saveMediaStudioBucket(state.mediaFrames, nextPosts)
+          return {
+            mediaPosts: nextPosts,
+            toastMessage: 'Media item deleted',
+          }
+        }),
 
       addAnnouncement: (ann) =>
         set((state) => ({
