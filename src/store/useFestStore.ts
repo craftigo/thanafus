@@ -8,6 +8,7 @@ import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import {
   DEFAULT_SCHEDULE_SETTINGS,
   autoScheduleGateway,
+  defaultVenueFor,
   normaliseSettings,
   type ScheduleSettings,
   type UnscheduledProgram,
@@ -657,6 +658,12 @@ interface FestState {
   tidyProgramList: () => number
   /** Put the circular's event times onto the saved programs, by their event. */
   applyCircularEventTimes: () => number
+  /**
+   * Give every program that has no stage of its own the stage the circular puts
+   * its item on, for one gateway or for all of them. A stage already set, a time
+   * already set and a lock are left alone. Returns how many programs changed.
+   */
+  applyCircularStages: (gateway?: string) => number
   setScheduleSettings: (settings: ScheduleSettings) => void
 
   // Judging & Scoring
@@ -1781,6 +1788,23 @@ export const useFestStore = create<FestState>()(
             fixedMinutes,
             circularMinutes: true,
           }
+        })
+        if (changed > 0) set({ programs })
+        return changed
+      },
+
+      applyCircularStages: (gateway) => {
+        const state = get()
+        let changed = 0
+        const programs = state.programs.map((program) => {
+          // A stage he set by hand is his; only an empty one takes the default.
+          if (program.placement) return program
+          if (gateway && program.gateway !== gateway) return program
+          const venueId = defaultVenueFor(state.scheduleSettings, program.gateway, program.eventId)
+          if (!venueId) return program
+          changed += 1
+          // The stage and nothing else: the day's running order sets the times.
+          return { ...program, placement: { venueId } }
         })
         if (changed > 0) set({ programs })
         return changed
