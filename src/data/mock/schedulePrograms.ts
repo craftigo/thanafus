@@ -43,6 +43,8 @@ const buildPrograms = (): FestProgram[] => {
         // One contestant's time from the circular; a group item carries its own length.
         minutesPerContestant: circularTimePatch(event.id)?.minutesPerContestant ?? event.durationMinutes,
         fixedMinutes: circularTimePatch(event.id)?.fixedMinutes,
+        // The event decides whether this runs as a group; the category never does.
+        groupProgram: event.participationType === 'group',
         gateway,
         categoryGroup: groupFor(event),
         type: typeFor(event),

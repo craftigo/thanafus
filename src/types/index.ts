@@ -461,6 +461,13 @@ export interface FestProgram {
   manualMinutes?: number
   /** How many take part, typed by the admin; wins over the entries and the gateway default. */
   manualContestants?: number
+  /**
+   * True when the item is run as a group: its length is the item's own, never the
+   * minutes of one contestant times the contestants. Copied from the event's own
+   * Individual / Group setting, so the category (Junior, Senior, General) never
+   * decides it.
+   */
+  groupProgram?: boolean
   placement: ProgramPlacement | null
   /** Left over from the old three-slot day; nothing reads it now. */
   pinnedSlot: SlotNumber | null

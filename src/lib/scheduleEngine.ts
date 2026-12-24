@@ -13,10 +13,11 @@ export const DEFAULT_MINUTES_PER_CONTESTANT = 2
 /** Every program is worked out for this many contestants until its entries say otherwise. */
 export const DEFAULT_CONTESTANTS_PER_PROGRAM = 13
 
-/** A gateway with more colleges fills a program with one more contestant. */
+/** A full house for each gateway, as he set it: the number a program is planned for
+ *  until someone types a different one in its Contestants box. */
 export const DEFAULT_CONTESTANTS_BY_GATEWAY: Record<string, number> = {
-  'Gateway 1': 13,
-  'Gateway 2': 13,
+  'Gateway 1': 12,
+  'Gateway 2': 14,
   'Gateway 3': 14,
 }
 
@@ -244,15 +245,25 @@ const priorityOf = (program: FestProgram): number => {
  * contestants entered on that gateway's day.
  */
 export const programMinutes = (program: FestProgram, settings?: ScheduleSettings): number => {
-  // A group or general item runs once for the team, so its length never multiplies.
-  const scalesWithContestants = !(program.fixedMinutes && program.fixedMinutes > 0)
+  // The event's own Individual / Group setting decides this, never the age category.
+  // Programs saved before that flag existed fall back to whether they carry a whole-
+  // item length.
+  const groupItem =
+    program.groupProgram === undefined
+      ? Boolean(program.fixedMinutes && program.fixedMinutes > 0)
+      : program.groupProgram
+  const scalesWithContestants = !groupItem
   // What the admin typed beats anything the app works out: minutes a contestant for a
   // program that scales, the whole item's minutes for a group or general one.
   const typed = program.manualMinutes && program.manualMinutes > 0 ? program.manualMinutes : 0
   if (typed) {
     return Math.round(typed * (scalesWithContestants ? contestantsFor(program, settings) : 1))
   }
-  if (!scalesWithContestants) return program.fixedMinutes as number
+  if (!scalesWithContestants) {
+    // A group item runs once: its own length, or the minutes it carries as one number.
+    const own = program.fixedMinutes && program.fixedMinutes > 0 ? program.fixedMinutes : minutesPerContestantOf(program)
+    return Math.max(0, Math.round(own))
+  }
   if (settings) {
     return Math.max(
       0,
