@@ -1719,6 +1719,7 @@ export const useFestStore = create<FestState>()(
         const state = get()
         let changed = 0
         const programs = state.programs.map((program) => {
+          if (program.circularMinutes) return program
           const patch = circularTimePatch(program.eventId)
           if (!patch) return program
           if (
@@ -1732,6 +1733,7 @@ export const useFestStore = create<FestState>()(
             ...program,
             minutesPerContestant: patch.minutesPerContestant,
             fixedMinutes: patch.fixedMinutes,
+            circularMinutes: true,
           }
         })
         if (changed > 0) set({ programs })
