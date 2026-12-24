@@ -133,6 +133,9 @@ export const normaliseSettings = (raw?: Partial<ScheduleSettings> | null): Sched
  * none yet and its length is zero.
  */
 export const contestantsFor = (program: FestProgram, _settings?: ScheduleSettings): number => {
+  // What the admin typed for this program is the answer, whatever the entries say.
+  const typed = Math.max(0, program.manualContestants ?? 0)
+  if (typed > 0) return typed
   const entered = Math.max(0, program.registeredContestants ?? 0)
   // Entries decide it once they are in; until then a program is planned for a full house.
   return entered > 0 ? entered : defaultContestantsFor(program.gateway)
@@ -153,9 +156,13 @@ export const contestantSource = (entriesOpen: boolean): ContestantSource =>
 
 /** How long one contestant takes on this program. */
 export const minutesPerContestantOf = (program: FestProgram): number =>
-  program.minutesPerContestant && program.minutesPerContestant > 0
-    ? program.minutesPerContestant
-    : DEFAULT_MINUTES_PER_CONTESTANT
+  // A number typed on the program is the one that counts, so the card and the
+  // printed times agree with what the admin set.
+  program.manualMinutes && program.manualMinutes > 0
+    ? program.manualMinutes
+    : program.minutesPerContestant && program.minutesPerContestant > 0
+      ? program.minutesPerContestant
+      : DEFAULT_MINUTES_PER_CONTESTANT
 
 /** The window one day runs in, in minutes from midnight. */
 export const dayWindow = (
@@ -237,10 +244,15 @@ const priorityOf = (program: FestProgram): number => {
  * contestants entered on that gateway's day.
  */
 export const programMinutes = (program: FestProgram, settings?: ScheduleSettings): number => {
-  // What the admin typed for this program beats anything the app works out.
-  if (program.manualMinutes && program.manualMinutes > 0) return Math.round(program.manualMinutes)
   // A group or general item runs once for the team, so its length never multiplies.
-  if (program.fixedMinutes && program.fixedMinutes > 0) return program.fixedMinutes
+  const scalesWithContestants = !(program.fixedMinutes && program.fixedMinutes > 0)
+  // What the admin typed beats anything the app works out: minutes a contestant for a
+  // program that scales, the whole item's minutes for a group or general one.
+  const typed = program.manualMinutes && program.manualMinutes > 0 ? program.manualMinutes : 0
+  if (typed) {
+    return Math.round(typed * (scalesWithContestants ? contestantsFor(program, settings) : 1))
+  }
+  if (!scalesWithContestants) return program.fixedMinutes as number
   if (settings) {
     return Math.max(
       0,

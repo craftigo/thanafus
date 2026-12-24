@@ -459,6 +459,8 @@ export interface FestProgram {
   circularMinutes?: boolean
   /** Minutes the admin typed for this program; wins over anything worked out. */
   manualMinutes?: number
+  /** How many take part, typed by the admin; wins over the entries and the gateway default. */
+  manualContestants?: number
   placement: ProgramPlacement | null
   /** Left over from the old three-slot day; nothing reads it now. */
   pinnedSlot: SlotNumber | null
