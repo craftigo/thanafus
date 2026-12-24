@@ -27,6 +27,7 @@ import {
   minutesOf,
   detectProgramConflicts,
   contestantsFor,
+  defaultVenueFor,
   hasEntries,
   gatewayDay,
   minutesPerContestantOf,
@@ -77,6 +78,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const setGatewayProgramStatus = useFestStore((s) => s.setGatewayProgramStatus)
   const restoreSeedPrograms = useFestStore((s) => s.restoreSeedPrograms)
   const applyCircularEventTimes = useFestStore((s) => s.applyCircularEventTimes)
+  const applyCircularStages = useFestStore((s) => s.applyCircularStages)
 
   const [gateway, setGateway] = useState<string>(GATEWAYS[0])
   const [collegeFilter, setCollegeFilter] = useState('all')
@@ -104,6 +106,9 @@ export const AdminScheduleManagerPage: React.FC = () => {
     tidyProgramList()
     // The circular's event times go onto the saved programs, not just the screen.
     applyCircularEventTimes()
+    // And the stage each item runs on, so a program opens with its stage already
+    // set. The dropdown still changes it one program at a time.
+    applyCircularStages()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -303,8 +308,16 @@ export const AdminScheduleManagerPage: React.FC = () => {
     </label>
   )
 
-  /** The plain Stage dropdown every program carries in the list. */
-  const renderStagePicker = (program: FestProgram) => (
+  /**
+   * The plain Stage dropdown every program carries in the list. A program with no
+   * stage of its own shows the stage the circular gives its item, so the default is
+   * visible before the day is run; picking one writes it onto the program.
+   */
+  const renderStagePicker = (program: FestProgram) => {
+    const fallback = program.placement
+      ? null
+      : defaultVenueFor(settings, program.gateway, program.eventId)
+    return (
     <label className="inline-flex items-center gap-1.5">
       <span className={cn('text-[10px] font-semibold uppercase tracking-wide', muted)}>Stage</span>
       <select
@@ -313,7 +326,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
         aria-label={`Stage for ${program.title}`}
         className={cn(field, 'py-1 text-[11px]')}
       >
-        <option value="">Not set</option>
+        <option value="">{fallback ? `Default · ${venueName(fallback)}` : 'Not set'}</option>
         {gatewayVenues.map((venue) => (
           <option key={venue.id} value={venue.id}>
             {venue.name}
@@ -321,7 +334,8 @@ export const AdminScheduleManagerPage: React.FC = () => {
         ))}
       </select>
     </label>
-  )
+    )
+  }
 
   /** The day's programs as a CSV he can edit and bring back with Import. */
   const exportSchedule = () => {
@@ -869,6 +883,24 @@ export const AdminScheduleManagerPage: React.FC = () => {
             className={cn(field, 'w-full pl-9')}
           />
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            const count = applyCircularStages(gateway)
+            setImportNote(
+              count > 0
+                ? `${count} program${count === 1 ? '' : 's'} on ${gatewayShort(gateway)} took the stage the circular gives its item.`
+                : `Nothing to change on ${gatewayShort(gateway)}: each program has its stage already, or its stage is not one of this day's venues.`,
+            )
+          }}
+          aria-label={`Give the programs on ${gatewayShort(gateway)} the stage the circular gives them`}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer',
+            light ? 'border-[#0D0D0D]/20' : 'border-[#38BDF8]/35',
+          )}
+        >
+          <RotateCcw className="h-4 w-4" /> Circular stages
+        </button>
         <button
           type="button"
           onClick={exportSchedule}

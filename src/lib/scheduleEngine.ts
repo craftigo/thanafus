@@ -1,5 +1,6 @@
 import type { FestProgram, ProgramPlacement } from '@/types'
 import { GATEWAYS } from '@/utils/gateways'
+import { stageNumberForEvent } from '@/data/circularStageDefaults'
 
 /** How long one block of a running order is, when a program has no length of its own. */
 export const UNIT_MINUTES = 30
@@ -199,6 +200,54 @@ export const venueOptions = (settings: ScheduleSettings, gateway: string): Venue
   settings.venues.filter(
     (venue) => venue.gateways.length === 0 || venue.gateways.includes(gateway),
   )
+
+/** The number a stage's name carries: "Stage 03", "Vedi 3", "വേദി 04". */
+const stageNumberInName = (name: string): number | null => {
+  const match = name.match(/(?:stage|vedi|വേദി)\s*0*(\d{1,2})\s*$/i)
+  if (!match) return null
+  const number = Number(match[1])
+  return number > 0 ? number : null
+}
+
+/**
+ * The venue that is stage N on this day. A stage is the venue named with that
+ * number, so "Stage 01" to "Stage 04" line up with the circular's vedi 01 to 04
+ * whatever order the venues are listed in. A venue with no number in its name
+ * takes the lowest stage number no other venue has claimed, in the order the
+ * venues are listed, so a day he has not named yet still gets a stage 1.
+ */
+export const stageVenue = (
+  venues: VenueSetting[],
+  stageNumber: number,
+): VenueSetting | undefined => {
+  const named = venues.map((venue) => ({ venue, number: stageNumberInName(venue.name) }))
+  const namedMatch = named.find((each) => each.number === stageNumber)
+  if (namedMatch) return namedMatch.venue
+  const claimed = new Set(named.map((each) => each.number).filter((each) => each !== null))
+  const unclaimed = venues.filter((_, index) => named[index].number === null)
+  let remaining = 1
+  for (const venue of unclaimed) {
+    while (claimed.has(remaining)) remaining += 1
+    if (remaining === stageNumber) return venue
+    remaining += 1
+  }
+  return undefined
+}
+
+/**
+ * The stage an item runs on by default, on the given day: the circular's stage
+ * for that event, as the venues of that gateway name it. Null when the day has
+ * no such stage, or the program did not come from an event.
+ */
+export const defaultVenueFor = (
+  settings: ScheduleSettings,
+  gateway: string,
+  eventId?: string,
+): string | null => {
+  const stageNumber = stageNumberForEvent(eventId)
+  if (!stageNumber) return null
+  return stageVenue(venueOptions(settings, gateway), stageNumber)?.id ?? null
+}
 
 export const gatewayDay = (settings: ScheduleSettings, gateway: string): GatewayDay =>
   settings.gatewayDates[gateway] ?? { dateLabel: 'Day', isoDate: '' }
