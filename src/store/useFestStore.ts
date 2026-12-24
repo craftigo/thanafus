@@ -1766,8 +1766,8 @@ export const useFestStore = create<FestState>()(
           if (!patch) return next
           // A group item's number is the whole item's length; an individual one's is
           // what a single contestant takes.
-          const minutesPerContestant = groupProgram ? undefined : patch.perContestant
-          const fixedMinutes = groupProgram ? patch.fixed ?? patch.perContestant : undefined
+          const minutesPerContestant = groupProgram ? undefined : patch.minutesPerContestant
+          const fixedMinutes = groupProgram ? patch.fixedMinutes ?? patch.minutesPerContestant : undefined
           if (
             next.minutesPerContestant === minutesPerContestant &&
             next.fixedMinutes === fixedMinutes
