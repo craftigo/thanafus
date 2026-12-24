@@ -23,6 +23,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
   UNIT_MINUTES,
   dateLabelOf,
+  defaultContestantsFor,
   minutesOf,
   detectProgramConflicts,
   contestantsFor,
@@ -245,16 +246,24 @@ export const AdminScheduleManagerPage: React.FC = () => {
     moveProgram(program.id, startTime ? { venueId, startTime } : { venueId }, false)
   }
 
-  /** How long this program runs, typed by hand where the circular gives no time. */
-  const renderMinutesField = (program: FestProgram) => (
+  /**
+   * The minutes for this program, typed by hand where the circular gives no time.
+   * For an individual program this is one contestant's minutes, so the length is
+   * this times the contestants; a group or general item takes it as its own length.
+   */
+  const renderMinutesField = (program: FestProgram) => {
+    const scales = !(program.fixedMinutes && program.fixedMinutes > 0)
+    return (
     <label className="inline-flex items-center gap-1.5">
-      <span className={cn('text-[10px] font-semibold uppercase tracking-wide', muted)}>Minutes</span>
+      <span className={cn('text-[10px] font-semibold uppercase tracking-wide', muted)}>
+        {scales ? 'Min each' : 'Minutes'}
+      </span>
       <input
         type="number"
         min={1}
         inputMode="numeric"
         value={program.manualMinutes ?? ''}
-        placeholder={String(programMinutes(program, settings))}
+        placeholder={String(scales ? minutesPerContestantOf(program) : programMinutes(program, settings))}
         onChange={(event) => {
           const next = Number.parseInt(event.target.value, 10)
           updateProgram(program.id, {
@@ -262,6 +271,33 @@ export const AdminScheduleManagerPage: React.FC = () => {
           })
         }}
         aria-label={`Minutes for ${program.title}`}
+        className={cn(field, 'w-16 py-1 text-[11px]')}
+      />
+    </label>
+    )
+  }
+
+  /** How many take part, typed by hand; the gateway's full house is the placeholder. */
+  const renderContestantsField = (program: FestProgram) => (
+    <label className="inline-flex items-center gap-1.5">
+      <span className={cn('text-[10px] font-semibold uppercase tracking-wide', muted)}>Contestants</span>
+      <input
+        type="number"
+        min={1}
+        inputMode="numeric"
+        value={program.manualContestants ?? ''}
+        placeholder={String(
+          (program.registeredContestants ?? 0) > 0
+            ? program.registeredContestants
+            : defaultContestantsFor(program.gateway),
+        )}
+        onChange={(event) => {
+          const next = Number.parseInt(event.target.value, 10)
+          updateProgram(program.id, {
+            manualContestants: Number.isFinite(next) && next > 0 ? next : undefined,
+          })
+        }}
+        aria-label={`Contestants for ${program.title}`}
         className={cn(field, 'w-16 py-1 text-[11px]')}
       />
     </label>
@@ -673,6 +709,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           </button>
           {renderStagePicker(program)}
           {renderMinutesField(program)}
+          {renderContestantsField(program)}
           <button
             type="button"
             onClick={() => deleteProgram(program.id)}
@@ -1010,6 +1047,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-1.5">
                     {renderStagePicker(program)}
                     {renderMinutesField(program)}
+                    {renderContestantsField(program)}
                     <button
                       type="button"
                       onClick={() => openEdit(program)}
