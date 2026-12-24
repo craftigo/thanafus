@@ -1750,22 +1750,35 @@ export const useFestStore = create<FestState>()(
 
       applyCircularEventTimes: () => {
         const state = get()
+        const eventById = new Map(state.events.map((event) => [event.id, event]))
         let changed = 0
         const programs = state.programs.map((program) => {
-          if (program.circularMinutes) return program
-          const patch = circularTimePatch(program.eventId)
-          if (!patch) return program
+          // The event's Individual / Group setting is the truth for the length, so it is
+          // carried over every time, even on a program that already has its minutes.
+          const event = program.eventId ? eventById.get(program.eventId) : undefined
+          const groupProgram = event ? event.participationType === 'group' : program.groupProgram
+          const flagChanged = program.groupProgram !== groupProgram
+          const next = flagChanged ? { ...program, groupProgram } : program
+          if (flagChanged) changed += 1
+          // A flipped flag changes what the stored number means, so it is worked out again.
+          if (next.circularMinutes && !flagChanged) return next
+          const patch = circularTimePatch(next.eventId)
+          if (!patch) return next
+          // A group item's number is the whole item's length; an individual one's is
+          // what a single contestant takes.
+          const minutesPerContestant = groupProgram ? undefined : patch.perContestant
+          const fixedMinutes = groupProgram ? patch.fixed ?? patch.perContestant : undefined
           if (
-            program.minutesPerContestant === patch.minutesPerContestant &&
-            program.fixedMinutes === patch.fixedMinutes
+            next.minutesPerContestant === minutesPerContestant &&
+            next.fixedMinutes === fixedMinutes
           ) {
-            return program
+            return next
           }
           changed += 1
           return {
-            ...program,
-            minutesPerContestant: patch.minutesPerContestant,
-            fixedMinutes: patch.fixedMinutes,
+            ...next,
+            minutesPerContestant,
+            fixedMinutes,
             circularMinutes: true,
           }
         })
