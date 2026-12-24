@@ -6,6 +6,7 @@
 
 export interface PrintFormEntryRow {
   serial: number
+  /** Kept in the data, but never printed: the desk writes L.NO by hand. */
   codeLetter: string
   chestNumbers: string
   judgeMarks: [string, string, string]
@@ -395,7 +396,8 @@ const drawTabulationSheet = (doc: DocState, sheet: PrintFormSheet): void => {
       TABULATION_COLUMNS,
       [
         String(row.serial),
-        row.codeLetter,
+        // L.NO is left blank on purpose: the person handing the sheet out writes it.
+        '',
         row.chestNumbers,
         row.judgeMarks[0],
         row.judgeMarks[1],
@@ -448,7 +450,8 @@ const drawStageSlip = (doc: DocState, sheet: PrintFormSheet): void => {
     drawWrappedRow(
       doc,
       SLIP_COLUMNS,
-      [[row.codeLetter], [row.chest], nameLines, collegeLines, [''], ['']],
+      // The code number column is left blank on purpose, to be written by hand.
+      [[''], [row.chest], nameLines, collegeLines, [''], ['']],
       height,
     )
   })
