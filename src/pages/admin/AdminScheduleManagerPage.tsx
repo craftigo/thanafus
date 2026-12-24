@@ -7,8 +7,6 @@ import {
   CheckCircle2,
   Clock,
   FileText,
-  Lock,
-  MapPin,
   Pencil,
   Plus,
   Search,
@@ -16,7 +14,6 @@ import {
   Settings,
   Trash2,
   Upload,
-  Unlock,
   Users,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
@@ -25,9 +22,7 @@ import { ScheduleWizard } from './ScheduleWizard'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
   UNIT_MINUTES,
-  clockOf,
   dateLabelOf,
-  minutesOf,
   detectProgramConflicts,
   contestantsFor,
   hasEntries,
@@ -78,11 +73,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const [collegeFilter, setCollegeFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState<'all' | ProgramCategoryGroup>('all')
   const [search, setSearch] = useState('')
-
-  const [placing, setPlacing] = useState<FestProgram | null>(null)
-  const [placeStart, setPlaceStart] = useState('09:00')
-  const [placeVenue, setPlaceVenue] = useState('')
-  const [placeLock, setPlaceLock] = useState(true)
 
   const [addingOpen, setAddingOpen] = useState(false)
   const [newTitle, setNewTitle] = useState('')
@@ -231,18 +221,39 @@ export const AdminScheduleManagerPage: React.FC = () => {
     ? 'rounded-lg border border-[#0D0D0D]/15 bg-white px-3 py-2 text-sm'
     : 'rounded-lg border border-[#38BDF8]/25 bg-[#131216] px-3 py-2 text-sm'
 
-  const openPlaceModal = (program: FestProgram) => {
-    setPlacing(program)
-    setPlaceStart(program.placement?.startTime ?? settings.dayStart)
-    setPlaceVenue(program.placement?.venueId ?? gatewayVenues[0]?.id ?? '')
-    setPlaceLock(program.isLocked)
+  /**
+   * Put a program on a stage from its own dropdown: the stage and nothing else.
+   * No time is set here, so the day's running order lays the times out; a time
+   * the program already had (from the wizard or an import) is kept as it is.
+   */
+  const setProgramStage = (program: FestProgram, venueId: string) => {
+    if (!venueId) {
+      updateProgram(program.id, { placement: null, isLocked: false })
+      return
+    }
+    const startTime = program.placement?.startTime
+    moveProgram(program.id, startTime ? { venueId, startTime } : { venueId }, false)
   }
 
-  const savePlacement = () => {
-    if (!placing || !placeVenue) return
-    moveProgram(placing.id, { venueId: placeVenue, startTime: placeStart }, placeLock)
-    setPlacing(null)
-  }
+  /** The plain Stage dropdown every program carries in the list. */
+  const renderStagePicker = (program: FestProgram) => (
+    <label className="inline-flex items-center gap-1.5">
+      <span className={cn('text-[10px] font-semibold uppercase tracking-wide', muted)}>Stage</span>
+      <select
+        value={program.placement?.venueId ?? ''}
+        onChange={(event) => setProgramStage(program, event.target.value)}
+        aria-label={`Stage for ${program.title}`}
+        className={cn(field, 'py-1 text-[11px]')}
+      >
+        <option value="">Not set</option>
+        {gatewayVenues.map((venue) => (
+          <option key={venue.id} value={venue.id}>
+            {venue.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
 
   /** The day's programs as a CSV he can edit and bring back with Import. */
   const exportSchedule = () => {
@@ -571,31 +582,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
           >
             <Pencil className="h-3 w-3" /> Edit
           </button>
-          <button
-            type="button"
-            onClick={() => openPlaceModal(program)}
-            className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] font-semibold cursor-pointer hover:border-current/50"
-          >
-            <MapPin className="h-3 w-3" /> Move
-          </button>
-          {program.isLocked && (
-            <button
-              type="button"
-              onClick={() => updateProgram(program.id, { isLocked: false })}
-              className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] cursor-pointer hover:border-current/50"
-            >
-              <Unlock className="h-3 w-3" /> Unlock
-            </button>
-          )}
-          {!program.isLocked && program.placement && (
-            <button
-              type="button"
-              onClick={() => updateProgram(program.id, { isLocked: true })}
-              className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] cursor-pointer hover:border-current/50"
-            >
-              <Lock className="h-3 w-3" /> Lock
-            </button>
-          )}
+          {renderStagePicker(program)}
           <button
             type="button"
             onClick={() => deleteProgram(program.id)}
@@ -931,15 +918,7 @@ export const AdminScheduleManagerPage: React.FC = () => {
                     <p className="mt-0.5 text-[11px] text-[#F4A629]">{reason}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {!noEntries && (
-                      <button
-                        type="button"
-                        onClick={() => openPlaceModal(program)}
-                        className="rounded-lg border border-[#F4A629]/60 px-2.5 py-1 text-[11px] font-semibold text-[#F4A629] cursor-pointer"
-                      >
-                        Place it
-                      </button>
-                    )}
+                    {renderStagePicker(program)}
                     <button
                       type="button"
                       onClick={() => openEdit(program)}
@@ -970,84 +949,6 @@ export const AdminScheduleManagerPage: React.FC = () => {
           </div>
         )}
       </div>
-
-      <Modal
-        open={placing !== null}
-        onClose={() => setPlacing(null)}
-        title={placing ? `Move: ${placing.title}` : 'Move'}
-        subtitle={placing ? `${placing.collegeName} · ${placeStart}` : undefined}
-        light={light}
-        sheetOnMobile
-        footer={
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setPlacing(null)}
-              className="rounded-lg border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={savePlacement}
-              className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-bold text-[#111015] cursor-pointer"
-            >
-              Save placement
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wide">Stage</p>
-            <div className="flex flex-wrap gap-2">
-              {gatewayVenues.map((venue) => (
-                <button
-                  key={venue.id}
-                  type="button"
-                  onClick={() => setPlaceVenue(venue.id)}
-                  className={cn(
-                    'rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer',
-                    placeVenue === venue.id ? 'bg-[#38BDF8] text-[#111015]' : 'border border-current/25',
-                  )}
-                >
-                  {venue.name}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wide" htmlFor="place-start">
-              Start time
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                id="place-start"
-                type="time"
-                value={placeStart}
-                onChange={(event) => setPlaceStart(event.target.value)}
-                className={field}
-              />
-              <span className={cn('text-[11px]', muted)}>
-                ends{' '}
-                {clockOf(
-                  minutesOf(placeStart) +
-                    (placing?.durationMinutes ?? (placing?.durationSlots ?? 1) * 30),
-                )}{' '}
-                · day runs {day.dayStart ?? settings.dayStart} – {day.dayEnd ?? settings.dayEnd}
-              </span>
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-xs font-semibold">
-            <input
-              type="checkbox"
-              checked={placeLock}
-              onChange={(event) => setPlaceLock(event.target.checked)}
-            />
-            Lock this placement (keeps its stage and time when the day is re-run)
-          </label>
-        </div>
-      </Modal>
 
       <Modal
         open={addingOpen}
