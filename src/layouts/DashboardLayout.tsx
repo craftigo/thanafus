@@ -41,7 +41,6 @@ import type { DemoRole } from '@/types'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
-import { isLocalHostEnvironment } from '@/utils/hostGuard'
 import { SyncNotice } from '@/components/ui/SyncNotice'
 import { DatabaseLoadGate } from '@/components/ui/DatabaseLoadGate'
 import { RosterSyncBanner } from '@/components/ui/RosterSyncBanner'
@@ -190,7 +189,6 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const [supportOpen, setSupportOpen] = useState(false)
 
   const light = dashboardTheme === 'light'
-  const isLocal = isLocalHostEnvironment()
   const navItems = ROLE_NAV[role]
   const navGroups = groupNavItems(navItems)
   const bottomTabs = MOBILE_BOTTOM_TABS[role]
@@ -234,6 +232,10 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
 
   const filteredCmd = navItems.filter((n) => n.label.toLowerCase().includes(cmdQuery.toLowerCase()))
 
+  // Keep the workspace hidden until the role redirect above is resolved.
+  if (!authenticatedRole || (authenticatedRole !== 'super_admin' && authenticatedRole !== role) ||
+    (lockedCollegeSession && role !== 'college_leader') || (lockedParticipantId && role !== 'participant')) return null
+
   return (
     <div
       className={cn(
@@ -259,7 +261,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
             )}
           >
             {!collapsed && (
-              <Link to={isLocal ? '/' : ROLE_LABELS[role].home} className="flex items-center gap-2.5 min-w-0">
+              <Link to="/" reloadDocument className="flex items-center gap-2.5 min-w-0">
                 <ThanafusLogo size="sm" />
               </Link>
             )}
@@ -338,7 +340,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
             )}
           >
             <Link
-              to={isLocal ? '/' : '/candidate'}
+              to="/" reloadDocument
               className={cn(
                 'flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors',
                 collapsed && 'justify-center px-0',
@@ -348,7 +350,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
               )}
             >
               <Home className="w-4 h-4 shrink-0" />
-              {!collapsed && <span>{isLocal ? 'Public Website' : 'Candidate Portal'}</span>}
+              {!collapsed && <span>Public Website</span>}
             </Link>
             <button
               type="button"
