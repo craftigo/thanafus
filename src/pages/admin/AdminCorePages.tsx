@@ -1869,6 +1869,64 @@ export const AdminRegistrationsPage: React.FC = () => {
     showToast('Registration control CSV downloaded')
   }
 
+  /**
+   * The Programs tab as a file he can open in Excel or Google Sheets: how many
+   * events there are, then one row per program with its entries and how many
+   * students are behind them. A group entry brings a whole team, so the students
+   * are counted as people, never as entries. It follows the gateway pill he is on.
+   */
+  const exportProgramsCsv = () => {
+    const scope = gatewayFilter === 'all' ? 'All gateways' : gatewayFilter
+    const rows = events
+      .map((ev) => {
+        const regs = gatewayRegistrations.filter((reg) => reg.eventId === ev.id)
+        const people = new Set<string>()
+        for (const reg of regs) for (const pid of reg.participantIds ?? []) people.add(pid)
+        return {
+          code: ev.code,
+          title: ev.title,
+          category: ev.ageCategories.map((each) => each.replace('_', ' ')).join(' / ') || ev.category,
+          type: ev.participationType === 'group' ? 'Group' : 'Individual',
+          stage: ev.stageType === 'stage' ? 'Stage' : 'Off-stage',
+          entries: regs.length,
+          students: people.size,
+        }
+      })
+      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
+    const studentsInScope = new Set<string>()
+    for (const reg of gatewayRegistrations) for (const pid of reg.participantIds ?? []) studentsInScope.add(pid)
+
+    const cell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`
+    const lines = [
+      ['Scope', scope],
+      ['Events', rows.length],
+      ['Entries', gatewayRegistrations.length],
+      ['Students', studentsInScope.size],
+      [],
+      ['Code', 'Program', 'Category', 'Type', 'Stage', 'Entries', 'Students'],
+      ...rows.map((row) => [
+        row.code,
+        row.title,
+        row.category,
+        row.type,
+        row.stage,
+        row.entries,
+        row.students,
+      ]),
+    ].map((line) => line.map(cell).join(','))
+    // The BOM keeps Excel from mangling the dash in titles like "Hifz — 10 Juz".
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `thanafus-programs-${gatewayFilter === 'all' ? 'all-gateways' : gatewayShort(gatewayFilter).toLowerCase().replace(/\s+/g, '-')}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    showToast(`Programs CSV downloaded for ${scope}`)
+  }
+
   const exportCollegeWisePdf = () => {
     const scope =
       gatewayFilter === 'all' ? 'All gateways' : gatewayFilter
@@ -2234,6 +2292,16 @@ export const AdminRegistrationsPage: React.FC = () => {
             )}
           />
         </div>
+        {registrationsTab === 'programs' ? (
+          <button
+            type="button"
+            onClick={exportProgramsCsv}
+            aria-label={`Export the programs on ${gatewayFilter === 'all' ? 'all gateways' : gatewayShort(gatewayFilter)} with their entries and students`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F4A629]/45 bg-[#F4A629]/10 px-3.5 py-2.5 text-xs font-bold text-[#F4A629] cursor-pointer hover:bg-[#F4A629]/20"
+          >
+            <Download className="h-3.5 w-3.5" /> Export
+          </button>
+        ) : null}
       </div>
 
       {registrationsTab === 'programs' ? (
