@@ -23,7 +23,7 @@ const LAYOUT = {
   colonLeft: 72.9,
   valueLeft: 74.0,
   valueWidth: 24.4,
-  rows: [57.9, 64.5, 70.8, 77.8, 84.2],
+  rows: [57.5, 64.0, 70.6, 76.6, 87.0],
 }
 
 const LABELS = ['Participant', 'Category', 'Chest Number', 'College', 'Item']
@@ -35,8 +35,10 @@ export interface IdCardValues {
   category: string
   /** Chest Number — the code letter the college assigned, e.g. HFZ001. */
   codeLetter: string
-  /** College — the short name, not the full name. */
+  /** College — the short name, with the full name beside it. */
   college: string
+  /** The college's full name, printed after the short one. */
+  collegeFull: string
   /** Item — every item the student is entered in, on one line. */
   items: string
   /** True when any of the five fields had nothing to print. */
@@ -116,13 +118,14 @@ export function buildIdCardValues(
     category,
     codeLetter,
     college: college?.shortName ?? '',
+    collegeFull: college?.name ?? '',
     items: entered.join(', '),
     missing: [],
   }
   if (!values.name) values.missing.push('Participant')
   if (!values.category) values.missing.push('Category')
   if (!values.codeLetter) values.missing.push('Chest Number')
-  if (!values.college) values.missing.push('College')
+  if (!values.college && !values.collegeFull) values.missing.push('College')
   if (!values.items) values.missing.push('Item')
   return values
 }
@@ -165,21 +168,40 @@ export const ParticipantIdCard: React.FC<CardProps> = ({ values, photo, widthMm 
           </div>
         </React.Fragment>
       ))}
-      {rows.map((value, i) => (
-        <div
-          key={i}
-          className={`idcard-value${i === 4 ? ' idcard-value-item' : ''}${
-            value && value.length > 46 ? ' idcard-value-long' : ''
-          }${value && value.length > 90 ? ' idcard-value-tiny' : ''}`}
-          style={{
-            left: `${LAYOUT.valueLeft}%`,
-            top: `${LAYOUT.rows[i]}%`,
-            width: `${LAYOUT.valueWidth}%`,
-          }}
-        >
-          {value || ''}
-        </div>
-      ))}
+      {rows.map((value, i) => {
+        if (i === 3) {
+          return (
+            <div
+              key={i}
+              className="idcard-value idcard-value-college"
+              style={{
+                left: `${LAYOUT.valueLeft}%`,
+                top: `${LAYOUT.rows[i]}%`,
+                width: `${LAYOUT.valueWidth}%`,
+              }}
+            >
+              {values.college && <span className="idcard-college-short">{values.college}</span>}
+              {values.college && values.collegeFull && <span className="idcard-college-dot"> · </span>}
+              {values.collegeFull && <span className="idcard-college-full">{values.collegeFull}</span>}
+            </div>
+          )
+        }
+        return (
+          <div
+            key={i}
+            className={`idcard-value${i === 4 ? ' idcard-value-item' : ''}${
+              value && value.length > 46 ? ' idcard-value-long' : ''
+            }${value && value.length > 90 ? ' idcard-value-tiny' : ''}`}
+            style={{
+              left: `${LAYOUT.valueLeft}%`,
+              top: `${LAYOUT.rows[i]}%`,
+              width: `${LAYOUT.valueWidth}%`,
+            }}
+          >
+            {value || ''}
+          </div>
+        )
+      })}
     </div>
   )
 }

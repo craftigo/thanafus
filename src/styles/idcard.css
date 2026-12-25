@@ -78,6 +78,27 @@
   white-space: normal;
 }
 
+.idcard-value-college {
+  transform: none;
+  margin-top: -1.2mm;
+  line-height: 1.1;
+}
+
+.idcard-college-short {
+  font-size: 1.9mm;
+  font-weight: 600;
+}
+
+.idcard-college-dot {
+  font-size: 1.6mm;
+  opacity: 0.7;
+}
+
+.idcard-college-full {
+  font-size: 1.25mm;
+  font-weight: 500;
+}
+
 .idcard-value-long {
   font-size: 1.7mm;
   line-height: 1.05;
@@ -88,12 +109,12 @@
 .idcard-value-item {
   transform: none;
   margin-top: -1.6mm;
-  max-height: 9mm;
+  max-height: 7.6mm;
   overflow: hidden;
 }
 
 .idcard-value-tiny {
-  font-size: 1.45mm;
+  font-size: 1.35mm;
   line-height: 1.03;
 }
 
