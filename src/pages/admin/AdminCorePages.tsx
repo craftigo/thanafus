@@ -2801,7 +2801,12 @@ export const AdminRegistrationsPage: React.FC = () => {
             <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
-                onClick={() => setPrintOpen(true)}
+                onClick={() => {
+                  // The pack follows the tab he is on: on Gateway 1's tab it opens on
+                  // Gateway 1, on All gateways it opens on all three.
+                  setPrintGateway(gatewayFilter)
+                  setPrintOpen(true)
+                }}
                 className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#F4A629]/45 px-4 py-2.5 text-xs font-bold text-[#F4A629] transition hover:bg-[#F4A629]/10 cursor-pointer"
               >
                 <FileDown className="h-3.5 w-3.5" /> Print forms
