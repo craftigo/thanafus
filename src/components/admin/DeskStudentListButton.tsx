@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { FileDown, Loader2 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { cn } from '@/utils/cn'
+import { collegeGateway } from '@/utils/gateways'
 import { buildDeskGroups } from '@/utils/deskExport'
 import { buildDeskStudentsPdf, deskStudentListFileName, downloadDeskStudentsPdf } from '@/utils/deskStudentsPdf'
 
@@ -17,11 +18,13 @@ import { buildDeskStudentsPdf, deskStudentListFileName, downloadDeskStudentsPdf 
 export const DeskStudentListButton: React.FC<{
   /** Narrow the list, e.g. to one college's roster. Omit for every student. */
   participantIds?: string[]
+  /** Print only this gateway's colleges. Omit for every gateway. */
+  gateway?: string
   scope: string
   label?: string
   className?: string
   light?: boolean
-}> = ({ participantIds, scope, label = 'Student list PDF', className, light = false }) => {
+}> = ({ participantIds, gateway, scope, label = 'Student list PDF', className, light = false }) => {
   const participants = useFestStore((s) => s.participants)
   const registrations = useFestStore((s) => s.registrations)
   const events = useFestStore((s) => s.events)
@@ -30,9 +33,14 @@ export const DeskStudentListButton: React.FC<{
   const [busy, setBusy] = useState(false)
 
   const groups = useMemo(() => {
-    const scoped = participantIds
-      ? participants.filter((person) => participantIds.includes(person.id))
-      : participants
+    const inGateway = (collegeId: string) => {
+      if (!gateway) return true
+      const college = colleges.find((one) => one.id === collegeId)
+      return Boolean(college) && collegeGateway(college) === gateway
+    }
+    const scoped = participants
+      .filter((person) => inGateway(person.collegeId))
+      .filter((person) => (participantIds ? participantIds.includes(person.id) : true))
     const scopedIds = new Set(scoped.map((person) => person.id))
     const scopedRegistrations = participantIds
       ? registrations.filter((registration) =>
@@ -40,7 +48,7 @@ export const DeskStudentListButton: React.FC<{
         )
       : registrations
     return buildDeskGroups(scoped, scopedRegistrations, events, colleges)
-  }, [participants, registrations, events, colleges, participantIds])
+  }, [participants, registrations, events, colleges, participantIds, gateway])
   const students = groups.reduce((total, group) => total + group.students.length, 0)
 
   const download = async () => {
