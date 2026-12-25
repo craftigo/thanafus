@@ -44,6 +44,13 @@ const PHOTO_BUDGET_MS = 40000
 /** Cards put on the page per frame while the sheet is being filled. */
 const CARDS_PER_TICK = 10
 
+/**
+ * The print header is the page title, and the app's title still carries the old
+ * "Phase 01 Demo" wording. The sheet prints under the fest's own name and the gateway
+ * it came from instead; the title is put back as soon as the dialog closes.
+ */
+const FEST_PRINT_TITLE = 'THANAFUS 7.0 — Jamia Darussalam Inter Collegiate Arts Fest 2026-27'
+
 async function mapWithLimit<T>(
   items: T[],
   limit: number,
@@ -171,15 +178,21 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
     return out.filter(Boolean)
   }
 
+  const titleBefore = useRef<string>('')
+
   const print = async (list: Participant[]) => {
     if (list.length === 0 || busy) return
     setBusy(true)
+    titleBefore.current = document.title
+    document.title = `${FEST_PRINT_TITLE} · ${scopeLabel}`
     try {
       printCards.current = await withPhotos(list)
       setProgress(null)
       setMountedCards(0)
       setReady(false)
       setPrinting(true)
+    } catch {
+      document.title = titleBefore.current
     } finally {
       setBusy(false)
     }
@@ -224,6 +237,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
     const after = () => {
       setPrinting(false)
       setReady(false)
+      if (titleBefore.current) document.title = titleBefore.current
     }
     window.addEventListener('afterprint', after)
     void run()
@@ -301,6 +315,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
             onClick={() => {
               setPrinting(false)
               setReady(false)
+              if (titleBefore.current) document.title = titleBefore.current
             }}
             className="rounded-lg border border-current/25 px-3 py-1.5 text-xs cursor-pointer"
           >
