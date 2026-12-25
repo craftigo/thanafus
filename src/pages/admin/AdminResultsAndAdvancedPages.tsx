@@ -8,6 +8,7 @@ import { buildTablePdf, downloadBlob } from '@/utils/schedulePdf'
 import { codeLabel } from '@/utils/participantCodes'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
+import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
 
@@ -30,6 +31,12 @@ export const AdminResultsPage: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'scored' | 'published' | 'unpublished'>('all')
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
   const [inspectEventId, setInspectEventId] = useState<string | null>(null)
+  // The score the admin asked to delete, held until the question is answered.
+  const [pendingScoreDelete, setPendingScoreDelete] = useState<{
+    id: string
+    what: string
+    detail: string
+  } | null>(null)
 
   const resolveScoreGw = (s: (typeof scores)[number]) =>
     s.gateway || colleges.find((c) => c.id === s.collegeId)?.district || 'Gateway 1 · Azhiyur'
@@ -232,11 +239,25 @@ export const AdminResultsPage: React.FC = () => {
                         </span>
                         <button
                           type="button"
-                          onClick={() => deleteScoreEntry(sc.id)}
-                          className="rounded-lg bg-rose-500/20 text-rose-400 p-1.5 cursor-pointer"
-                          aria-label="Delete score"
+                          onClick={() =>
+                            setPendingScoreDelete({
+                              id: sc.id,
+                              what: `${inspectEvent.code} ${inspectEvent.title} - ${
+                                names || reg?.teamName || 'entry with no student on the roster'
+                              } - judge ${judge?.name || sc.judgeId}`,
+                              detail: `Only this judge's score for this entry is removed${
+                                sc.totalScore ? ` (${sc.totalScore} marks` : ''
+                              }${sc.totalScore ? (sc.pointsAwarded ? `, ${sc.pointsAwarded} pts)` : ')') : ''}. The entry and its students stay, and the college's points are recalculated.${
+                                sc.status === 'locked' || sc.status === 'published' || inspectEvent.resultsPublished
+                                  ? ' These results are locked or published, so the standings change with this.'
+                                  : ''
+                              }`,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-rose-500/20 px-2.5 py-1.5 text-[11px] font-bold text-rose-300 transition hover:bg-rose-500/30 cursor-pointer"
+                          aria-label={`Delete score for ${names || reg?.teamName || 'this entry'}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" /> Delete score
                         </button>
                       </div>
                     </div>
@@ -317,6 +338,20 @@ export const AdminResultsPage: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      <ConfirmDelete
+        open={Boolean(pendingScoreDelete)}
+        title="Delete this score?"
+        what={pendingScoreDelete ? `Score: ${pendingScoreDelete.what}` : ''}
+        detail={pendingScoreDelete?.detail}
+        confirmLabel="Delete score"
+        light={light}
+        onCancel={() => setPendingScoreDelete(null)}
+        onConfirm={() => {
+          if (pendingScoreDelete) deleteScoreEntry(pendingScoreDelete.id)
+          setPendingScoreDelete(null)
+        }}
+      />
     </div>
   )
 }
