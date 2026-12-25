@@ -5,7 +5,7 @@ import { ArrowLeft, CheckCircle2, MessageSquare, Phone, RotateCcw, Save, Search,
 import { useFestStore } from '@/store/useFestStore'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
-import { codeLabel } from '@/utils/participantCodes'
+import { codeLabel, codeText, printedChestNumber } from '@/utils/participantCodes'
 
 type GradeVal = '' | 'A' | 'B' | 'C'
 
@@ -392,7 +392,7 @@ const JudgeCommandCenter: React.FC = () => {
                 <tr>
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">Code Letter</th>
-                  <th className="px-4 py-3">CDIC Number</th>
+                  <th className="px-4 py-3">HFZ Code</th>
                   <th className="px-4 py-3">Grade</th>
                   <th className="px-4 py-3">Position / Place</th>
                   <th className="px-4 py-3 text-right">Calculated Score</th>
@@ -405,14 +405,21 @@ const JudgeCommandCenter: React.FC = () => {
                   const pos =
                     posDraft[entry.id] ?? (existing?.position ? (String(existing.position) as '1' | '2' | '3') : '')
                   const calc = calcPoints(grade, pos)
-                  const cdicNumbers = entry.participantIds
-                    .map((pid) => participants.find((p) => p.id === pid)?.chestNumber)
-                    .filter(Boolean)
-                    .join(', ')
+                  // The judges work from the code letter now (HFZ113), the number the ID
+                  // card and the printed forms carry, so the CDIC number column shows
+                  // that. The college's own chest number stays underneath in small type
+                  // so a roster can still be matched, with the old "TH " prefix dropped
+                  // the way the printed forms drop it.
+                  const roster = entry.participantIds
+                    .map((pid) => participants.find((p) => p.id === pid))
+                    .filter((person): person is NonNullable<typeof person> => Boolean(person))
+                  const codes = roster.map((person) => codeText(person.codeLetter)).filter(Boolean)
+                  const chests = roster.map((person) => printedChestNumber(person.chestNumber)).filter(Boolean)
                   const rawCode = (entry.codeLetter || '').trim()
                   const isCdicInCode = /^HFZ\d+$/i.test(rawCode)
                   const assignedCodeLetter = rawCode && !isCdicInCode ? rawCode : ''
-                  const displayCdic = cdicNumbers || (isCdicInCode ? rawCode : '')
+                  const displayCode = codes.join(', ') || (isCdicInCode ? rawCode : '')
+                  const displayChest = chests.join(', ')
 
                   return (
                     <tr key={entry.id} className="hover:bg-white/[0.03] transition">
@@ -430,8 +437,11 @@ const JudgeCommandCenter: React.FC = () => {
                       </td>
                       <td className="px-4 py-3">
                         <span className="px-2.5 py-0.5 rounded bg-[#F5A623]/15 border border-[#F5A623]/30 text-[#F5A623] font-mono font-bold text-[11px]">
-                          {displayCdic || '—'}
+                          {displayCode || '—'}
                         </span>
+                        {displayChest && displayChest !== displayCode ? (
+                          <span className="mt-1 block font-mono text-[10px] text-slate-500">{displayChest}</span>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3">
                         <CustomSelect
