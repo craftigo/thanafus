@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Download, Eye, Lock, Pencil, RotateCcw, Save, ScanLine, ShieldAlert, Trash2, Unlock } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
+import { IdCardExport } from '@/components/admin/IdCardExport'
 
 const GRADE_PTS: Record<string, number> = { '': 0, A: 5, B: 3, C: 1 }
 
@@ -601,107 +602,95 @@ export const AdminIdCardDesignerPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const participants = useFestStore((s) => s.participants)
   const colleges = useFestStore((s) => s.colleges)
-  const deleteParticipant = useFestStore((s) => s.deleteParticipant)
-  const showToast = useFestStore((s) => s.showToast)
+  const registrations = useFestStore((s) => s.registrations)
+  const events = useFestStore((s) => s.events)
 
-  const [selectedId, setSelectedId] = useState(participants[0]?.id ?? 'part-1')
-  const [side, setSide] = useState<'front' | 'back'>('front')
-  const [accent, setAccent] = useState('#38BDF8')
-  const [nameY, setNameY] = useState(56)
+  const [scope, setScope] = useState<'all' | 'gateway' | 'college'>('gateway')
+  const [collegeId, setCollegeId] = useState('')
+  const [gateway, setGateway] = useState('')
 
-  const person = participants.find((p) => p.id === selectedId) ?? participants[0]
-  const col = colleges.find((c) => c.id === person?.collegeId)
+  const gateways = useMemo(() => {
+    const seen = new Set<string>()
+    for (const c of colleges) if (c.district) seen.add(c.district)
+    return [...seen].sort()
+  }, [colleges])
+
+  const gatewayNow = gateway || gateways[0] || ''
+
+  const scoped = useMemo(() => {
+    if (scope === 'college') return participants.filter((p) => p.collegeId === collegeId)
+    if (scope === 'gateway') {
+      const inGateway = new Set(colleges.filter((c) => c.district === gatewayNow).map((c) => c.id))
+      return participants.filter((p) => inGateway.has(p.collegeId))
+    }
+    return participants
+  }, [scope, participants, collegeId, colleges, gatewayNow])
+
+  const scopeLabel =
+    scope === 'college'
+      ? colleges.find((c) => c.id === collegeId)?.shortName ?? 'this college'
+      : scope === 'gateway'
+        ? gatewayNow || 'this gateway'
+        : 'the whole fest'
+
+  const withPhotoCount = scoped.filter((p) => Boolean(p.photoUrl)).length
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-heading text-2xl font-bold">Digital ID Card Designer</h1>
-        <p className="text-xs opacity-70 mt-1">Customize badge layout, preview front/back, and simulate bulk export.</p>
+        <h1 className="font-heading text-2xl font-bold">ID Cards</h1>
+        <p className="text-xs opacity-70 mt-1">
+          The official Gateway card, front and back, filled from the roster. Print a single card or export a whole
+          college as A3 sheets of front-and-back pairs.
+        </p>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className={cn('lg:col-span-5 rounded-2xl border p-5 space-y-4', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
-          <div>
-            <label className="text-xs opacity-70 block mb-1">
-              Preview Participant ({participants.length} in the roster)
-            </label>
-            <div className="flex items-center gap-2">
-              <select
-                value={person?.id ?? ''}
-                onChange={(e) => setSelectedId(e.target.value)}
-                className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm"
-              >
-                {participants.length === 0 && <option value="">No participants yet</option>}
-                {participants.map((p) => (
-                  <option key={p.id} value={p.id} className="text-black">{p.chestNumber} — {p.fullName}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!person) return
-                  deleteParticipant(person.id)
-                  showToast(`${person.fullName} removed from the roster`)
-                }}
-                disabled={!person}
-                className="shrink-0 rounded-xl border border-red-500/40 px-3 py-2 text-xs text-red-400 cursor-pointer disabled:opacity-40"
-              >
-                Remove
-              </button>
-            </div>
-            <p className="mt-1 text-[11px] opacity-60">
-              The list is the live roster. Removing a participant here takes them out of it.
-            </p>
-          </div>
-          <div>
-            <label className="text-xs opacity-70 block mb-1">Name Vertical Position ({nameY}%)</label>
-            <input type="range" min={35} max={75} value={nameY} onChange={(e) => setNameY(Number(e.target.value))} className="w-full accent-[#38BDF8]" />
-          </div>
-          <div className="flex gap-2">
-            {['#38BDF8', '#FF4D2E', '#3E8E6E'].map((c) => (
-              <button key={c} type="button" onClick={() => setAccent(c)} className="w-7 h-7 rounded-full border border-white/30 cursor-pointer" style={{ backgroundColor: c }} aria-label={`Color ${c}`} />
-            ))}
-          </div>
-          <div className="flex gap-2 pt-2">
-            <button type="button" onClick={() => setSide(side === 'front' ? 'back' : 'front')} className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer">
-              Flip to {side === 'front' ? 'Back' : 'Front'}
-            </button>
-            <button type="button" onClick={() => showToast('Simulated bulk ID card PDF pack generated for 50 colleges')} className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer">
-              Bulk Export (Simulated)
-            </button>
-          </div>
-        </div>
 
-        <div className="lg:col-span-7 flex justify-center">
-          <div className="w-80 h-[470px] rounded-3xl bg-[#131216] text-[#F5F2EA] border-2 p-6 relative overflow-hidden shadow-2xl flex flex-col justify-between" style={{ borderColor: accent }}>
-            {side === 'front' ? (
-              <>
-                <div className="flex items-center justify-between">
-                  <span className="font-display font-bold tracking-widest text-sm" style={{ color: accent }}>THANAFUS 2026</span>
-                  <span className="text-[10px] uppercase opacity-70">ARTIST PASS</span>
-                </div>
-                <div className="w-24 h-24 rounded-2xl mx-auto flex items-center justify-center font-display text-2xl font-bold bg-[#1F1F1D]" style={{ color: accent }}>
-                  {person?.avatarSeed}
-                </div>
-                <div style={{ marginTop: `${(nameY - 56) * 2}px` }} className="text-center space-y-1">
-                  <p className="font-heading text-xl font-bold">{person?.fullName}</p>
-                  <p className="text-xs opacity-75">{col?.shortName}</p>
-                  <p className="font-mono text-sm font-bold pt-1" style={{ color: accent }}>{person?.chestNumber}</p>
-                </div>
-                <div className="rounded-xl bg-white text-[#111015] p-2.5 text-center text-[10px] font-mono">
-                  [ QR CODE PLACEHOLDER: {person?.chestNumber} ]
-                </div>
-              </>
-            ) : (
-              <div className="my-auto text-center space-y-4">
-                <p className="font-heading font-bold text-lg" style={{ color: accent }}>Festival Pass Guidelines</p>
-                <p className="text-xs opacity-75 leading-relaxed">
-                  Present this digital badge at Green Room QR desks 30 minutes prior to stage call. Non-transferable.
-                </p>
-                <p className="text-[11px] font-mono opacity-60">Verification: {person?.chestNumber}-DEMO</p>
-              </div>
-            )}
-          </div>
+      <div className={cn('rounded-2xl border p-5 flex flex-wrap items-end gap-3', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+        <div>
+          <label className="text-xs opacity-70 block mb-1">Scope</label>
+          <select
+            value={scope}
+            onChange={(e) => setScope(e.target.value as 'all' | 'gateway' | 'college')}
+            className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs"
+          >
+            <option value="gateway" className="text-black">A whole gateway</option>
+            <option value="college" className="text-black">One college</option>
+            <option value="all" className="text-black">Everyone</option>
+          </select>
         </div>
+        {scope === 'gateway' && (
+          <div>
+            <label className="text-xs opacity-70 block mb-1">Gateway</label>
+            <select value={gatewayNow} onChange={(e) => setGateway(e.target.value)} className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs">
+              {gateways.map((g) => <option key={g} value={g} className="text-black">{g}</option>)}
+            </select>
+          </div>
+        )}
+        {scope === 'college' && (
+          <div>
+            <label className="text-xs opacity-70 block mb-1">College</label>
+            <select value={collegeId} onChange={(e) => setCollegeId(e.target.value)} className="rounded-xl border border-current/20 bg-transparent px-3 py-2 text-xs">
+              <option value="" className="text-black">Pick a college</option>
+              {[...colleges].sort((a, b) => a.shortName.localeCompare(b.shortName)).map((c) => (
+                <option key={c.id} value={c.id} className="text-black">{c.shortName}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        <p className="text-xs opacity-70">
+          {scoped.length} student{scoped.length === 1 ? '' : 's'} in {scopeLabel}
+          {withPhotoCount > 0 ? ` · ${withPhotoCount} with a photo in the roster record` : ''}
+        </p>
+      </div>
+
+      <div className={cn('rounded-2xl border p-5', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+        <IdCardExport
+          scopeLabel={scopeLabel}
+          students={scoped}
+          colleges={colleges}
+          registrations={registrations}
+          events={events}
+        />
       </div>
     </div>
   )

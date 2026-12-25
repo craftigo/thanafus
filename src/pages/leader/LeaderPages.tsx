@@ -48,6 +48,7 @@ import { PhotoCropper } from '@/components/ui/PhotoCropper'
 import { AGE_CATEGORY_LABELS, ageRangeSummary, categoryFromDob } from '@/config/ageCategories'
 import { collegeGateway, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
+import { IdCardExport } from '@/components/admin/IdCardExport'
 import { codeLabel } from '@/utils/participantCodes'
 import type { AgeCategory, College, Registration } from '@/types'
 
@@ -2573,6 +2574,43 @@ export const LeaderCertificatesPage: React.FC = () => {
             </button>
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The college's whole set of Gateway ID cards in one go: one click loads every
+ * student's photo, lays the cards out front and back, and prints A3 sheets.
+ */
+export const LeaderIdCardsPage: React.FC = () => {
+  const { light } = useOutletContext<{ light: boolean }>()
+  const participants = useFestStore((s) => s.participants)
+  const colleges = useFestStore((s) => s.colleges)
+  const registrations = useFestStore((s) => s.registrations)
+  const events = useFestStore((s) => s.events)
+  const currentCollegeId = useFestStore((s) => s.currentCollegeId)
+  const college = colleges.find((c) => c.id === currentCollegeId)
+
+  const myRoster = participants.filter((p) => p.collegeId === currentCollegeId)
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-heading text-2xl font-bold">ID Cards</h1>
+        <p className="text-xs opacity-70 mt-1">
+          {college?.name ?? 'Your college'} · {myRoster.length} student{myRoster.length === 1 ? '' : 's'}. Export the whole
+          college as A3 sheets of front-and-back cards, or print one at a time.
+        </p>
+      </div>
+      <div className={cn('rounded-2xl border p-5', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')}>
+        <IdCardExport
+          scopeLabel={college?.shortName ?? 'your college'}
+          students={myRoster}
+          colleges={colleges}
+          registrations={registrations}
+          events={events}
+        />
       </div>
     </div>
   )
