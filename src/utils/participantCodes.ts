@@ -276,3 +276,19 @@ export const printedChestNumber = (chestNumber?: string): string => {
   const legacy = /^TH\s*(\d+)$/i.exec(value)
   return legacy ? legacy[1] : value
 }
+
+/**
+ * What the CHEST NUMBER column of the printed forms carries.
+ *
+ * The desk asked for the code letter we assigned (HFZ001 and so on) on the paper,
+ * while the database keeps each college's own chest number untouched: this is a
+ * print-only swap. A student with no code letter still prints their chest number,
+ * so no row is ever left without an identity.
+ */
+export const printedChestFor = (person?: {
+  chestNumber?: string
+  codeLetter?: string
+}): string => {
+  const code = codeText(person?.codeLetter)
+  return code || printedChestNumber(person?.chestNumber)
+}

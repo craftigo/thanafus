@@ -63,7 +63,7 @@ import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
 import { defaultVenueFor, venueOptions } from '@/lib/scheduleEngine'
-import { printedChestNumber } from '@/utils/participantCodes'
+import { printedChestFor } from '@/utils/participantCodes'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 
 type EntryPerson = { id: string; fullName: string; chestNumber: string }
@@ -2052,10 +2052,18 @@ export const AdminRegistrationsPage: React.FC = () => {
             // An entry left over from before a wipe can point at students who are no
             // longer on any roster. It has nobody to print, so it must not take a
             // numbered line on the sheet and push every real contestant down one.
-            return reg.participantIds.some(
+            const onRoster = reg.participantIds.some(
               (pid) => participants.some((person) => person.id === pid) ||
                 Boolean(reg.participants?.find((carried) => carried.id === pid && carried.fullName)),
             )
+            if (!onRoster) return false
+            // A row with no name, no chest number and no code letter prints an empty
+            // line a judge cannot use. It must not take a numbered line either.
+            const named = reg.participantIds.some((pid) => {
+              const person = participants.find((candidate) => candidate.id === pid)
+              return Boolean(person && (person.fullName || person.chestNumber || person.codeLetter))
+            })
+            return named || Boolean(codeText(reg.codeLetter))
           })
           .slice()
           .sort((a, b) => codeText(a.codeLetter).localeCompare(codeText(b.codeLetter), undefined, { numeric: true }))
@@ -2072,8 +2080,9 @@ export const AdminRegistrationsPage: React.FC = () => {
           const withGrade = eventScores.find((score) => score.grade)
           const withPosition = eventScores.find((score) => score.position)
           const points = Math.max(0, ...eventScores.map((score) => Number(score.pointsAwarded) || 0))
+          // The paper carries the assigned code letter; the roster keeps the chest number.
           const chestNumbers = reg.participantIds
-            .map((pid) => printedChestNumber(participants.find((p) => p.id === pid)?.chestNumber))
+            .map((pid) => printedChestFor(participants.find((p) => p.id === pid)))
             .filter(Boolean)
             .join(', ')
           return {
@@ -2092,11 +2101,14 @@ export const AdminRegistrationsPage: React.FC = () => {
           const college = colleges.find((c) => c.id === reg.collegeId)
           const people = reg.participantIds
             .map((pid) => participants.find((p) => p.id === pid))
-            .filter(Boolean)
+            .filter(
+              (person): person is NonNullable<typeof person> =>
+                Boolean(person && (person.fullName || person.chestNumber || person.codeLetter)),
+            )
           if (people.length === 0) return []
           return people.map((person) => ({
             codeLetter: codeText(reg.codeLetter),
-            chest: printedChestNumber(person!.chestNumber),
+            chest: printedChestFor(person!),
             name: person!.fullName,
             college: college?.name ?? '',
           }))
