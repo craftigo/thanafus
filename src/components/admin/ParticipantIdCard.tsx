@@ -13,7 +13,7 @@ import type { College, EventItem, Participant, Registration } from '@/types'
  * values and lose the labels.
  */
 
-const SHEET_SRC = '/idcard/card-sheet.png'
+const SHEET_SRC = '/idcard/card-sheet-print.jpg'
 
 /** Positions as a share of the whole sheet (2048 x 1196 artwork). */
 const LAYOUT = {

@@ -126,7 +126,8 @@
 .idcard-sheet {
   display: grid;
   grid-template-columns: repeat(2, min-content);
-  gap: 8mm 12mm;
+  /* No gap: cards butt together so one straight cut separates two of them. */
+  gap: 0;
   justify-content: start;
   align-content: start;
   padding: 0;
@@ -146,7 +147,8 @@
 @media print {
   @page {
     size: A3 portrait;
-    margin: 10mm;
+    /* Just the printer's unprintable edge, so the cards sit at the top and the sides. */
+    margin: 3mm;
   }
 
   body {
@@ -165,6 +167,8 @@
   .idcard-sheet {
     break-after: page;
     page-break-after: always;
+    margin: 0;
+    padding: 0;
   }
 
   .idcard-sheet:last-child {
