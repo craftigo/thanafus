@@ -71,6 +71,7 @@ const LeaderRegisterEventPage = lazy(() => import('@/pages/leader/LeaderPages').
 const LeaderEntriesPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderEntriesPage })))
 const LeaderAppealsPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderAppealsPage })))
 const LeaderCertificatesPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderCertificatesPage })))
+const LeaderIdCardsPage = lazy(() => import('@/pages/leader/LeaderPages').then((m) => ({ default: m.LeaderIdCardsPage })))
 
 // Judge pages
 const JudgeDashboardPage = lazy(() => import('@/pages/judge/JudgePages').then((m) => ({ default: m.JudgeDashboardPage })))
@@ -208,6 +209,7 @@ export function App() {
             <Route path="entries" element={<LeaderEntriesPage />} />
             <Route path="appeals" element={<LeaderAppealsPage />} />
             <Route path="certificates" element={<LeaderCertificatesPage />} />
+            <Route path="id-cards" element={<LeaderIdCardsPage />} />
           </Route>
 
           {/* Judge Panel */}

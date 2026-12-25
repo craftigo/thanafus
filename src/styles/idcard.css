@@ -1,0 +1,123 @@
+/* The printed ID card: the official artwork with the five fields laid over the back. */
+
+.idcard {
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  color: #14141a;
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.idcard-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.idcard-photo {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 12% / 10%;
+  background: #111111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.idcard-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.idcard-nophoto {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 1.9mm;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+
+.idcard-value {
+  position: absolute;
+  transform: translateY(-50%);
+  font-size: 2.55mm;
+  line-height: 1.1;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.idcard-value-long {
+  font-size: 2mm;
+  line-height: 1.05;
+}
+
+/* The Item line lists every entry, so it starts on its printed row and grows downward
+   instead of pushing up into the College line above it. */
+.idcard-value-item {
+  transform: none;
+  margin-top: -1.6mm;
+  max-height: 11mm;
+  overflow: hidden;
+}
+
+.idcard-value-tiny {
+  font-size: 1.9mm;
+  line-height: 1.05;
+}
+
+/* A4 sheets: one student per pair, front on the left and back on the right. */
+.idcard-sheets {
+  display: block;
+}
+
+.idcard-sheet {
+  display: grid;
+  grid-template-columns: repeat(2, min-content);
+  gap: 6mm 10mm;
+  justify-content: start;
+  align-content: start;
+  padding: 0;
+}
+
+.idcard-pair {
+  display: flex;
+  gap: 4mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  @page {
+    size: A3 portrait;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  /* Only the sheets reach the paper: the app chrome is hidden while printing. */
+  #root {
+    display: none !important;
+  }
+
+  .idcard-print-portal {
+    display: block !important;
+  }
+
+  .idcard-sheet {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .idcard-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

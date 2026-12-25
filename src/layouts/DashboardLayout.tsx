@@ -86,7 +86,8 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
     { label: 'Register', to: '/leader/register', icon: ClipboardList, section: 'Contingent' },
     { label: 'Entries', to: '/leader/entries', icon: FileText, section: 'Contingent' },
     { label: 'Appeals', to: '/leader/appeals', icon: Scale, section: 'Support' },
-    { label: 'ID & Certs', to: '/leader/certificates', icon: CreditCard, section: 'Support' },
+    { label: 'ID Cards', to: '/leader/id-cards', icon: CreditCard, section: 'Support' },
+    { label: 'Certificates', to: '/leader/certificates', icon: Award, section: 'Support' },
   ],
   judge: [
     { label: 'Events', to: '/judge', icon: LayoutDashboard },
