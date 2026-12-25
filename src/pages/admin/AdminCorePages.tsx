@@ -54,6 +54,7 @@ import type { College, EventItem, EventSection, Participant, Registration } from
 import { SECTION_LABELS, SECTIONS, eventSection } from '@/utils/eventSection'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { DeskStudentListButton } from '@/components/admin/DeskStudentListButton'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { StatusBadge } from '@/components/ui/StatusBadge'
@@ -2191,6 +2192,7 @@ export const AdminRegistrationsPage: React.FC = () => {
               </p>
             </div>
           </div>
+          <DeskStudentListButton scope="All gateways" className="px-4 py-2.5 text-xs" />
           <button
             type="button"
             onClick={() => void handleSyncRegistrations()}

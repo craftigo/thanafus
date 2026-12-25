@@ -9,6 +9,7 @@ import {
   studentInitials,
 } from '@/components/leader/StudentProfilePanel'
 import { buildStudentsPdf } from '@/utils/studentsPdf'
+import { DeskStudentListButton } from '@/components/admin/DeskStudentListButton'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { EditEntryModal } from '@/components/leader/EditEntryModal'
 import { Link, useOutletContext } from 'react-router-dom'
@@ -1319,6 +1320,13 @@ export const LeaderStudentsPage: React.FC = () => {
             {college?.name ?? 'Your college'} — tap a student to see their details and every program they are entered in.
           </p>
         </div>
+        {roster.length > 0 && (
+          <DeskStudentListButton
+            participantIds={roster.map((person) => person.id)}
+            scope={college?.name ?? 'My college'}
+            className="px-4 py-2.5 text-xs"
+          />
+        )}
         {roster.length > 0 && (
           <button
             type="button"
