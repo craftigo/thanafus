@@ -1566,6 +1566,9 @@ export const AdminRegistrationsPage: React.FC = () => {
   const updateRegistration = useFestStore((s) => s.updateRegistration)
   const showToast = useFestStore((s) => s.showToast)
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
+  // The desk prints one gateway at a time: whichever chip is on screen, and Gateway 1
+  // when the screen is showing every gateway.
+  const deskGateway = gatewayFilter === 'all' ? GATEWAYS[0] : gatewayFilter
   const [collegeFilter, setCollegeFilter] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [viewMode] = useState<'by-college' | 'entries' | 'students'>('by-college')
@@ -2192,7 +2195,12 @@ export const AdminRegistrationsPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <DeskStudentListButton scope="All gateways" className="px-4 py-2.5 text-xs" />
+          <DeskStudentListButton
+            gateway={deskGateway}
+            scope={deskGateway}
+            label={`Student list PDF · ${gatewayShort(deskGateway)}`}
+            className="px-4 py-2.5 text-xs"
+          />
           <button
             type="button"
             onClick={() => void handleSyncRegistrations()}
