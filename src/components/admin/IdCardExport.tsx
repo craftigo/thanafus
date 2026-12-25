@@ -29,8 +29,8 @@ export interface IdCardExportProps {
   events: EventItem[]
 }
 
-/** A3: 297 x 420 mm. Two pairs across, four down, at 62 mm a card. */
-const PER_SHEET = 8
+/** A3: 297 x 420 mm. Two cards across, five down, at 120 mm a card. */
+const PER_SHEET = 10
 
 export const IdCardExport: React.FC<IdCardExportProps> = ({
   scopeLabel,
@@ -40,7 +40,6 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
   events,
 }) => {
   const [selectedId, setSelectedId] = useState<string>('')
-  const [side, setSide] = useState<'front' | 'back'>('front')
   const [query, setQuery] = useState('')
   const [photos, setPhotos] = useState<Record<string, string | null>>({})
   const [printing, setPrinting] = useState(false)
@@ -105,6 +104,18 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
   const print = async (list: Participant[]) => {
     if (list.length === 0) return
     printCards.current = await withPhotos(list)
+    // The artwork is an image; wait for it so no card prints without its design.
+    await Promise.all(
+      ['/idcard/card-sheet.png'].map(
+        (src) =>
+          new Promise<void>((resolve) => {
+            const img = new Image()
+            img.onload = () => resolve()
+            img.onerror = () => resolve()
+            img.src = src
+          }),
+      ),
+    )
     setProgress(null)
     setPrinting(true)
   }
@@ -114,7 +125,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
     if (!printing) return
     const after = () => setPrinting(false)
     window.addEventListener('afterprint', after)
-    const timer = window.setTimeout(() => window.print(), 120)
+    const timer = window.setTimeout(() => window.print(), 350)
     return () => {
       window.removeEventListener('afterprint', after)
       window.clearTimeout(timer)
@@ -149,13 +160,6 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
         </div>
         <button
           type="button"
-          onClick={() => setSide(side === 'front' ? 'back' : 'front')}
-          className="rounded-xl border border-current/20 px-4 py-2 text-xs cursor-pointer"
-        >
-          Show {side === 'front' ? 'back' : 'front'}
-        </button>
-        <button
-          type="button"
           onClick={() => print(person ? [person] : [])}
           disabled={!person || progress !== null}
           className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40"
@@ -179,7 +183,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
       {person && (
         <div className="flex flex-wrap items-start gap-6">
           <div className="rounded-2xl border border-current/15 p-3">
-            <ParticipantIdCard side={side} values={valuesFor(person)} photo={photos[person.id] ?? null} widthMm={78} />
+            <ParticipantIdCard values={valuesFor(person)} photo={photos[person.id] ?? null} widthMm={112} />
           </div>
           <div className="text-xs space-y-1.5 opacity-80 max-w-sm">
             <p><span className="opacity-60">Participant:</span> {valuesFor(person).name || '—'}</p>
@@ -201,7 +205,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
       )}
 
       <p className="text-[11px] opacity-60">
-        The export is an A3 sheet of front-and-back pairs, {PER_SHEET} students a sheet ({sheets} sheet{sheets === 1 ? '' : 's'} for
+        The export is an A3 sheet of cards, {PER_SHEET} students a sheet ({sheets} sheet{sheets === 1 ? '' : 's'} for
         this scope). Choose "Save as PDF" in the print dialog to keep it at full size.
       </p>
 
