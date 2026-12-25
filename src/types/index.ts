@@ -102,6 +102,12 @@ export interface EventItem {
   durationMinutes: number
   status: EventStatus
   resultsPublished: boolean
+  /**
+   * The gateway days whose results the admin has published. A program is one item on
+   * one gateway's day, so publishing Gateway 1's Qiraath must not put Gateway 2's
+   * unfinished places on the public page.
+   */
+  publishedGateways?: string[]
   anonymousJudging: boolean
   fileRequirements: string[]
   rules: string[]
@@ -208,6 +214,14 @@ export interface ScoreEntry {
   pointsAwarded: number
   remarks: string
   status: 'draft' | 'submitted' | 'locked' | 'published'
+  /**
+   * The students on this entry, stamped when the admin publishes the program. The
+   * public view carries names, chest numbers and photos, not entries, so this is how
+   * a published poster finds its student.
+   */
+  participantIds?: string[]
+  /** A group entry's own name, when it has one. */
+  teamName?: string
   updatedAt: string
 }
 

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Download, Eye, Lock, Pencil, RotateCcw, Save, ScanLine, ShieldAlert, Trash2, Unlock } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
-import { collegeGateway, gatewayOrder } from '@/utils/gateways'
+import { collegeGateway, gatewayOrder, gatewayShort } from '@/utils/gateways'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob } from '@/utils/schedulePdf'
 import { codeLabel } from '@/utils/participantCodes'
@@ -12,6 +12,9 @@ import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
 import { IdCardExport } from '@/components/admin/IdCardExport'
+import { PosterThumb } from '@/components/ui/PosterThumb'
+import { posterEntryFrom, type PosterEntry } from '@/festival/poster'
+import { fetchParticipantPhoto } from '@/lib/participantPhotos'
 
 const GRADE_PTS: Record<string, number> = { '': 0, A: 5, B: 3, C: 1 }
 
@@ -23,7 +26,7 @@ export const AdminResultsPage: React.FC = () => {
   const participants = useFestStore((s) => s.participants)
   const colleges = useFestStore((s) => s.colleges)
   const judges = useFestStore((s) => s.judges)
-  const publishEventResults = useFestStore((s) => s.publishEventResults)
+  const publishProgramResults = useFestStore((s) => s.publishProgramResults)
   const lockEventScores = useFestStore((s) => s.lockEventScores)
   const unlockEventScores = useFestStore((s) => s.unlockEventScores)
   const updateScoreEntry = useFestStore((s) => s.updateScoreEntry)
@@ -111,6 +114,56 @@ export const AdminResultsPage: React.FC = () => {
     setInspectEventId(null)
   }
 
+  // The posters for the places as they stand in this editor, before saving, so the
+  // admin sees exactly what pressing Publish prints on the public page.
+  const previewWinners = useMemo(() => {
+    if (!inspectEvent) return [] as Array<{ key: string; gateway: string; entry: PosterEntry; participantId?: string }>
+    return inspectScores.flatMap((sc) => {
+      const raw = posDraft[sc.id] ?? (sc.position ? String(sc.position) : '')
+      const place = Number(raw)
+      if (place !== 1 && place !== 2 && place !== 3) return []
+      const reg = registrations.find((r) => r.id === sc.registrationId)
+      const people = (reg?.participantIds ?? [])
+        .map((pid) => participants.find((p) => p.id === pid))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      const college = colleges.find((c) => c.id === sc.collegeId)
+      const gateway = resolveScoreGw(sc)
+      return [
+        {
+          key: sc.id,
+          gateway,
+          participantId: reg?.participantIds?.[0],
+          entry: posterEntryFrom(
+            {
+              place: place as 1 | 2 | 3,
+              program: inspectEvent.title,
+              gateway,
+              teamName: reg?.teamName,
+              codeLetter: reg?.codeLetter || sc.codeLetter,
+              collegeName: college?.name,
+            },
+            people,
+          ),
+        },
+      ]
+    })
+  }, [inspectEvent, inspectScores, posDraft, registrations, participants, colleges])
+
+  const [previewPhotos, setPreviewPhotos] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let live = true
+    previewWinners.forEach((winner) => {
+      const id = winner.participantId
+      if (!id || previewPhotos[id]) return
+      void fetchParticipantPhoto(id).then((url) => {
+        if (live && url) setPreviewPhotos((current) => (current[id] ? current : { ...current, [id]: url }))
+      })
+    })
+    return () => {
+      live = false
+    }
+  }, [previewWinners, previewPhotos])
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -171,6 +224,12 @@ export const AdminResultsPage: React.FC = () => {
             (s) => s.eventId === ev.id && (gatewayFilter === 'all' || resolveScoreGw(s) === gatewayFilter)
           )
           const isLocked = evScores.some((s) => s.status === 'locked' || s.status === 'published')
+          // A program is the item on one gateway's day, so the publish button follows the
+          // gateway filter: with a gateway chosen it publishes that day's places only.
+          const programGateways = [...new Set(scores.filter((s) => s.eventId === ev.id).map(resolveScoreGw))]
+          const publishedIn = ev.publishedGateways ?? []
+          const scope = gatewayFilter === 'all' ? null : gatewayFilter
+          const scopePublished = scope ? publishedIn.includes(scope) : ev.resultsPublished
           return (
             <div
               key={ev.id}
@@ -180,13 +239,29 @@ export const AdminResultsPage: React.FC = () => {
               )}
             >
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-xs text-[#38BDF8]">{ev.code}</span>
-                  <StatusBadge label={ev.resultsPublished ? 'Published' : 'Unpublished'} variant={ev.resultsPublished ? 'green' : 'gold'} />
+                  <StatusBadge label={scopePublished ? 'Published' : 'Unpublished'} variant={scopePublished ? 'green' : 'gold'} />
+                  {programGateways.map((gw) => (
+                    <span
+                      key={gw}
+                      className={cn(
+                        'rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                        publishedIn.includes(gw)
+                          ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                          : 'border-white/15 bg-white/5 text-slate-400'
+                      )}
+                    >
+                      {gatewayShort(gw)} {publishedIn.includes(gw) ? 'live' : 'draft'}
+                    </span>
+                  ))}
                 </div>
                 <h3 className="font-heading font-semibold text-base mt-1">{ev.title}</h3>
                 <p className="text-xs opacity-65">
                   {evScores.length} scored {evScores.length === 1 ? 'entry' : 'entries'}
+                  {programGateways.length > 1 && gatewayFilter === 'all'
+                    ? ` · ${programGateways.length} gateway days`
+                    : ''}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -218,13 +293,17 @@ export const AdminResultsPage: React.FC = () => {
                 )}
                 <button
                   type="button"
-                  onClick={() => publishEventResults(ev.id, !ev.resultsPublished)}
+                  onClick={() => publishProgramResults(ev.id, scope, !scopePublished)}
                   className={cn(
                     'rounded-xl px-4 py-1.5 text-xs font-semibold cursor-pointer',
-                    ev.resultsPublished ? 'bg-rose-500/20 text-rose-400' : 'bg-[#38BDF8] text-[#111015]'
+                    scopePublished ? 'bg-rose-500/20 text-rose-400' : 'bg-[#38BDF8] text-[#111015]'
                   )}
                 >
-                  {ev.resultsPublished ? 'Unpublish' : 'Publish Results'}
+                  {scopePublished
+                    ? `Unpublish${scope ? ` ${gatewayShort(scope)}` : ' all gateways'}`
+                    : scope
+                      ? `Publish ${gatewayShort(scope)} results`
+                      : 'Publish Results'}
                 </button>
               </div>
             </div>
@@ -405,6 +484,43 @@ export const AdminResultsPage: React.FC = () => {
                       })}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Posters: exactly what the public results page prints for these places */}
+                <div className="space-y-3 rounded-2xl border border-white/10 bg-[#081026] p-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-[#F4A629]">Public posters</p>
+                      <p className="text-[11px] text-slate-400">
+                        What the results page prints for the places set above. Nothing appears publicly until you
+                        publish.
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-300">
+                      {previewWinners.length} of 3 places set
+                    </span>
+                  </div>
+                  {previewWinners.length ? (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      {previewWinners.map((winner) => (
+                        <PosterThumb
+                          key={winner.key}
+                          label={gatewayShort(winner.gateway)}
+                          entry={{
+                            ...winner.entry,
+                            photoUrl:
+                              previewPhotos[winner.participantId ?? ''] ||
+                              participants.find((p) => p.id === winner.participantId)?.photoUrl ||
+                              undefined,
+                          }}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-400">
+                      Set a 1st, 2nd or 3rd place above and its poster appears here.
+                    </p>
+                  )}
                 </div>
 
                 {/* Judge Feedback & Remarks */}

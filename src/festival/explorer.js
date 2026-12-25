@@ -1620,7 +1620,9 @@ function renderLogin(root,page){
 }
 const publicPages={
  ...Object.fromEntries(Object.keys(festivalPages).map(name=>[name,renderFestivalPage])),
- teams:renderStandings,scoreboard:renderStandings,results:renderStandings,
+ teams:renderStandings,scoreboard:renderStandings,
+ // Results is the poster page: search a program, download its three posters.
+ results:(root,page,index)=>mountPage(root,page,index<0?'':String(index),cdic,portalHeading),
  candidate:root=>{const id=pendingChest;pendingChest='';return renderCandidate(root,id)},
  downloads:renderDownloads,gallery:renderGallery,about:renderAbout,contact:renderContact,
  login:renderLogin,'forgot-password':renderLogin,
