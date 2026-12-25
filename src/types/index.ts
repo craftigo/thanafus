@@ -455,6 +455,12 @@ export interface FestProgram {
   durationMinutes?: number
   /** A length that does not scale with the contestants, for a group or general item. */
   fixedMinutes?: number
+  /**
+   * True for an off-stage item, where every contestant sits down together: the item
+   * takes its own minutes once, never one contestant's minutes times the number of
+   * them. Copied from the event's stage / off-stage setting.
+   */
+  runsAtOnce?: boolean
   /** Set once the circular's time has been put on this program, so a later edit is kept. */
   circularMinutes?: boolean
   /** Minutes the admin typed for this program; wins over anything worked out. */
