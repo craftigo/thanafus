@@ -2,27 +2,31 @@ import React from 'react'
 import type { College, EventItem, Participant, Registration } from '@/types'
 
 /**
- * The printed ID card, built from the official design.
+ * The printed ID card.
  *
- * The front and the back are the design files themselves (public/idcard/card-front.png
- * and card-back.png, cropped from the artwork at 888 x 1196). The front carries no
- * variable data, so it is the picture alone. The back carries the five fields, so its
- * values are laid over the printed labels at the positions measured from the artwork.
+ * The card is one sheet: the front fills the left half and the back the right half of
+ * the artwork, exactly as the design was sent. The sheet is drawn once, with one border
+ * around the outside, and the five back fields are laid over their printed rows at the
+ * positions measured from the artwork.
+ *
+ * The labels are real text rather than part of the image, so a print can never keep the
+ * values and lose the labels.
  */
 
-const FRONT_SRC = '/idcard/card-front.png'
-const BACK_SRC = '/idcard/card-back.png'
+const SHEET_SRC = '/idcard/card-sheet.png'
 
-/** Where the printed labels sit on the back artwork, as a share of the card. */
+/** Positions as a share of the whole sheet (2048 x 1196 artwork). */
 const LAYOUT = {
-  photo: { left: 31.53, top: 30.27, width: 25.9, height: 18.48 },
-  labelLeft: 5.5,
-  labelWidth: 30,
-  colonLeft: 36.2,
-  valueLeft: 39.6,
-  valueWidth: 55,
+  photo: { left: 70.31, top: 30.27, width: 11.23, height: 18.39 },
+  labelLeft: 56.5,
+  labelWidth: 14.8,
+  colonLeft: 72.9,
+  valueLeft: 74.0,
+  valueWidth: 24.4,
   rows: [57.9, 64.5, 70.8, 77.8, 84.2],
 }
+
+const LABELS = ['Participant', 'Category', 'Chest Number', 'College', 'Item']
 
 export interface IdCardValues {
   /** Participant — the student's name. */
@@ -124,82 +128,69 @@ export function buildIdCardValues(
 }
 
 interface CardProps {
-  side: 'front' | 'back'
   values: IdCardValues
   photo?: string | null
   /** Card width in millimetres. Height follows the artwork's ratio. */
   widthMm?: number
 }
 
-export const ParticipantIdCard: React.FC<CardProps> = ({ side, values, photo, widthMm = 62 }) => {
-  const heightMm = widthMm * (1196 / 888)
+/** One card: the whole sheet, front on the left half and back on the right half. */
+export const ParticipantIdCard: React.FC<CardProps> = ({ values, photo, widthMm = 120 }) => {
+  const heightMm = widthMm * (1196 / 2048)
   const rows = [values.name, values.category, values.codeLetter, values.college, values.items]
-  const labels = ['Participant', 'Category', 'Chest Number', 'College', 'Item']
   return (
-    <div
-      className={`idcard idcard-${side}`}
-      style={{ width: `${widthMm}mm`, height: `${heightMm}mm` }}
-    >
-      <img className="idcard-art" src={side === 'front' ? FRONT_SRC : BACK_SRC} alt="" aria-hidden="true" />
-      {side === 'back' && (
-        <>
+    <div className="idcard" style={{ width: `${widthMm}mm`, height: `${heightMm}mm` }}>
+      <img className="idcard-art" src={SHEET_SRC} alt="" aria-hidden="true" />
+      <div
+        className="idcard-photo"
+        style={{
+          left: `${LAYOUT.photo.left}%`,
+          top: `${LAYOUT.photo.top}%`,
+          width: `${LAYOUT.photo.width}%`,
+          height: `${LAYOUT.photo.height}%`,
+        }}
+      >
+        {photo ? <img src={photo} alt="" /> : <span className="idcard-nophoto">NO PHOTO</span>}
+      </div>
+      {LABELS.map((label, i) => (
+        <React.Fragment key={label}>
           <div
-            className="idcard-photo"
-            style={{
-              left: `${LAYOUT.photo.left}%`,
-              top: `${LAYOUT.photo.top}%`,
-              width: `${LAYOUT.photo.width}%`,
-              height: `${LAYOUT.photo.height}%`,
-            }}
+            className="idcard-label"
+            style={{ left: `${LAYOUT.labelLeft}%`, top: `${LAYOUT.rows[i]}%`, width: `${LAYOUT.labelWidth}%` }}
           >
-            {photo ? (
-              <img src={photo} alt="" />
-            ) : (
-              <span className="idcard-nophoto">NO PHOTO</span>
-            )}
+            {label}
           </div>
-          {labels.map((label, i) => (
-            <React.Fragment key={`label-${i}`}>
-              <div
-                className="idcard-label"
-                style={{ left: `${LAYOUT.labelLeft}%`, top: `${LAYOUT.rows[i]}%`, width: `${LAYOUT.labelWidth}%` }}
-              >
-                {label}
-              </div>
-              <div className="idcard-colon" style={{ left: `${LAYOUT.colonLeft}%`, top: `${LAYOUT.rows[i]}%` }}>
-                :
-              </div>
-            </React.Fragment>
-          ))}
-          {rows.map((value, i) => (
-            <div
-              key={i}
-              className={`idcard-value${i === 4 ? ' idcard-value-item' : ''}${
-                value && value.length > 46 ? ' idcard-value-long' : ''
-              }${value && value.length > 90 ? ' idcard-value-tiny' : ''}`}
-              style={{
-                left: `${LAYOUT.valueLeft}%`,
-                top: `${LAYOUT.rows[i]}%`,
-                width: `${LAYOUT.valueWidth}%`,
-              }}
-            >
-              {value || ''}
-            </div>
-          ))}
-        </>
-      )}
+          <div className="idcard-colon" style={{ left: `${LAYOUT.colonLeft}%`, top: `${LAYOUT.rows[i]}%` }}>
+            :
+          </div>
+        </React.Fragment>
+      ))}
+      {rows.map((value, i) => (
+        <div
+          key={i}
+          className={`idcard-value${i === 4 ? ' idcard-value-item' : ''}${
+            value && value.length > 46 ? ' idcard-value-long' : ''
+          }${value && value.length > 90 ? ' idcard-value-tiny' : ''}`}
+          style={{
+            left: `${LAYOUT.valueLeft}%`,
+            top: `${LAYOUT.rows[i]}%`,
+            width: `${LAYOUT.valueWidth}%`,
+          }}
+        >
+          {value || ''}
+        </div>
+      ))}
     </div>
   )
 }
 
 interface SheetProps {
   cards: { values: IdCardValues; photo?: string | null }[]
-  /** How many students go on one A4 page, front and back side by side. */
   perPage?: number
 }
 
-/** A4 sheets of cards, one student per pair: front on the left, back on the right. */
-export const IdCardPrintSheet: React.FC<SheetProps> = ({ cards, perPage = 6 }) => {
+/** A3 sheets of cards, one card per student. */
+export const IdCardPrintSheet: React.FC<SheetProps> = ({ cards, perPage = 10 }) => {
   const pages: (typeof cards)[] = []
   for (let i = 0; i < cards.length; i += perPage) pages.push(cards.slice(i, i + perPage))
   return (
@@ -207,10 +198,7 @@ export const IdCardPrintSheet: React.FC<SheetProps> = ({ cards, perPage = 6 }) =
       {pages.map((page, index) => (
         <div className="idcard-sheet" key={index}>
           {page.map((card, i) => (
-            <div className="idcard-pair" key={i}>
-              <ParticipantIdCard side="front" values={card.values} photo={card.photo} />
-              <ParticipantIdCard side="back" values={card.values} photo={card.photo} />
-            </div>
+            <ParticipantIdCard key={i} values={card.values} photo={card.photo} />
           ))}
         </div>
       ))}
