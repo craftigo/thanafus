@@ -26,6 +26,11 @@ export interface PrintFormSlipRow {
 export interface PrintFormSheet {
   /** Gateway the sheet belongs to; ranks and points are awarded inside a gateway. */
   gateway: string
+  /**
+   * The stage this item runs on in that gateway, e.g. "Stage 03". A gateway runs
+   * four stages, so a slip without the stage on it cannot be sent to the right desk.
+   */
+  stage?: string
   /** Section printed in the Session line, e.g. "Music Section". */
   section: string
   eventCode: string
@@ -152,7 +157,7 @@ const drawCentered = (
 
 /** The heading both forms share: the large crest, one festival line under it, then
  *  the form title and the session / item line. */
-const drawHeading = (doc: DocState, title: string, session: string, item: string): void => {
+const drawHeading = (doc: DocState, title: string, session: string, item: string, stage?: string): void => {
   const top = doc.y
   const logoWidth = Math.min(CONTENT_WIDTH * 0.42, 210)
   const logoHeight = doc.logo ? (doc.logo.height / doc.logo.width) * logoWidth : 0
@@ -182,6 +187,12 @@ const drawHeading = (doc: DocState, title: string, session: string, item: string
 
   drawCentered(doc, title, MARGIN, CONTENT_WIDTH, doc.y, 12.5, true)
   doc.y -= 18
+
+  // The stage line: one gateway runs four stages, and the slip has to name its own.
+  if (stage) {
+    drawCentered(doc, `Stage: ${stage}`, MARGIN, CONTENT_WIDTH, doc.y, 10.5, true)
+    doc.y -= 15
+  }
 
   const half = CONTENT_WIDTH / 2
   drawText(doc, `Session: ${session}`, MARGIN, doc.y, 9, true)
@@ -381,7 +392,7 @@ const gatewayTitle = (gateway: string): string =>
 
 const drawTabulationSheet = (doc: DocState, sheet: PrintFormSheet): void => {
   breakPage(doc)
-  drawHeading(doc, `TABULATION SHEET - ${gatewayTitle(sheet.gateway)}`, sheet.section, sheet.eventTitle)
+  drawHeading(doc, `TABULATION SHEET - ${gatewayTitle(sheet.gateway)}`, sheet.section, sheet.eventTitle, sheet.stage)
 
   const title = `Tabulation - ${sheet.eventCode}`
   drawColumnHeader(doc, TABULATION_COLUMNS, false, title)
@@ -433,7 +444,7 @@ const drawTabulationSheet = (doc: DocState, sheet: PrintFormSheet): void => {
 
 const drawStageSlip = (doc: DocState, sheet: PrintFormSheet): void => {
   breakPage(doc)
-  drawHeading(doc, `STAGE SLIP - ${gatewayTitle(sheet.gateway)}`, sheet.section, sheet.eventTitle)
+  drawHeading(doc, `STAGE SLIP - ${gatewayTitle(sheet.gateway)}`, sheet.section, sheet.eventTitle, sheet.stage)
 
   const title = `Stage slip - ${sheet.eventCode}`
   drawColumnHeader(doc, SLIP_COLUMNS, false, title)
@@ -682,7 +693,19 @@ export async function buildPrintFormsPdf(sheets: PrintFormSheet[], meta: string)
   const doc = newDoc(logo)
 
   void meta
-  sheets.forEach((sheet) => {
+  // Gateway by gateway, and inside a gateway stage by stage, so the pack comes off
+  // the printer in the order the desks need it: Stage 01's forms, then Stage 02's.
+  const ordered = sheets
+    .map((sheet, index) => ({ sheet, index }))
+    .sort((a, b) => {
+      const gateway = a.sheet.gateway.localeCompare(b.sheet.gateway)
+      if (gateway !== 0) return gateway
+      const stage = String(a.sheet.stage ?? '').localeCompare(String(b.sheet.stage ?? ''), undefined, { numeric: true })
+      if (stage !== 0) return stage
+      return a.index - b.index
+    })
+    .map((each) => each.sheet)
+  ordered.forEach((sheet) => {
     drawTabulationSheet(doc, sheet)
     drawStageSlip(doc, sheet)
   })
