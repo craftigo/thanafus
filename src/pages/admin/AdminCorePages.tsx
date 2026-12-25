@@ -62,6 +62,7 @@ import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/ga
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
+import { defaultVenueFor, venueOptions } from '@/lib/scheduleEngine'
 import { printedChestNumber } from '@/utils/participantCodes'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 
@@ -1550,6 +1551,7 @@ export const AdminRegistrationsPage: React.FC = () => {
   const colleges = useFestStore((s) => s.colleges)
   const participants = useFestStore((s) => s.participants)
   const programs = useFestStore((s) => s.programs)
+  const scheduleSettings = useFestStore((s) => s.scheduleSettings)
   const scores = useFestStore((s) => s.scores)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
   const participationLimits = useFestStore((s) => s.participationLimits)
@@ -2018,6 +2020,18 @@ export const AdminRegistrationsPage: React.FC = () => {
   const rankLabel = (position?: 1 | 2 | 3): string =>
     position === 1 ? '1st' : position === 2 ? '2nd' : position === 3 ? '3rd' : ''
 
+  // The stage an item runs on in a gateway: the stage the Schedule Manager holds
+  // for that program, else the one the circular gives the item. A gateway runs four
+  // stages, so the slip has to carry the stage it belongs to.
+  const stageNameFor = (gateway: string, eventId: string): string => {
+    const venueId =
+      programs.find((program) => program.gateway === gateway && program.eventId === eventId)?.placement?.venueId ??
+      defaultVenueFor(scheduleSettings, gateway, eventId) ??
+      null
+    if (!venueId) return ''
+    return venueOptions(scheduleSettings, gateway).find((venue) => venue.id === venueId)?.name ?? ''
+  }
+
   // One tabulation sheet and one stage slip per item, per gateway: ranks and
   // points are awarded inside a gateway, so a sheet never mixes gateways.
   const buildPrintSheets = (scope?: { eventId?: string; gateway?: string }): PrintFormSheet[] => {
@@ -2090,6 +2104,7 @@ export const AdminRegistrationsPage: React.FC = () => {
 
         sheets.push({
           gateway,
+          stage: stageNameFor(gateway, event.id),
           section: sectionFor(event),
           eventCode: event.code,
           eventTitle: event.title,
@@ -2786,7 +2801,12 @@ export const AdminRegistrationsPage: React.FC = () => {
             <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
-                onClick={() => setPrintOpen(true)}
+                onClick={() => {
+                  // The pack follows the tab he is on: on Gateway 1's tab it opens on
+                  // Gateway 1, on All gateways it opens on all three.
+                  setPrintGateway(gatewayFilter)
+                  setPrintOpen(true)
+                }}
                 className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#F4A629]/45 px-4 py-2.5 text-xs font-bold text-[#F4A629] transition hover:bg-[#F4A629]/10 cursor-pointer"
               >
                 <FileDown className="h-3.5 w-3.5" /> Print forms
@@ -3153,7 +3173,7 @@ export const AdminRegistrationsPage: React.FC = () => {
         open={printOpen}
         onClose={() => setPrintOpen(false)}
         title="Print forms"
-        subtitle="A tabulation sheet and a stage slip for each item, A4 portrait, ruled for a pen."
+        subtitle="A tabulation sheet and a stage slip for each item, each headed with its stage, A4 portrait, ruled for a pen."
         light={light}
         maxWidth="max-w-lg"
         sheetOnMobile
@@ -3215,9 +3235,9 @@ export const AdminRegistrationsPage: React.FC = () => {
           </div>
 
           <div className={cn(softCard, 'space-y-1.5 p-3 text-[11px] leading-relaxed opacity-80')}>
-            <p className="font-bold">Each item prints two pages:</p>
+            <p className="font-bold">Each item prints two pages, headed with the gateway and the stage it runs on:</p>
             <p>Tabulation sheet with S.NO, L.NO, chest number, the three judge marks, total, grade, rank and point, then the judges block with name, phone and sign, the date and the stage manager line.</p>
-            <p>Stage slip with code number, chest number, name and college, and blank ABSENT/PRESENT and remarks columns, then the stage controller line.</p>
+            <p>Stage slip with the stage it belongs to, then code number, chest number, name and college, and blank ABSENT/PRESENT and remarks columns, then the stage controller line.</p>
             <p>Marks, grades, ranks and points are printed where the app has them; the rest is left blank for the desk to fill by hand.</p>
           </div>
         </div>
