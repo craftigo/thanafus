@@ -16,6 +16,9 @@ const BACK_SRC = '/idcard/card-back.png'
 /** Where the printed labels sit on the back artwork, as a share of the card. */
 const LAYOUT = {
   photo: { left: 31.53, top: 30.27, width: 25.9, height: 18.48 },
+  labelLeft: 5.5,
+  labelWidth: 30,
+  colonLeft: 36.2,
   valueLeft: 39.6,
   valueWidth: 55,
   rows: [57.9, 64.5, 70.8, 77.8, 84.2],
@@ -131,6 +134,7 @@ interface CardProps {
 export const ParticipantIdCard: React.FC<CardProps> = ({ side, values, photo, widthMm = 62 }) => {
   const heightMm = widthMm * (1196 / 888)
   const rows = [values.name, values.category, values.codeLetter, values.college, values.items]
+  const labels = ['Participant', 'Category', 'Chest Number', 'College', 'Item']
   return (
     <div
       className={`idcard idcard-${side}`}
@@ -154,6 +158,19 @@ export const ParticipantIdCard: React.FC<CardProps> = ({ side, values, photo, wi
               <span className="idcard-nophoto">NO PHOTO</span>
             )}
           </div>
+          {labels.map((label, i) => (
+            <React.Fragment key={`label-${i}`}>
+              <div
+                className="idcard-label"
+                style={{ left: `${LAYOUT.labelLeft}%`, top: `${LAYOUT.rows[i]}%`, width: `${LAYOUT.labelWidth}%` }}
+              >
+                {label}
+              </div>
+              <div className="idcard-colon" style={{ left: `${LAYOUT.colonLeft}%`, top: `${LAYOUT.rows[i]}%` }}>
+                :
+              </div>
+            </React.Fragment>
+          ))}
           {rows.map((value, i) => (
             <div
               key={i}

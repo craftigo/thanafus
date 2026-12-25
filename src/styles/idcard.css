@@ -3,9 +3,11 @@
 .idcard {
   position: relative;
   overflow: hidden;
+  border: 1px solid #000000;
+  box-sizing: border-box;
   background: #ffffff;
   color: #14141a;
-  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+  font-family: Manrope, Inter, 'Segoe UI', system-ui, sans-serif;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -16,6 +18,30 @@
   width: 100%;
   height: 100%;
   display: block;
+  /* keep the artwork in the print output even when background graphics are off */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Labels are real text, not part of the artwork, so they always reach the paper. */
+.idcard-label {
+  position: absolute;
+  transform: translateY(-50%);
+  text-align: right;
+  white-space: nowrap;
+  font-size: 2.5mm;
+  font-weight: 500;
+  line-height: 1.1;
+  color: #1b1b1f;
+}
+
+.idcard-colon {
+  position: absolute;
+  transform: translateY(-50%);
+  font-size: 2.55mm;
+  font-weight: 500;
+  line-height: 1.1;
+  color: #1b1b1f;
 }
 
 .idcard-photo {
@@ -62,13 +88,13 @@
 .idcard-value-item {
   transform: none;
   margin-top: -1.6mm;
-  max-height: 11mm;
+  max-height: 10mm;
   overflow: hidden;
 }
 
 .idcard-value-tiny {
-  font-size: 1.9mm;
-  line-height: 1.05;
+  font-size: 1.75mm;
+  line-height: 1.03;
 }
 
 /* A4 sheets: one student per pair, front on the left and back on the right. */

@@ -105,6 +105,18 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
   const print = async (list: Participant[]) => {
     if (list.length === 0) return
     printCards.current = await withPhotos(list)
+    // The artwork is an image; wait for it so no card prints without its design.
+    await Promise.all(
+      ['/idcard/card-front.png', '/idcard/card-back.png'].map(
+        (src) =>
+          new Promise<void>((resolve) => {
+            const img = new Image()
+            img.onload = () => resolve()
+            img.onerror = () => resolve()
+            img.src = src
+          }),
+      ),
+    )
     setProgress(null)
     setPrinting(true)
   }
@@ -114,7 +126,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
     if (!printing) return
     const after = () => setPrinting(false)
     window.addEventListener('afterprint', after)
-    const timer = window.setTimeout(() => window.print(), 120)
+    const timer = window.setTimeout(() => window.print(), 350)
     return () => {
       window.removeEventListener('afterprint', after)
       window.clearTimeout(timer)
