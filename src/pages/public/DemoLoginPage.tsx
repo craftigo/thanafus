@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { hasSupabaseSession, signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
+import { hasSupabaseSession, resolveParticipantSignIn, signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
+import { participantForSignIn } from '@/utils/participantCodes'
 
 const ADMIN_USERNAME = 'admin'
 const LOCKED_MESSAGE = 'Too many wrong attempts. This account is locked for 15 minutes.'
@@ -84,13 +85,16 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
       return
     }
 
-    // 5. Participant: chest number plus the college code, so a student never needs
-    //    an account of their own. The leader enters them; this only opens their card.
-    const person = participants.find(
-      (each) => each.chestNumber.trim().toUpperCase() === cleanInput.toUpperCase(),
-    )
-    const ownCollege = person ? colleges.find((c) => c.id === person.collegeId) : undefined
-    if (person && ownCollege && (ownCollege.code ?? '').trim().toUpperCase() === cleanPass.toUpperCase()) {
+    // 5. Participant: the number the desk printed plus the college code, so a student
+    //    never needs an account of their own. The ID card and the printed forms carry
+    //    the code letter (HFZ113) while the roster keeps the college chest number
+    //    (25956), so either one is accepted and both open the same student. The college
+    //    code still has to be that student's own college. This copy of the fest carries
+    //    the chest numbers but not the letters, so the letter is looked up in the
+    //    database; without that lookup the chest number still works as before.
+    const person = participantForSignIn(participants, colleges, cleanInput, cleanPass)
+      ?? await resolveParticipantSignIn(cleanInput, cleanPass)
+    if (person) {
       setLoginError(null)
       if (!useFestStore.getState().participants.some(p => p.id === person.id)) {
         await syncFestStateFromSupabase()

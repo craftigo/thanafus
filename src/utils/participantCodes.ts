@@ -292,3 +292,34 @@ export const printedChestFor = (person?: {
   const code = codeText(person?.codeLetter)
   return code || printedChestNumber(person?.chestNumber)
 }
+
+/**
+ * The student a sign-in is for.
+ *
+ * The desk prints the code letter on the ID card and on the forms (HFZ113), while the
+ * roster keeps the college's own chest number (25956). A student may type either, so
+ * both are matched here, and the college code they type must still be their own
+ * college's: that is what stops one college's student opening another college's card.
+ */
+export const participantForSignIn = (
+  participants: Participant[],
+  colleges: College[],
+  identifier: string,
+  collegeCode: string,
+): Participant | undefined => {
+  const typed = identifier.trim().toUpperCase()
+  const typedCollege = collegeCode.trim().toUpperCase()
+  if (!typed || !typedCollege) return undefined
+  const codeOfCollege = new Map(
+    colleges.map((college) => [college.id, (college.code ?? '').trim().toUpperCase()]),
+  )
+  const chestOf = (person: Participant) => (person.chestNumber ?? '').trim().toUpperCase()
+  const candidates = participants.filter(
+    (person) =>
+      codeOfCollege.get(person.collegeId) === typedCollege &&
+      (chestOf(person) === typed || codeText(person.codeLetter).toUpperCase() === typed),
+  )
+  // A number that matches one student's chest number and another's code letter resolves
+  // to the chest number: that is the one the desk has always used.
+  return candidates.find((person) => chestOf(person) === typed) ?? candidates[0]
+}

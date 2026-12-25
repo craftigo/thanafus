@@ -137,6 +137,49 @@ export async function signInJudge(email: string, password: string): Promise<Sign
   }
 }
 
+export interface ParticipantSignIn {
+  id: string
+  fullName: string
+  chestNumber: string
+  codeLetter: string
+  collegeId: string
+}
+
+/**
+ * The student behind a chest number or the code letter printed on their ID card.
+ *
+ * A visitor's copy of the fest carries the chest number but not the code letter, and
+ * the letters should not be published to every visitor just to sign in, so the lookup
+ * happens in the database. Null means no match, a college code that belongs to another
+ * college, or a database that does not have the lookup yet; the page then falls back to
+ * the numbers it holds itself, which is exactly the old behaviour.
+ */
+export async function resolveParticipantSignIn(
+  identifier: string,
+  collegeCode: string,
+): Promise<ParticipantSignIn | null> {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.rpc('participant_signin', {
+      p_identifier: identifier,
+      p_college_code: collegeCode,
+    })
+    if (error || !data || typeof data !== 'object') return null
+    const row = data as Record<string, unknown>
+    const id = String(row.id ?? '')
+    if (!id) return null
+    return {
+      id,
+      fullName: String(row.fullName ?? ''),
+      chestNumber: String(row.chestNumber ?? ''),
+      codeLetter: String(row.codeLetter ?? ''),
+      collegeId: String(row.collegeId ?? ''),
+    }
+  } catch {
+    return null
+  }
+}
+
 /** The clear this browser's copy was built from, so the server can refuse stale writes. */
 function clearStampForWrites(): string | null {
   const stamp = readStoredTime(CLEARED_AT_KEY)
