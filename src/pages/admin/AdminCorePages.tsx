@@ -63,7 +63,7 @@ import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
 import { defaultVenueFor, venueOptions } from '@/lib/scheduleEngine'
-import { printedChestNumber } from '@/utils/participantCodes'
+import { printedChestFor } from '@/utils/participantCodes'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 
 type EntryPerson = { id: string; fullName: string; chestNumber: string }
@@ -2072,8 +2072,9 @@ export const AdminRegistrationsPage: React.FC = () => {
           const withGrade = eventScores.find((score) => score.grade)
           const withPosition = eventScores.find((score) => score.position)
           const points = Math.max(0, ...eventScores.map((score) => Number(score.pointsAwarded) || 0))
+          // The paper carries the assigned code letter; the roster keeps the chest number.
           const chestNumbers = reg.participantIds
-            .map((pid) => printedChestNumber(participants.find((p) => p.id === pid)?.chestNumber))
+            .map((pid) => printedChestFor(participants.find((p) => p.id === pid)))
             .filter(Boolean)
             .join(', ')
           return {
@@ -2096,7 +2097,7 @@ export const AdminRegistrationsPage: React.FC = () => {
           if (people.length === 0) return []
           return people.map((person) => ({
             codeLetter: codeText(reg.codeLetter),
-            chest: printedChestNumber(person!.chestNumber),
+            chest: printedChestFor(person!),
             name: person!.fullName,
             college: college?.name ?? '',
           }))
