@@ -1,44 +1,8 @@
 import React, { Suspense, lazy, useEffect } from 'react'
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
-import { isHomePageEnabled } from '@/utils/hostGuard'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
-import { PublicLayout } from '@/layouts/PublicLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
-import { OpeningCurtain } from '@/components/motion/OpeningCurtain'
 import { ToastBanner } from '@/components/ui/ToastBanner'
-
-// Lazy-loaded public pages
-const HomePage = lazy(() => import('@/pages/public/HomePage').then((m) => ({ default: m.HomePage })))
-const AboutPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.AboutPage })))
-const ThemePage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.ThemePage })))
-const RulesPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.RulesPage })))
-const CommitteePage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.CommitteePage })))
-const CommitteeProfilePage = lazy(() => import('@/pages/public/CommitteeProfilePage').then((m) => ({ default: m.CommitteeProfilePage })))
-const DownloadsPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.DownloadsPage })))
-const ContactPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.ContactPage })))
-const FaqPage = lazy(() => import('@/pages/public/InfoPages').then((m) => ({ default: m.FaqPage })))
-
-const EventsListPage = lazy(() => import('@/pages/public/EventsPages').then((m) => ({ default: m.EventsListPage })))
-const EventDetailPage = lazy(() => import('@/pages/public/EventsPages').then((m) => ({ default: m.EventDetailPage })))
-const SchedulePage = lazy(() => import('@/pages/public/SchedulePage').then((m) => ({ default: m.SchedulePage })))
-const LiveCenterPage = lazy(() => import('@/pages/public/EventsPages').then((m) => ({ default: m.LiveCenterPage })))
-
-const ResultsListPage = lazy(() => import('@/pages/public/ResultsLeaderboardPages').then((m) => ({ default: m.ResultsListPage })))
-const EventResultDetailPage = lazy(() => import('@/pages/public/ResultsLeaderboardPages').then((m) => ({ default: m.EventResultDetailPage })))
-const LeaderboardPage = lazy(() => import('@/pages/public/ResultsLeaderboardPages').then((m) => ({ default: m.LeaderboardPage })))
-const LeaderboardAnalyticsPage = lazy(() => import('@/pages/public/ResultsLeaderboardPages').then((m) => ({ default: m.LeaderboardAnalyticsPage })))
-
-const CollegesDirectoryPage = lazy(() => import('@/pages/public/CollegesGalleryNewsPages').then((m) => ({ default: m.CollegesDirectoryPage })))
-const CollegeDetailPage = lazy(() => import('@/pages/public/CollegesGalleryNewsPages').then((m) => ({ default: m.CollegeDetailPage })))
-const GalleryPage = lazy(() => import('@/pages/public/CollegesGalleryNewsPages').then((m) => ({ default: m.GalleryPage })))
-const GalleryAlbumDetailPage = lazy(() => import('@/pages/public/CollegesGalleryNewsPages').then((m) => ({ default: m.GalleryAlbumDetailPage })))
-const UpdatesPage = lazy(() => import('@/pages/public/CollegesGalleryNewsPages').then((m) => ({ default: m.UpdatesPage })))
-const NewsDetailPage = lazy(() => import('@/pages/public/CollegesGalleryNewsPages').then((m) => ({ default: m.NewsDetailPage })))
-
-const DemoLoginPage = lazy(() => import('@/pages/public/DemoLoginPage').then((m) => ({ default: m.DemoLoginPage })))
-const CandidatePage = lazy(() => import('@/pages/public/CandidatePage').then((m) => ({ default: m.CandidatePage })))
-const TvDisplayPage = lazy(() => import('@/pages/public/TvAndKioskPages').then((m) => ({ default: m.TvDisplayPage })))
-const KioskModePage = lazy(() => import('@/pages/public/TvAndKioskPages').then((m) => ({ default: m.KioskModePage })))
 
 // Admin pages
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminCorePages').then((m) => ({ default: m.AdminDashboardPage })))
@@ -101,15 +65,17 @@ const RouteFallback: React.FC = () => (
   </div>
 )
 
-const NotFoundPage: React.FC = () => (
-  <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4 space-y-4">
-    <p className="font-display text-6xl font-extrabold text-[#D3AE72]">404</p>
-    <h1 className="font-heading text-2xl font-bold">Page Not Found</h1>
-    <Link to="/" className="rounded-full bg-[#D3AE72] text-[#101C19] px-6 py-2.5 text-xs font-semibold">
-      Return to Festival Home
-    </Link>
-  </div>
-)
+// A workspace link or logout can cross into the public site.
+function PublicSite() {
+  useEffect(() => {
+    if (/^\/(admin|leader|judge|media|coordinator|participant)(?:\/|$)/.test(window.location.pathname)) {
+      window.location.replace('/')
+    } else {
+      window.location.reload()
+    }
+  }, [])
+  return null
+}
 
 export function App() {
   useEffect(() => {
@@ -133,48 +99,9 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <OpeningCurtain />
       <ToastBanner />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          {/* Public Routes */}
-          <Route element={<PublicLayout />}>
-            <Route
-              path="/"
-              element={isHomePageEnabled() ? <HomePage /> : <Navigate to="/login" replace />}
-            />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/theme" element={<ThemePage />} />
-            <Route path="/events" element={<EventsListPage />} />
-            <Route path="/events/:id" element={<EventDetailPage />} />
-            <Route path="/schedule" element={<SchedulePage />} />
-            <Route path="/live" element={<LiveCenterPage />} />
-            <Route path="/results" element={<ResultsListPage />} />
-            <Route path="/results/:eventId" element={<EventResultDetailPage />} />
-            <Route path="/candidate" element={<CandidatePage />} />
-            <Route path="/candidate/:chestNo" element={<CandidatePage />} />
-            <Route path="/leaderboard" element={<LeaderboardPage />} />
-            <Route path="/leaderboard/analytics" element={<LeaderboardAnalyticsPage />} />
-            <Route path="/colleges" element={<CollegesDirectoryPage />} />
-            <Route path="/colleges/:id" element={<CollegeDetailPage />} />
-            <Route path="/gallery" element={<GalleryPage />} />
-            <Route path="/gallery/:albumId" element={<GalleryAlbumDetailPage />} />
-            <Route path="/updates" element={<UpdatesPage />} />
-            <Route path="/news/:id" element={<NewsDetailPage />} />
-            <Route path="/downloads" element={<DownloadsPage />} />
-            <Route path="/rules" element={<RulesPage />} />
-            <Route path="/committee" element={<CommitteePage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="/faq" element={<FaqPage />} />
-            <Route path="/login" element={<DemoLoginPage />} />
-            <Route path="/demo" element={<DemoLoginPage />} />
-          </Route>
-
-          {/* Standalone Display Routes */}
-          <Route path="/committee/:slug" element={<CommitteeProfilePage />} />
-          <Route path="/tv" element={<TvDisplayPage />} />
-          <Route path="/kiosk" element={<KioskModePage />} />
-
           {/* Super Admin Panel */}
           <Route path="/admin" element={<DashboardLayout role="super_admin" />}>
             <Route index element={<AdminDashboardPage />} />
@@ -242,7 +169,7 @@ export function App() {
             <Route path="certificates" element={<ParticipantCertificatesPage />} />
           </Route>
 
-          <Route path="*" element={<NotFoundPage />} />
+          <Route path="*" element={<PublicSite />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

@@ -1,27 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
-  LogIn,
-  LogOut,
-  ShieldCheck,
-} from 'lucide-react'
+import { createRoot } from 'react-dom/client'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { hasSupabaseSession, signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
-import { CustomSelect } from '@/components/ui/CustomSelect'
 
 const ADMIN_USERNAME = 'admin'
 const LOCKED_MESSAGE = 'Too many wrong attempts. This account is locked for 15 minutes.'
 
-export const DemoLoginPage: React.FC = () => {
-  const navigate = useNavigate()
+function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnType<typeof useFestStore.getState>['participants']}) {
+  const navigate = (url: string) => window.location.assign(url)
   const authenticatedRole = useFestStore((s) => s.authenticatedRole)
   const authenticatedUsername = useFestStore((s) => s.authenticatedUsername)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
@@ -32,7 +20,7 @@ export const DemoLoginPage: React.FC = () => {
   const loginMediaSession = useFestStore((s) => s.loginMediaSession)
   const loginParticipantSession = useFestStore((s) => s.loginParticipantSession)
   const mediaAccessCode = useFestStore((s) => s.mediaAccessCode)
-  const participants = useFestStore((s) => s.participants)
+  const participants = visitors
   const logoutSession = useFestStore((s) => s.logoutSession)
   const requestPasswordReset = useFestStore((s) => s.requestPasswordReset)
   const showToast = useFestStore((s) => s.showToast)
@@ -40,12 +28,9 @@ export const DemoLoginPage: React.FC = () => {
   // A role kept in this browser is not a sign-in. The page must know whether the
   // shared database is actually reachable before it offers "Open Dashboard", because
   // that dashboard would only show this browser's own saved copy.
-  const [sharedSession, setSharedSession] = useState<boolean | null>(null)
+  const [sharedSession, setSharedSession] = useState<boolean | null>(isSupabaseConfigured?null:false)
   useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setSharedSession(false)
-      return
-    }
+    if (!isSupabaseConfigured) return
     let alive = true
     const check = () => {
       hasSupabaseSession().then((ok) => {
@@ -65,7 +50,7 @@ export const DemoLoginPage: React.FC = () => {
   const [showPwd, setShowPwd] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
 
-  const [forgotMode, setForgotMode] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [resetCollegeId, setResetCollegeId] = useState(() => (colleges[0]?.id ?? INITIAL_COLLEGES[0]?.id ?? ''))
   const [resetSending, setResetSending] = useState(false)
   const [resetError, setResetError] = useState<string | null>(null)
@@ -107,6 +92,9 @@ export const DemoLoginPage: React.FC = () => {
     const ownCollege = person ? colleges.find((c) => c.id === person.collegeId) : undefined
     if (person && ownCollege && (ownCollege.code ?? '').trim().toUpperCase() === cleanPass.toUpperCase()) {
       setLoginError(null)
+      if (!useFestStore.getState().participants.some(p => p.id === person.id)) {
+        await syncFestStateFromSupabase()
+      }
       loginParticipantSession(person.id)
       showToast(`Signed in as ${person.fullName} (Chest ${person.chestNumber})`)
       navigate('/participant')
@@ -124,17 +112,17 @@ export const DemoLoginPage: React.FC = () => {
         navigate('/admin')
         return
       }
-      const demoCollege = colleges.find(
+      const demoCollege = import.meta.env.DEV && colleges.find(
         (c) => c.username?.toUpperCase() === cleanInput.toUpperCase() || c.leaderEmail?.toLowerCase() === cleanInput.toLowerCase()
       )
-      if (demoCollege) {
+      if (demoCollege && demoCollege.password && demoCollege.password === cleanPass) {
         setLoginError(null)
         loginCollegeSession(demoCollege.id)
-        showToast(`Signed in as ${demoCollege.shortName} (local demo mode, no password check)`)
+        showToast(`Signed in as ${demoCollege.shortName} (local mode)`)
         navigate('/leader')
         return
       }
-      setLoginError('Local demo mode: set VITE_DEV_ADMIN_PASSWORD in .env to sign in as admin.')
+      setLoginError('The login service is not configured.')
       return
     }
 
@@ -235,249 +223,73 @@ export const DemoLoginPage: React.FC = () => {
               ? '/coordinator'
               : '/participant'
 
-  // A local role with no shared session: the dashboard would show this browser's own
-  // copy, so the page asks for the real sign-in instead of offering it.
-  const localOnly = Boolean(authenticatedRole) && isSupabaseConfigured && sharedSession === false
-
-  return (
-    <section className="relative min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-[#131216]">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-20"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(56, 189, 248, 0.28) 1px, transparent 1px)',
-          backgroundSize: '36px 36px',
-        }}
-      />
-
-      {authenticatedRole && !localOnly ? (
-        <div className="relative w-full max-w-md rounded-3xl border border-[#1D9FD8]/30 bg-[#17161B]/95 p-7 sm:p-8 shadow-2xl space-y-5 text-center">
-          <div className="mx-auto w-14 h-14 rounded-full bg-[#1D9FD8]/15 border border-[#1D9FD8]/30 flex items-center justify-center text-[#38BDF8]">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#38BDF8]">
-              Active Session
-            </p>
-            <h1 className="font-heading text-2xl font-extrabold text-white">
-              {activeLockedCollege ? activeLockedCollege.name : authenticatedUsername || 'Super Admin'}
-            </h1>
-            <p className="text-xs text-slate-400">
-              {activeLockedCollege
-                ? `College Leader (${activeLockedCollege.username || activeLockedCollege.code})`
-                : 'THANAFUS 7.0 Official Control Portal'}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={() => navigate(dashboardRoute)}
-              className="w-full rounded-xl bg-gradient-to-r from-[#0284C7] to-[#2563EB] hover:brightness-110 text-white font-bold text-xs py-3.5 cursor-pointer transition"
-            >
-              Open Dashboard →
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void signOutSupabase()
-                logoutSession()
-              }}
-              className="w-full rounded-xl border border-[#E45231]/40 text-[#FF6B4A] hover:bg-[#E45231]/10 font-bold text-xs py-3 flex items-center justify-center gap-2 cursor-pointer transition"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </div>
-      ) : forgotMode ? (
-        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#17161B]/95 p-7 sm:p-9 shadow-2xl space-y-6">
-          <button
-            type="button"
-            onClick={() => {
-              setForgotMode(false)
-              setResetError(null)
-              setResetSuccessMsg(null)
-            }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Sign In
-          </button>
-
-          <div className="text-center space-y-2">
-            <div className="mx-auto w-14 h-14 rounded-full bg-[#F5A623]/15 border border-[#F5A623]/30 flex items-center justify-center text-[#F5A623]">
-              <KeyRound className="w-6 h-6" />
-            </div>
-            <h1 className="font-heading text-2xl font-extrabold text-white">
-              Forgot Password
-            </h1>
-            <p className="text-xs text-slate-400">
-              Select your College Name and send a request. The Super Admin sets the new password,
-              so nothing changes until they do.
-            </p>
-          </div>
-
-          <form onSubmit={handleForgotSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
-                Select College Name
-              </label>
-              <CustomSelect
-                value={resetCollegeId}
-                onChange={(val) => {
-                  setResetCollegeId(val)
-                  if (resetError) setResetError(null)
-                }}
-                ariaLabel="Select College Name"
-                className="w-full"
-                options={allCollegesList.map((c) => ({
-                  value: c.id,
-                  label: `${c.name} (${c.code})`,
-                  group: c.district,
-                }))}
-              />
-            </div>
-
-            {resetError && (
-              <p className="text-xs font-medium text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3.5 py-2.5">
-                {resetError}
-              </p>
-            )}
-
-            {resetSuccessMsg && (
-              <div className="text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-3 flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
-                <span>{resetSuccessMsg}</span>
-              </div>
-            )}
-
-            <p className="text-[11px] leading-relaxed text-slate-500">
-              The admin will set a new password for this college and hand it to your college
-              coordinator. Ask them for it after the request is approved.
-            </p>
-
-            <button
-              type="submit"
-              disabled={resetSending}
-              className="w-full rounded-xl bg-gradient-to-r from-[#F5A623] to-[#E45231] hover:brightness-110 text-[#111015] font-extrabold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition disabled:opacity-60"
-            >
-              <KeyRound className="w-4 h-4" />
-              <span>{resetSending ? 'Sending…' : 'Send request to admin'}</span>
-            </button>
-          </form>
-        </div>
-      ) : (
-        <div className="relative w-full max-w-[440px] rounded-3xl border border-white/10 bg-[#17161B]/95 p-7 sm:p-9 shadow-2xl space-y-6">
-          {localOnly && (
-            <div className="rounded-2xl border border-[#F4A629]/50 bg-[#F4A629]/10 p-3.5 text-[11px] font-semibold leading-relaxed text-[#F4A629] space-y-1.5">
-              <p>
-                This browser is signed out of the shared database, so it is showing its own saved
-                copy. Sign in below to load the live numbers.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate(dashboardRoute)}
-                className="underline underline-offset-2 cursor-pointer"
-              >
-                Continue with this browser's saved copy
-              </button>
-            </div>
-          )}
-          <div className="text-center space-y-2">
-            <div className="mx-auto w-14 h-14 rounded-full bg-[#1D9FD8]/15 border border-[#1D9FD8]/30 flex items-center justify-center text-[#38BDF8]">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
-              Official Sign In
-            </h1>
-            <p className="text-xs text-slate-400">
-              THANAFUS 7.0 • Enter your official username or email and password
-            </p>
-            <p className="text-[11px] leading-relaxed text-slate-500">
-              Admin: <span className="text-slate-300">admin</span> and your password.
-              College leader: <span className="text-slate-300">DSAHFZ001</span> and your password.
-              Judge: your email and password.
-              Media team: <span className="text-slate-300">media</span> and the team code.
-              Participant: your chest number and your college code.
-            </p>
-          </div>
-
-          <form onSubmit={handleSignIn} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
-                Email or Username
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  autoComplete="username"
-                  value={identifier}
-                  onChange={(e) => {
-                    setIdentifier(e.target.value)
-                    if (loginError) setLoginError(null)
-                  }}
-                  placeholder="Enter username or email..."
-                  className="w-full rounded-xl border border-white/15 bg-[#121D3A] pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#38BDF8]"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-slate-300">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetError(null)
-                    setResetSuccessMsg(null)
-                    setForgotMode(true)
-                  }}
-                  className="text-xs font-semibold text-[#38BDF8] hover:underline cursor-pointer"
-                >
-                  Forgot Password?
-                </button>
-              </div>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type={showPwd ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value)
-                    if (loginError) setLoginError(null)
-                  }}
-                  placeholder="Enter password..."
-                  className="w-full rounded-xl border border-white/15 bg-[#121D3A] pl-10 pr-10 py-3 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#38BDF8]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
-                  aria-label="Toggle password visibility"
-                >
-                  {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {loginError && (
-              <p className="text-xs font-medium text-[#FF6B4A] bg-[#E45231]/10 border border-[#E45231]/30 rounded-xl px-3.5 py-2.5">
-                {loginError}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-gradient-to-r from-[#0284C7] to-[#2563EB] hover:brightness-110 text-white font-bold text-sm py-3.5 flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Sign In</span>
-            </button>
-          </form>
-        </div>
-      )}
+  const roles = [
+    ['Participant','open-book','#83e1bf','Chest number','College code'],
+    ['College leader','college','#ffd463','College code','Password'],
+    ['Judge','trophy','#c9b6ff','Registered email','Password'],
+    ['Media team','radio','#ffb9cc','Username','Team code'],
+    ['Admin','verify','#ffac8b','Username','Password']
+  ]
+  const [choice, setChoice] = useState(0)
+  const [role,art,color,userLabel,passLabel] = roles[choice]
+  const active = authenticatedRole && (!isSupabaseConfigured || sharedSession ||
+    authenticatedRole === 'participant' || authenticatedRole === 'media_team')
+  const picture = (id:string, style:string) => <img className={style} src={'/festival/assets/'+id+'.webp'} alt="" />
+  return <div className="pagewrap ac-wrap">
+    <div className="ac-heading"><div className="p-eyebrow">Thanafus 7.0 · 2026–27</div>
+      <h1>{reset ? 'College login help' : 'Festival sign in'}</h1>
+      <p>{reset ? 'Ask the festival administrator to reset your college password.' :
+        active ? 'You are signed in.' : 'Choose your role and enter your festival credentials.'}</p>
+    </div>
+    {!reset && !active && <div className="ac-roles" role="group" aria-label="Choose your role">
+      {roles.map(([name,img,hue],i)=><button key={name} style={{'--hue':hue,'--order':i} as React.CSSProperties}
+        aria-pressed={i===choice} onClick={()=>{
+          setChoice(i); setIdentifier(i===4?'admin':i===3?'media':''); setPassword(''); setLoginError(null);setShowPwd(false)
+        }} disabled={busy}>{picture(img,'')}{name}</button>)}
+    </div>}
+    <section className="ac-ticket" style={{'--hue':color} as React.CSSProperties}>
+      <div className="ac-stub" aria-hidden="true">
+        <div className="ac-scene">{picture('sun','ac-sun')}{picture('cloud','ac-cloud')}{picture('leaf-cluster','ac-leaf')}
+          {picture('leaf-cluster','ac-leaf ac-mirror')}{picture(art,'ac-main')}{picture('sparkle','ac-spark')}</div>
+        <span>Thanafus 7.0</span>
+      </div>
+      <div className="ac-copy">
+      {reset ? <form onSubmit={handleForgotSubmit} className="accessForm">
+        <h2>Forgot password?</h2>
+        <label>College<select value={resetCollegeId} onChange={e=>{setResetCollegeId(e.target.value);setResetSuccessMsg(null);setResetError(null)}}>
+          {allCollegesList.map(c=><option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</select></label>
+        <p role="status">{resetError||resetSuccessMsg}</p>
+        <button className="cta primary" disabled={resetSending}>{resetSending?'Sending…':'Request reset'}</button>
+        <a href="#login" className="ac-link">Back to sign in</a>
+      </form> : active ? <div className="accessForm">
+        <h2>{activeLockedCollege?.name || authenticatedUsername || 'Festival account'}</h2>
+        <a className="cta primary" href={dashboardRoute}>Continue →</a>
+        <button className="cta" onClick={async()=>{await signOutSupabase();logoutSession();setSharedSession(false)}}>Sign out</button>
+      </div> : <form className="accessForm" onSubmit={async e=>{
+        e.preventDefault()
+        if(busy) return
+        setBusy(true)
+        try { await handleSignIn(e) } catch { setLoginError('Unable to sign in. Check your connection and try again.') }
+        finally { setBusy(false) }
+      }}>
+        <h2>{role}</h2>
+        <label>{userLabel}<input required name="username" autoComplete="username" value={identifier}
+          onChange={e=>setIdentifier(e.target.value)} /></label>
+        <label>{passLabel}<span className="passwordRow"><input required name="password" type={showPwd?'text':'password'}
+          autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} />
+          <button type="button" onClick={()=>setShowPwd(!showPwd)}>{showPwd?'Hide':'Show'}</button></span></label>
+        {loginError && <p role="alert">{loginError}</p>}
+        <div className="ac-actions"><button className="cta primary" disabled={busy}>{busy?'Signing in…':'Login →'}</button>
+          <a className="ac-link" href="#forgot-password">Forgot password?</a></div>
+      </form>}
+      </div>
     </section>
-  )
+  </div>
+}
+
+export function mountLogin(target: HTMLElement, page: string, data: () => import('@/festival/data').Festival) {
+  const root = createRoot(target)
+  const refresh = () => root.render(<FestivalLogin reset={page==='forgot-password'} visitors={data().participants} />)
+  refresh()
+  return Object.assign(() => root.unmount(), { refresh })
 }

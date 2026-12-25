@@ -1,0 +1,103 @@
+/* Controls added to the illustrated festival pages. */
+.accessForm{display:grid;gap:16px;min-width:0;text-align:left}
+.accessForm label{display:grid;gap:6px;font-weight:650;font-size:14px;min-width:0}
+.accessForm :is(input,select),.festivalFilters :is(input,select){font:500 16px var(--body);padding:13px 16px;border:var(--rim);border-radius:14px;background:white;color:var(--ink);min-width:0;max-width:100%}
+.accessForm input,.accessForm select{width:100%}
+.accessForm [role=alert]{color:#922508}
+.accessForm .ac-link{margin-top:0}
+.accessForm .passwordRow{display:flex;align-items:center;position:relative}
+.passwordRow button{position:absolute;right:16px;color:var(--navy);font-weight:700}
+.passwordRow input{padding-right:65px}
+.ac-copy{min-width:0}
+.ac-stub .ac-spark{width:12%;top:19%;left:10%}
+.resultGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr));gap:22px;margin-block:24px}
+.resultGrid .portalTile{min-width:0;overflow-wrap:anywhere}
+.resultGrid small{display:block}
+.resultGrid .portalTile:nth-child(3n+2){background:#FFE1D6}
+.resultGrid .portalTile:nth-child(3n+3){background:var(--ice)}
+.resultGrid .portalTile .memberPortrait{width:100px;height:116px;object-fit:cover;border-radius:12px;margin:0 0 17px;animation:none}
+.festivalFilters{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 18px}
+.festivalFilters [aria-pressed=true]{background:var(--navy);color:white}
+.awardLine,.tvLine{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:15px;padding:12px 0;border-top:1px dashed currentColor}
+.awardLine small{margin:5px 0 0}
+.festivalTV{background:var(--navy);color:white;padding:clamp(22px,5vw,80px);border-radius:26px;overflow:auto;font-size:clamp(16px,2vw,32px)}
+.festivalTV h2{font-size:1.5em}
+.festivalTV .resultGrid,.festivalTV button{color:var(--ink)}
+.festivalTV p{margin-bottom:18px}
+.festivalTV .cta{background:white}
+.festivalTV a.primary{color:var(--ink)}
+.festivalTV:fullscreen{border-radius:0}
+.festivalTV:fullscreen .infoActions{justify-content:center}
+.chestArt>span .phoneIdentity{position:absolute;width:50%;top:26%;left:25%}
+.identitySheet:empty,.hasRecord .folioLeft>:not(.identitySheet){display:none}
+/* Let the taller page size both leaves without a nested scroll area. */
+.identitySheet{width:100%;padding:10% 8%;min-width:0}
+@media screen{
+  .folio.hasRecord{display:grid;grid-template-columns:100%}
+  .hasRecord .leafBase{grid-area:1/1;position:relative;min-width:0}
+  .hasRecord .folioLeft{inset:auto auto auto -100%}
+}
+.bookIdentity{display:flex;flex-direction:column;gap:clamp(8px,1vw,14px);text-align:center;align-items:center;justify-content:center;min-height:100%;overflow-wrap:anywhere}
+.bookIdentity>small:first-child{color:var(--navy);letter-spacing:.08em;font-weight:750}
+.bookIdentity>h3{font:750 clamp(22px,calc(var(--leaf)*.065),32px)/1.08 var(--body);margin:0}
+.bookIdentity>a{color:var(--navy);font-weight:650;font-size:15px}
+.bookPhotos{display:flex;align-items:center;justify-content:center;gap:14px;width:100%}
+.bookPhotos .portrait,.bookPhotos a{width:min(42%,150px);border:var(--rim);border-radius:14px;box-shadow:2px 3px var(--ink);object-fit:cover;overflow:hidden}
+.bookPhotos .portrait{aspect-ratio:4/5;display:grid;place-items:center;background:var(--ice);font:800 58px var(--body);color:var(--navy);rotate:-3deg}
+.bookPhotos a img{width:100%;padding:4px;background:white}
+.bookActions{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-block:4px}
+.bookActions :is(a,button){border:1.5px solid;border-radius:40px;padding:7px 9px;font:700 12px/1.2 var(--body);background:white;box-shadow:0 2px var(--ink)}
+.bookActions :is(a,button):hover{background:var(--gold)}
+.hasRecord .folioRight .chestCard{position:relative;inset:auto;width:100%;padding:9% 8% 11%;min-width:0}
+.bookScores .scoreSheets{display:grid;grid-template-columns:minmax(0,1fr)}
+.bookScores .scoreSheets ul{grid-area:1/1;min-width:0;align-self:center}
+.scoreSheets ul[aria-hidden=true]{visibility:hidden}
+.scoreSheets ul[aria-hidden=false]{animation:scoreIn .24s ease-out}
+@keyframes scoreIn{from{opacity:.2;translate:5px 0}}
+.scorePaging{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:13px}
+.scorePaging button{border:1.5px solid var(--navy);border-radius:22px;color:var(--navy);background:white;padding:6px 12px;min-height:38px;font-weight:800}
+.scorePaging button:disabled{opacity:.42;cursor:default}
+.scorePaging button:enabled:hover{background:var(--gold)}
+.scorePaging span{white-space:nowrap}
+.hasRecord .folioRight .chestCard h2{font-size:clamp(23px,calc(.07 * var(--leaf)),32px)}
+.hasRecord .folioRight .chestBadge{margin-bottom:8px}
+.bookScores{padding:7px 3px 12px;overflow-wrap:anywhere;font-size:14px}
+.programCounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px;background:#fff1ce;border:1px solid #c5a878;border-radius:12px}
+.programCounts div{display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:6px 2px}
+.programCounts div+div{border-left:1px solid #ccb478}
+.programCounts small{font:750 12px/1.2 var(--body)}
+.programCounts strong{color:var(--navy);font:850 21px/1.14 var(--body)}
+.bookStats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.bookStats div{background:#ffe1d6;border:1.5px solid var(--ink);box-shadow:0 2px var(--ink);border-radius:12px;padding:8px}
+.bookStats div:nth-child(2),.bookStats div:nth-child(3){background:var(--ice)}
+.bookStats strong{display:block;font:750 22px/1.15 var(--body)}
+.bookStats small{font-size:12px;font-weight:600}
+.hasRecord .bookScores p{font-size:13px}
+.hasRecord .bookScores li span{margin:4px 0;color:var(--navy);font-size:12px}
+.hasRecord .bookActions button{font:700 12px var(--body)}
+.hasRecord .chestResult .chestPrimary{margin-top:12px;min-height:42px;font-size:15px}
+.hasRecord .folioNum{display:none}
+@media screen and (min-width:821px) and (max-height:840px){
+  .chestView:has(.hasRecord){padding-top:22px}
+  .hasRecord .folioRight .chestBadge{display:none}
+  .hasRecord .folioRight .chestCard,.identitySheet{padding:7% 8%}
+  .bookIdentity{gap:8px}
+  .bookPhotos .portrait,.bookPhotos a{width:min(38%,135px)}
+  .bookStats{margin:8px 0}
+  .bookStats div{padding:5px}
+  .bookScores{padding-bottom:0}
+  .hasRecord .chestResult .chestPrimary{margin-top:8px}
+}
+@media print{
+  #sitebar,#footer,#progress,.folioSky,.bookmark,.foldBook,.bookActions,.chestPrimary,.folioBits,.binding,.pullNote,.turningPaper,body:after{display:none!important}
+  .chestView,.folio,.hasRecord .folioRight,.hasRecord .folioRight .chestCard{position:static;display:block;transform:none;padding:0;width:100%;overflow:visible;border:none;box-shadow:none}
+  .hasRecord .folioLeft{display:flex;position:relative;inset:auto;width:100%;visibility:visible;border:none;box-shadow:none}
+  .identitySheet{padding-block:8px}
+  .hasRecord .leafBase::before{display:none}
+  .bookScores li{break-inside:avoid}
+  .scorePaging{display:none}
+  .bookScores .scoreSheets{display:block}
+  .scoreSheets ul[aria-hidden]{visibility:visible;animation:none}
+}
+
+.candidateNo{font:750 17px/1.35 var(--body);background:var(--gold);border:var(--rim);border-radius:12px;padding:7px 12px;box-shadow:0 2px var(--ink)}
