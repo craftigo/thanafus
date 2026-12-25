@@ -3,6 +3,7 @@ import shell from './shell.html?raw'
 import './theme.css'
 import './connected.css'
 import './phone.css'
+import { attachDock, createPhoneBook, phone as phoneMode } from './phone.js'
 import { initialFestival, loadFestival, escapeText, candidateDetails } from './data'
 import { mountBook } from './book'
 import { chestNumber } from './scores'
@@ -108,12 +109,18 @@ function mast(i){
 }
 // Gate artwork is static. Live updates must not restart the tower animations.
 $('.gateways').innerHTML=gateways.map((g,i)=>`<button class="gate" aria-haspopup="dialog" data-gate="${i}" style="--accent:${g.accent};--i:${i}">${mast(i)}<div class="tag">${g.name}${icon('arrow')}</div></button>`).join('');
+$('.origins').innerHTML=gateways.map((g,i)=>`
+ <button class="origin" data-gate="${i}" aria-haspopup="dialog" style="--i:${i}">
+  <span class="postcard">${mast(i)}</span>
+  <b>${g.name}</b><small>${gatewayDate(g)}</small>
+  <span class="rank">${ord.map(r=>'<i>'+r+'</i>').join('')}</span>
+ </button>`).join('');
 function updateHome(){
 all('.gateways .gate').forEach((button,i)=>{
  const g=gateways[i]
  button.setAttribute('aria-label',g.name+' gateway, explore '+g.colleges.length+' colleges')
 })
-$('.origins').innerHTML=gateways.map((g,i)=>`<button class="origin" data-gate="${i}" aria-haspopup="dialog"><img loading="lazy" alt="" src="/festival/assets/${g.img}.webp"><b>${g.name}</b><small>${gatewayDate(g)}</small><span class="rank">${ord.map(r=>'<i>'+r+'</i>').join('')}</span></button>`).join('');
+all('.origins .origin small').forEach((label,i)=>{label.textContent=gatewayDate(gateways[i])})
 $('.events').innerHTML=cdic.programs.slice(0,4).map((p,i)=>
  '<details><summary><span>'+p.code+'<small>'+p.duration+'</small></span><img loading="lazy" src="/festival/assets/'+
  ['microphone','books','open-book','radio'][i]+'.webp" alt=""><b>'+p.title+'</b></summary><p>'+
@@ -566,9 +573,11 @@ function makeCandidateBook(root, onClose) {
  const turn=q('.turningPaper'),ctx=turn.getContext('2d'),left=q('.folioLeft');
  const coverTitle=q('.frontTitle'),close=q('.foldBook');
  const mobile=matchMedia('(max-width:820px)');
+ const flip=createPhoneBook(book,()=>moving);
  function resize(){
   if(moving)settle();
-  q('.chestForm input').placeholder=mobile.matches?'Chest no.':'Chest number';
+  flip.sync(open);
+  q('.chestForm input').placeholder=mobile.matches&&!phoneMode.matches?'Chest no.':'Chest number';
  }
  let open=false, moving=false, ticket=0, start=null, images=[], finished=null;
  const plates=[['Azhiyur','books'],['Athinhal','campus'],['Alakkode','microphone'],['Nandi','trophy']];
@@ -671,6 +680,7 @@ function makeCandidateBook(root, onClose) {
   ribbon.setAttribute('aria-expanded',String(open));
   ribbon.setAttribute('aria-label',open?'Close candidate book':'Pull the ribbon to open the candidate book');
   close.hidden=!open;
+  flip.sync(open);
   const done=finished;finished=null;
   if(done)done();
  }
@@ -684,6 +694,7 @@ function makeCandidateBook(root, onClose) {
   if(paused){settle();return}
   book.classList.add('turning');
   close.hidden=true;card.inert=true;left.inert=true;cover.inert=true;ribbon.inert=true;
+  if(phoneMode.matches){flip.play(direction,settle);return}
   turn.hidden=false;
   const dims=sizePaper(),count=opening?4:3;
   const duration=opening?1.89:.98;
@@ -701,7 +712,7 @@ function makeCandidateBook(root, onClose) {
   ticket=requestAnimationFrame(tick);
  }
  function focusTitle(){
-  q('#chestTitle').focus({preventScroll:true});
+  flip.focus();
   const rect=book.getBoundingClientRect();
   // Scrolling up expands the sticky header, so leave room for its full height.
   const bar=parseFloat(getComputedStyle(sitebar).getPropertyValue('--bar'))||sitebar.offsetHeight;
@@ -713,8 +724,12 @@ function makeCandidateBook(root, onClose) {
  }
  function closeBook(){
   if(moving||!open)return;
-  onClose();
-  play('close',()=>{coverTitle.focus({preventScroll:true})});
+  const deferClear=phoneMode.matches;
+  if(!deferClear)onClose();
+  play('close',()=>{
+   if(deferClear){onClose();flip.sync(false)}
+   coverTitle.focus({preventScroll:true})
+  });
  }
  function toggle(){if(open)closeBook();else openBook()}
  cover.onclick=openBook;
@@ -748,6 +763,7 @@ function makeCandidateBook(root, onClose) {
  }
  resize();
  mobile.addEventListener('change',resize);
+ phoneMode.addEventListener('change',resize);
  document.addEventListener('keydown',key);
  settle();
  return {
@@ -757,7 +773,7 @@ function makeCandidateBook(root, onClose) {
    if(moving && open)return
    if(open)play('next',focusTitle,gate);else openBook()
   },
-  destroy(){cancelAnimationFrame(ticket);document.removeEventListener('keydown',key);mobile.removeEventListener('change',resize);paperCache.clear();images=[]}
+  destroy(){flip.cancel();phoneMode.removeEventListener('change',resize);cancelAnimationFrame(ticket);document.removeEventListener('keydown',key);mobile.removeEventListener('change',resize);paperCache.clear();images=[]}
  };
 }
 
@@ -772,6 +788,11 @@ function renderCandidate(root,initialChest='') {
    <div class="folio">
     <div class="folioStamps" hidden>${['books','campus','microphone','trophy'].map(n=>'<img alt="" data-art="'+n+'" src="'+portalAsset(n+'.webp')+'">').join('')}</div>
     <div class="folioBits" aria-hidden="true">${still('fountain-pen','folioPen')+still('sparkle','sparkleA')+still('sparkle','sparkleB')+still('sparkle','sparkleC')+still('lotus','folioFlower')}</div>
+    <div class="binderLoops" aria-hidden="true">${'<i></i>'.repeat(8)}</div>
+    <div class="bookTabs" role="group" aria-label="Candidate pages">
+     <button type="button"><span>01</span> Profile</button><button type="button"><span>02</span> Results</button>
+    </div>
+    <div class="mobileLeaf" aria-hidden="true" hidden>${still('open-book','pageIllustration')}<b>Thanafus 7.0</b></div>
     <div class="folioLeft leafBase">
      <div class="folioBrand">Thanafus 7.0</div>
      <div class="folioIntro">Candidate Portal</div>
@@ -788,6 +809,7 @@ function renderCandidate(root,initialChest='') {
     </div>
       <div class="folioGates">${landmark}</div>
       <div class="pageEnd">Unlimited Data · 1G Support</div>
+      <button type="button" class="mobileResults">View results <span aria-hidden="true">↑</span></button>
     </div>
     <div class="leafBase folioRight">
      <div class="chestCard" inert>
@@ -854,7 +876,7 @@ function renderCandidate(root,initialChest='') {
  const folio=root.querySelector('.folio')
  const identity=document.createElement('div')
  identity.className='identitySheet'
- root.querySelector('.folioLeft').append(identity)
+ root.querySelector('.mobileResults').before(identity)
  function clearProfile(){
    request++
    activeId=''
@@ -1456,12 +1478,14 @@ const inkDash='<svg class="inkDash" aria-hidden="true" viewBox="0 0 100 12" pres
 const linkMarkup=(name,label)=>`<a href="#${name}"><span>${label}</span>${inkDash}</a>`;
 // The desktop bar and the phone shortcuts share the same routes and active state.
 const menuLink=label=>linkMarkup(label.toLowerCase(),label);
-nav.innerHTML=`<div class="quickNav">${linkMarkup('gateways','Home')}${publicLinks.slice(0,4).map(menuLink).join('')}</div>`+
- publicLinks.slice(4).map(menuLink).join('')+
+const navPage=links=>'<div class="navGroup">'+links.map(menuLink).join('')+'</div>';
+nav.innerHTML='<div class="quickNav">'+linkMarkup('gateways','Home')+
+ '<div class="navWindow">'+navPage(publicLinks.slice(0,4))+navPage(publicLinks.slice(4))+'</div>'+
+ '<button type="button" class="navSwitch"><i></i><i></i></button></div>'+
  `<button id="festivalMenu" type="button" data-hub aria-haspopup="dialog" aria-controls="festivalDialog" aria-expanded="false">
   <span class="menuLabel">More</span><svg class="moreChevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>
-  <span class="phoneMenu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Menu</span>
   ${inkDash}</button>`;
+const syncDock=attachDock(nav.querySelector('.quickNav'));
 const festivalMenu=$('#festivalMenu');
 dialog.addEventListener('close',()=>{if(!dialog.open)festivalMenu.setAttribute('aria-expanded','false')});
 $('.authLink').innerHTML='Login'+portalIcon('arrow',16);
@@ -1655,6 +1679,7 @@ function routePage(){
   if(selected){a.setAttribute('aria-current','page');repeatDash(a.querySelector('.inkDash'))}
   else a.removeAttribute('aria-current');
  });
+ syncDock();
  if(sub)cleanupPage=publicPages[page](section,page,index,mode);
  if(!home){
   window.scrollTo({top:0,behavior:'instant'});

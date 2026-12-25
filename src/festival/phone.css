@@ -1,11 +1,13 @@
-/* On a phone the same five primary links stay within reach. The rest are in the desk. */
+/* Desktop uses one row of links. Only phones have a sliding dock. */
+.navWindow,.navGroup { display:contents }
+#sitebar #links .navSwitch,.phoneDesk,.bookTabs,.binderLoops,.mobileLeaf,.mobileResults { display:none }
 @media screen and (max-width:729px), screen and (max-width:1000px) and (max-height:520px) {
   :root {
     --bar:76px;
     --short-bar:60px;
     --logo-w:clamp(94px,27vw,114px);
     --short-logo:80px;
-    --dock: calc(69px + env(safe-area-inset-bottom, 0px));
+    --dock: calc(73px + env(safe-area-inset-bottom, 0px));
     scroll-padding-block: var(--short-bar) var(--dock);
   }
   #root { padding-bottom:var(--dock) }
@@ -17,51 +19,60 @@
   }
   #sitebar .siteTitle { height:auto; margin:0 }
   #sitebar .siteactions { margin-left:auto; flex-direction:row }
-  #sitebar .authLink, #sitebar #links #festivalMenu {
-    min-width:44px;
-    height:42px;
-    padding:0 14px;
-    border-radius:24px;
-    font:800 14px/1 var(--body);
+  #sitebar .authLink {
+    min-width:76px; height:42px; padding:0 15px;
+    border-radius:24px; font:800 14px/1 var(--body);
   }
-  #sitebar #links { order:3; flex:0 0 auto; width:auto; margin:0 }
-  #sitebar #links>a, #links .inkDash, #festivalMenu :is(.menuLabel,.moreChevron) { display:none }
-  #sitebar #links #festivalMenu { color:var(--navy); border:1.5px solid; animation:none }
-  .phoneMenu { display:flex; align-items:center; gap:6px }
-  #festivalMenu:is(.inSection,[aria-expanded=true]) { background:var(--tint) }
+  #sitebar #links { order:3; position:absolute; width:0; margin:0; padding:0 }
+  #sitebar #links #festivalMenu, #links .inkDash { display:none }
+  #footer .phoneDesk { display:flex; gap:14px; align-items:center; color:var(--navy); border:1.5px solid; border-radius:24px; padding:9px 18px; font-weight:800 }
   #sitebar #links .quickNav {
     position:fixed;
     inset:auto 0 0;
     display:grid;
-    grid-template-columns:repeat(5,minmax(0,1fr));
-    align-items:center;
+    grid-template-columns:minmax(0,1fr) minmax(0,4fr);
+    grid-template-rows:1fr;
     height:var(--dock);
-    padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));
+    padding:0 max(5px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(5px,env(safe-area-inset-left));
     border-top:1px solid #2b388e26;
     background:white;
     box-shadow:0 -3px 16px #1d36700b;
+    touch-action:pan-y pinch-zoom;
+    user-select:none;
+    -webkit-user-select:none;
   }
+  .quickNav .navWindow { display:grid; overflow:clip; min-width:0; grid-template-columns:minmax(0,1fr) }
+  .quickNav .navGroup { grid-area:1/1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); min-width:0 }
   #sitebar #links .quickNav a {
-    height:100%;
+    height:100%; min-width:0;
     flex-direction:column;
     justify-content:center;
-    gap:3px;
+    gap:2px;
     animation:none;
-    padding:0;
-    font:800 clamp(10px,2.95vw,13px)/1.2 var(--body);
-    letter-spacing:-.01em;
-    touch-action:manipulation;
+    padding:0 0 10px;
+    font:800 clamp(9.5px,2.88vw,13px)/1.12 var(--body);
+    letter-spacing:-.02em;
+    touch-action:pan-y pinch-zoom;
+    -webkit-user-drag:none;
+    transform:none;
   }
+  #sitebar #links .navSwitch {
+    display:flex; position:absolute; bottom:env(safe-area-inset-bottom,0px); left:60%; translate:-50% 0;
+    height:18px; width:65px; justify-content:center; gap:4px; padding:4px 0 1px; animation:none; transform:none;
+  }
+  .navSwitch i { width:5px; height:4px; border-radius:4px; background:#c4cae5; transition:background .25s,width .25s }
+  .quickNav[data-page="0"] .navSwitch i:first-child,.quickNav[data-page="1"] .navSwitch i:last-child { width:16px; background:var(--navy) }
   .quickNav a[href="#gateways"] { --icon:url(/festival/assets/festival-mark.webp) }
   .quickNav a[href="#teams"] { --icon:url(/festival/assets/nav-teams.webp) }
   .quickNav a[href="#candidate"] { --icon:url(/festival/assets/nav-candidate.webp) }
   .quickNav a[href="#scoreboard"] { --icon:url(/festival/assets/nav-scoreboard.webp) }
   .quickNav a[href="#results"] { --icon:url(/festival/assets/nav-results.webp) }
+  .quickNav a[href="#downloads"] { --icon:url(/festival/assets/nav-downloads.webp) }
+  .quickNav a[href="#gallery"] { --icon:url(/festival/assets/nav-gallery.webp) }
+  .quickNav a[href="#about"] { --icon:url(/festival/assets/nav-about.webp) }
+  .quickNav a[href="#contact"] { --icon:url(/festival/assets/nav-contact.webp) }
   .quickNav a::before {
-    content:"";
-    width:min(54px,90%);
-    height:33px;
-    border-radius:18px;
+    content:""; width:min(54px,90%); height:33px; border-radius:18px;
     background:var(--icon) center / 25px 25px no-repeat;
     transition:background-color .2s, scale .2s;
   }
@@ -124,19 +135,14 @@
 }
 @media screen and (max-width:359px) {
   #sitebar { gap:7px }
-  #sitebar #links #festivalMenu, #sitebar .authLink { padding-inline:10px; font-size:13px }
+  #sitebar .authLink { padding-inline:10px; font-size:13px }
   #gateways .eyebrow { font-size:12px }
   #gateways .gate .tag { font-size:13px; gap:6px }
 }
 @media screen and (max-width:1000px) and (max-height:520px) and (orientation:landscape) {
-  :root { --bar:60px; --short-bar:52px; --logo-w:86px; --short-logo:72px; --dock:0px }
-  #sitebar #links { display:contents }
-  #sitebar #links .quickNav { position:static; display:flex; height:auto; box-shadow:none; border:none; gap:1.6vw; padding:0 }
-  #sitebar #links .quickNav a { font-size:clamp(11px,1.6vw,14px); min-height:40px }
-  .quickNav a::before { display:none }
-  #sitebar #links .quickNav [aria-current] { text-decoration:underline 2px var(--orange); text-underline-offset:5px }
-  #sitebar .siteactions { margin-left:0 }
-  #sitebar #links #festivalMenu { order:3; padding:0 10px }
+  :root { --bar:60px; --short-bar:52px; --logo-w:86px; --short-logo:72px; --dock:calc(54px + env(safe-area-inset-bottom,0px)) }
+  #sitebar #links .quickNav a { flex-direction:row; gap:5px; padding-bottom:9px; font-size:clamp(11px,1.9vw,14px) }
+  .quickNav a::before { width:27px; height:27px; background-size:20px }
   #gateways { --scene-height:100svh; min-height:100svh; padding-bottom:14px }
   #gateways .intro { --mark-h:clamp(68px,17svh,96px); flex:none; margin:12px auto 2px; padding:0 }
   #gateways .eyebrow { font-size:12px }
@@ -151,12 +157,13 @@
 @media screen and (max-width:640px) and (max-height:520px) and (orientation:landscape) {
   #sitebar { padding-inline:12px; gap:6px }
   #sitebar .authLink svg { display:none }
-  #sitebar #links #festivalMenu, #sitebar .authLink { font-size:13px; padding-inline:10px }
-  #sitebar #links .quickNav { gap:1.2vw }
+  #sitebar .authLink { font-size:13px; padding-inline:10px }
+  #sitebar #links .quickNav a { font-size:11px; gap:2px }
+  .quickNav a::before { width:21px; height:23px; background-size:17px }
 }
 
 /* Open the cover about the spine, narrowing it as the facing page appears. */
-@media screen and (max-width:820px) {
+@media screen and (min-width:730px) and (max-width:820px) and (min-height:521px) {
   .chestView { grid-template-columns:minmax(0,1fr) }
   .folio {
     --page-w:min(44.5vw,345px,calc(50% - 14px));
@@ -199,34 +206,133 @@
   .chestView .bookScores li { padding:7px; line-height:1.3 }
   .hasRecord .chestResult .chestPrimary { margin-top:10px }
 }
-@media screen and (max-width:580px) {
-  .folio .folioGates { flex-direction:column; align-items:center }
-  .bookIdentity .candidateNo span { display:block }
-  .hasRecord .bookPhotos { flex-direction:column }
-  .hasRecord .bookPhotos .portrait { width:clamp(72px,23vw,112px) }
-  .hasRecord .bookPhotos a { width:clamp(75px,22vw,104px); border-radius:8px }
-  .programCounts, .bookStats { grid-template-columns:minmax(0,1fr); gap:0; overflow-wrap:anywhere }
-  .programCounts div, .bookStats div { display:flex; flex-direction:row; align-items:center; justify-content:space-between; text-align:left; gap:4px; padding:6px; border:0; border-radius:0; box-shadow:none }
-  .programCounts div+div { border-left:none; border-top:1px solid #ccb478 }
-  .bookStats { border-radius:10px; border:1px solid #a79169 }
-  .bookStats div:first-child { border-radius:9px 9px 0 0 }
-  .bookStats div:last-child { border-radius:0 0 9px 9px }
-  .bookStats div:nth-child(3) { background:#ffe1d6 }
-  .bookStats div:nth-child(4) { background:var(--ice) }
-  .programCounts small,.bookStats small { font-size:clamp(11px,3.1vw,13px); line-height:1.2; font-weight:800 }
-  .programCounts strong,.bookStats strong { font-size:clamp(14px,3.6vw,17px); line-height:1.2 }
-  .hasRecord .bookActions { gap:6px; width:100% }
-  .hasRecord .bookActions :is(a,button) { padding:5px 8px; min-height:35px; width:100%; font-size:12px }
-  .scorePaging { gap:3px; justify-content:space-around; font-size:12px }
-  .scorePaging button { width:36px; min-height:36px; padding:0; font-size:0 }
-  .scorePaging button::before { content:"←"; font-size:18px }
-  .scorePaging button:last-child::before { content:"→" }
-  .chestView .folioRight .bookScores li { font-size:13px }
-  .chestView .folioRight .bookScores p { font-size:12px }
+
+/* Top-bound phone notebook. The active leaf defines the height, with no inner scroller. */
+@media screen and (max-width:729px), screen and (max-width:1000px) and (max-height:520px) {
+  .chestView {
+    --leaf:min(86vw,390px);
+    grid-template-columns:minmax(0,1fr);
+    padding:clamp(29px,4svh,45px) 0 110px;
+    overflow:clip;
+    overflow-anchor:none;
+  }
+  .chestView .folio {
+    --paper-height:clamp(395px,100svh - var(--bar) - var(--dock) - 139px,540px);
+    width:var(--leaf);
+    justify-self:center;
+    transform:none;
+    border-radius:15px;
+    background:var(--navy);
+    box-shadow:0 9px #fffbec,0 11px var(--ink),0 15px #fffbec,0 17px var(--ink),0 21px var(--orange),0 23px var(--ink),2px 30px 0 #1b406425;
+  }
+  .folio .folioBits,.folio .turningPaper,.folio .bookSpine,.folio .folioNum { display:none }
+  .folio .binderLoops {
+    display:flex; justify-content:space-between; position:absolute; z-index:10;
+    top:-14px; left:10%; right:10%; height:31px; pointer-events:none;
+  }
+  .binderLoops i {
+    position:relative; width:clamp(8px,2.6vw,11px); border:1.6px solid var(--ink);
+    background:linear-gradient(90deg,#abb4d1 0%,#fafbff 35%,#cedbf2 60%,#7584ac 100%);
+    border-radius:8px; box-shadow:1px 3px 0 #20171850;
+  }
+  .binderLoops i::before {
+    content:""; position:absolute; z-index:-1; left:50%; bottom:-4px; transform:translateX(-50%);
+    width:15px; height:14px; border-radius:50%; background:var(--ink);
+    box-shadow:0 1px #fff9,0 0 0 2px #6c482c52;
+  }
+  .folio .binding {
+    inset:0; transform:none; transform-origin:50% 0; backface-visibility:hidden;
+  }
+  .folio .coverFace {
+    border:2px solid var(--ink); border-radius:15px;
+    background:linear-gradient(180deg,#3446a0 0 6%,var(--ink) 6% calc(6% + 2px),transparent 0),
+      linear-gradient(115deg,#ffb72c,#ffda86 48%,#ffb830 85%);
+    box-shadow:inset 0 -6px #e88529;
+  }
+  .folio .coverBack { display:none }
+  .folio .coverInset {
+    inset:11% 7% 6%; border-radius:53% 53% 15px 15px / 20% 20% 15px 15px;
+    padding-block:4% 2%; outline-offset:4px;
+  }
+  .folio .coverBrand { font-size:12px; letter-spacing:.12em; font-weight:900 }
+  .folio .frontTitle { font-size:clamp(38px, min(13vw,6.8svh),59px) }
+  .folio .coverArt { width:min(85%,32svh,245px) }
+  .folio .edition { font-size:11px }
+  .folio .foldBook { right:50%; min-height:41px; top:calc(100% + 42px) }
+  .folio .pullNote { right:30%; font-size:clamp(12px,3.9vw,16px) }
+  .folio .bookmark { right:10%; height:calc(91px + var(--pull)); z-index:0 }
+  .folio .leafBase,.folio .mobileLeaf {
+    inset:auto; width:100%; min-width:0; min-height:var(--paper-height);
+    border:2px solid var(--ink); border-radius:15px; box-shadow:none;
+    background:linear-gradient(180deg,#ebd09a,#fff2d0 4%,#fffdf2 12%,#fffdf3 97%,#ffefc7);
+    transform-origin:50% 0;
+  }
+  .folio .leafBase::before { inset:5.5% 4% 3%; border-radius:9px }
+  .folio .folioRight { position:relative; z-index:1 }
+  .folio .folioLeft { display:none }
+  .folio .mobileLeaf:not([hidden]) {
+    position:absolute; inset:0; display:grid; z-index:6; align-content:center; justify-items:center;
+    gap:20px; font:24px var(--title); color:var(--navy); backface-visibility:hidden;
+  }
+  .mobileLeaf img { width:55% }
+  .folio .folioRight .chestCard { width:100%; padding:36px 9% 29px; min-width:0 }
+  .folio .chestCard .chestArt { margin:0 auto 8px; width:min(41%,15svh,130px) }
+  .folio .chestCard:has(.chestReader:not([hidden])) .chestArt,.folio.hasRecord .chestArt { display:none }
+  .folio .chestCard .chestBadge { font:850 11px/1.2 var(--body); margin:0 0 6px; letter-spacing:.13em }
+  .folio .folioRight .chestCard h2 { font-size:clamp(28px,8vw,36px); line-height:1.08 }
+  .folio .chestCard p { font-size:15px; line-height:1.34; margin-top:7px }
+  .folio .chestForm { gap:10px; margin-top:16px }
+  .folio .chestForm input { font-size:16px }
+  .folio .chestForm label { padding-inline:12px; gap:8px }
+  .folio .chestCard :is(.chestPrimary,.chestScan,.chestForm label) { min-height:45px; font-size:16px }
+  .folio .chestCard .chestDivider { margin-block:10px }
+  .folio .chestReader video { width:100%; object-fit:cover }
+  .folio.hasRecord .leafBase { padding-top:76px }
+  .folio.hasRecord .folioLeft {
+    position:relative; inset:auto; z-index:2; display:flex; backface-visibility:hidden;
+  }
+  .folio.hasRecord:not(.onProfile):not(.flipping) .folioLeft,
+  .folio.hasRecord.onProfile:not(.flipping) .folioRight { display:none }
+  .folio.hasRecord.flipping .folioLeft { position:absolute; inset:0; height:100%; overflow:hidden; pointer-events:none }
+  .folio.hasRecord .bookTabs {
+    display:flex; position:absolute; z-index:5; inset:34px 8% auto;
+    padding:3px; border-radius:30px; border:1px solid #aa8d58;
+    background:#fff6da; gap:4px;
+  }
+  .bookTabs button { flex:1; border-radius:20px; font:800 14px var(--body); min-height:35px; color:var(--navy) }
+  .bookTabs button[aria-pressed="true"] { color:white; background:var(--navy) }
+  .bookTabs span { font-size:11px; opacity:.8; margin-right:2px }
+  .hasRecord .identitySheet { padding:18px 9% 10px }
+  .bookIdentity { gap:9px }
+  .bookIdentity>small:first-child,.folio.hasRecord .chestBadge { display:none }
+  .bookIdentity>h3 { font-size:clamp(21px,6vw,26px) }
+  .bookIdentity>a,.bookIdentity>small { font-size:14px; line-height:1.25 }
+  .bookIdentity .candidateNo { font-size:16px; width:100%; padding:7px }
+  .bookPhotos { gap:12px }
+  .bookPhotos .portrait,.bookPhotos a { width:min(42%,126px) }
+  .bookActions { gap:6px }
+  .hasRecord .bookActions :is(a,button) { padding:7px; font-size:12px; min-height:36px }
+  .folio.hasRecord .folioLeft .mobileResults {
+    display:flex; align-items:center; justify-content:center; gap:11px;
+    width:82%; min-height:45px; margin:0 0 30px;
+    background:var(--gold); border:2px solid var(--ink); box-shadow:1px 3px var(--ink);
+    border-radius:36px; font-weight:800;
+  }
+  .mobileResults span { font-size:22px }
+  .folio.hasRecord .folioRight .chestCard { padding:15px 8% 30px }
+  .bookScores { padding:0 }
+  .bookStats { margin:8px 0; gap:6px }
+  .bookStats div { padding:5px }
+  .bookStats strong,.programCounts strong { font-size:19px }
+  .programCounts small { font-size:clamp(11px,3vw,13px) }
+  .bookScores .scoreSheets ul { margin-block:9px }
+  .bookScores .scoreSheets li { padding:9px 11px; line-height:1.3; font-size:15px }
+  .hasRecord .bookScores p { font-size:13px }
+  .hasRecord .chestResult .chestPrimary { margin-top:12px }
 }
-@media screen and (max-width:360px) {
-  .chestView .folioRight .chestCard { padding-inline:7% }
-  .chestView .chestCard :is(.chestPrimary,.chestScan) svg { display:none }
-  .folio .folioBrand { font-size:9px }
-  .hasRecord .scorePaging button { width:32px; min-height:34px }
+@media screen and (max-width:359px) {
+  .folio .chestCard p { font-size:14px }
+  .folio .chestCard :is(.chestPrimary,.chestScan,.chestForm label) { font-size:15px }
+  .folio .scorePaging button { padding:6px 9px }
+  .hasRecord .bookActions :is(a,button) { font-size:11px; padding-inline:5px }
 }

@@ -214,7 +214,7 @@ dialog[open] .window{animation:open .34s cubic-bezier(.2,1.2,.5,1)}
 .stars span img{width:22px}.stars span:empty{width:4px;height:4px;background:#C9CDE2;border-radius:50%}
 .edge{position:absolute;width:10%;animation:birdfly 8s ease-in-out infinite}
 .edge-l{left:8%;top:26%}.edge-r{right:7%;bottom:22%;scale:-1 1;animation-delay:-4s}
-.origin img{height:96px;animation:bob 4s infinite}.origin:nth-child(2) img{animation-delay:-1s}.origin:nth-child(3) img{animation-delay:-2s}
+
 .origin:hover{color:var(--gold)}.tracks path.pulseLine{stroke:#FFF3DD;stroke-width:5;stroke-dasharray:.055 .945;animation:pass 1.8s linear infinite;opacity:var(--pathGlow,0);transition:opacity .3s}
 @keyframes pass{from{stroke-dashoffset:.055}to{stroke-dashoffset:-.945}}
 .rank i{border-radius:50%;box-shadow:none!important;width:37px;height:37px}
@@ -266,7 +266,7 @@ footer{background:var(--ink)}
  .chapters h2{font-size:clamp(34px,9.3vw,60px)}.chapters p{font-size:17px;margin-top:12px}
  .zone{padding:58px 5%}.kicker{font-size:12px}h2{font-size:10vw}.lead{font-size:15px;max-width:390px;margin-top:16px}
  .rank{gap:4px}.rank i{font-size:11px;width:7vw;height:7vw}
- .origin{width:33.333%;padding:8px 0}.origin b{font-size:5.35vw}.origin img{height:64px}.finish b{font-size:28px}
+ .origin{width:33.333%;padding:8px 0}.origin b{font-size:5.35vw}.finish b{font-size:28px}
  .strip div{font-size:24px}.events{grid-template-columns:1fr;margin-top:28px;gap:16px}
  details{padding:14px 18px}summary{position:relative;padding-left:77px}summary b{margin:10px 0 4px;font-size:23px}.events summary img{position:absolute;left:-5px;top:8px;width:66px;height:62px;margin:0}
  summary:after{font-size:13px}
@@ -286,7 +286,7 @@ html:has(.paused){scroll-behavior:auto}
 .mast .device{left:41%;bottom:10%;width:29%}
 .gate .art-0 .paper{animation-delay:-.4s}
 .mast .infinite{top:47%!important;left:46%!important}
-.origin img{width:auto}
+
 @media(min-width:730px) and (max-width:870px){.goldbird{right:5%}.cloud-s{top:49%}}
 @media(min-width:730px) and (max-aspect-ratio:1/1){.intro{top:18%}.gateways{bottom:14%}}
 @media(max-width:729px) and (min-aspect-ratio:7/10){
@@ -1966,3 +1966,71 @@ html{scroll-padding-top:var(--short-bar)}
  #sitebar .siteTitle{margin-right:21px}
 }
 @media(max-width:430px){.siteactions{flex-direction:column;align-items:stretch;gap:9px}}
+
+/* Three illustrated gateways converge at the Nandi finale. */
+#route {
+  background:radial-gradient(ellipse at 50% 61%,#4647ab 0%,#2b388e 50%,#1c286c 100%);
+  padding-block:clamp(55px,6vw,95px);
+}
+#route .kicker { color:#ffdc9d; letter-spacing:.17em }
+#route .lead { margin-top:16px; max-width:700px; text-wrap:balance; color:#f2f4ff }
+#route .chart { max-width:1050px; margin:clamp(28px,3.5vw,52px) auto 28px }
+#route .origin {
+  --card:#e6f7ff; --sky-color:#bdeaff;
+  position:relative;
+  width:min(28%,275px);
+  border-radius:50% 50% 16px 16px / 46% 46% 16px 16px;
+  background:var(--card); color:#17235e;
+  border:2px solid #171a36;
+  box-shadow:0 3px 0 var(--card),0 6px 0 #171a36,0 12px 28px #11174135;
+  padding:0 0 clamp(10px,1.4vw,17px);
+  gap:clamp(5px,.7vw,9px); overflow:hidden;
+  transition:translate .24s,box-shadow .24s;
+}
+#route .origin:nth-child(2) { --card:#fff4d7; --sky-color:#ffda93 }
+#route .origin:nth-child(3) { --card:#ffe8de; --sky-color:#ffbda9 }
+#route .origin .postcard {
+  display:grid; width:100%; justify-items:center;
+  background:radial-gradient(circle at 50% 80%,#fff9 0 31%,transparent 31.5% 39%,#fff6 39.3% 40.3%,transparent 40.5%),
+    linear-gradient(var(--sky-color),var(--card));
+  padding:6% 0 0;
+}
+#route .postcard .mast { width:76%; display:block; color:var(--ink) }
+#route .origin b { font-size:clamp(22px,2.8vw,35px); letter-spacing:-.02em }
+#route .origin small { font-size:clamp(12px,1.2vw,16px); color:#303252; font-weight:800; line-height:1.1 }
+#route .rank { margin-top:4px; gap:5px; align-items:end; width:75%; justify-content:center }
+#route .rank i { background:#ffc44c; border:1.5px solid var(--ink); width:28%; height:29px; border-radius:7px; font:850 14px/1 var(--body) }
+#route .rank i:nth-child(2) { background:#d6e5f8 }
+#route .rank i:nth-child(3) { background:#ffc0a0 }
+#route .origin:is(:hover,:focus-visible) { translate:0 -5px; box-shadow:0 6px 0 var(--card),0 9px #171a36,0 0 0 3px #ffca68 }
+#route .tracks { height:clamp(68px,8.6vw,112px); margin-top:5px; overflow:visible }
+#route .tracks path { stroke-linecap:round }
+#route .tracks path.pulseLine { stroke-width:4; stroke-dasharray:.01 .99; animation-duration:2.2s }
+#route .finish { gap:5px; position:relative }
+#route .finish b { font-size:clamp(32px,3.4vw,46px) }
+#route .finish>span { font-size:clamp(14px,1.25vw,18px); font-weight:750; color:#ffe3a9 }
+#route .cupArt { position:relative; width:clamp(150px,17vw,212px); display:grid; place-items:center; margin-bottom:7px }
+#route .cupArt img { width:54%; z-index:1 }
+#route .cupArt::before {
+  content:""; position:absolute; width:114%; aspect-ratio:1;
+  background:repeating-conic-gradient(from 0deg,#ffdb89 0deg 1.4deg,transparent 1.6deg 15deg);
+  mask-image:radial-gradient(closest-side,transparent 46%,#0009 49%,transparent 92%);
+  animation:spin 34s linear infinite;
+}
+#route .cupArt::after { content:""; position:absolute; width:37%; height:6%; bottom:-5%; background:#141a594d; border-radius:50% }
+#route .cupArt svg { position:absolute; width:100%; height:100%; color:#ffd56f }
+#route .edge { width:clamp(50px,6%,95px); z-index:-1 }
+#route .edge-l { left:6%; top:22% }
+@media(max-width:729px){
+  #route { padding-inline:3% }
+  #route .chart { width:100% }
+  #route h2 { font-size:clamp(30px,8.7vw,53px) }
+  #route .lead { width:92%; font-size:clamp(14px,3.7vw,16px) }
+  #route .origin { width:31%; border-radius:60vw 60vw 11px 11px; border-width:1.5px }
+  #route .origin b { font-size:clamp(17px,4.8vw,26px) }
+  #route .origin small { font-size:clamp(10px,2.75vw,14px) }
+  #route .postcard .mast { width:88% }
+  #route .rank { gap:3px; width:92%; margin-top:3px }
+  #route .rank i { font-size:clamp(10px,2.6vw,12px); height:22px; width:30%; border:1px solid; border-radius:5px }
+  #route .edge-l { top:53% }
+}
