@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowLeft, CheckCircle2, Lock, MessageSquare, Phone, Save, Search, User } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, MessageSquare, Phone, RotateCcw, Save, Search, User } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
@@ -25,7 +25,6 @@ const JudgeCommandCenter: React.FC = () => {
   const pendingScores = useFestStore((s) => s.pendingScores)
   const venues = useFestStore((s) => s.venues)
   const saveScore = useFestStore((s) => s.saveScore)
-  const lockEventScores = useFestStore((s) => s.lockEventScores)
   const showToast = useFestStore((s) => s.showToast)
 
   const judge = judges.find((j) => j.id === currentJudgeId) ?? judges[0]
@@ -33,7 +32,7 @@ const JudgeCommandCenter: React.FC = () => {
   const [query, setQuery] = useState('')
   const [judgeNameByEvent, setJudgeNameByEvent] = useState<Record<string, string>>({})
   const [judgePhoneByEvent, setJudgePhoneByEvent] = useState<Record<string, string>>({})
-  const [gatewayFilter, setGatewayFilter] = useState<string>('all')
+  const [gatewayFilter, setGatewayFilter] = useState<string>('Gateway 1 · Azhiyur')
   const [catFilter, setCatFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
   const [typeFilter, setTypeFilter] = useState<'all' | 'stage' | 'off_stage' | 'individual' | 'group'>('all')
   const [selectedEventId, setSelectedEventId] = useState<string>(searchParams.get('event') || events[0]?.id || '')
@@ -158,7 +157,6 @@ const JudgeCommandCenter: React.FC = () => {
               value={gatewayFilter}
               onChange={setGatewayFilter}
               options={[
-                { value: 'all', label: 'All Gateways (Combined)' },
                 { value: 'Gateway 1 · Azhiyur', label: 'Gateway 1 · Azhiyur' },
                 { value: 'Gateway 2 · Athinhal', label: 'Gateway 2 · Athinhal' },
                 { value: 'Gateway 3 · Alakkode', label: 'Gateway 3 · Alakkode' },
@@ -301,32 +299,15 @@ const JudgeCommandCenter: React.FC = () => {
                 <CheckCircle2 className="w-4 h-4" /> Published &amp; live! Read-only for judges.
               </span>
             ) : (
-              <>
-                <button
-                  type="button"
-                  disabled={entries.length === 0 || !hasJudgeName}
-                  onClick={handleSaveAll}
-                  title={!hasJudgeName ? 'Enter Judge Name to save scores' : undefined}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <Save className="w-3.5 h-3.5" /> Save Scores
-                </button>
-                <button
-                  type="button"
-                  disabled={entries.length === 0 || !hasJudgeName}
-                  onClick={() => {
-                    if (!hasJudgeName) {
-                      showToast('Please enter Judge Name before locking event')
-                      return
-                    }
-                    lockEventScores(event.id)
-                  }}
-                  title={!hasJudgeName ? 'Enter Judge Name to lock event' : undefined}
-                  className="px-4 py-2 rounded-xl bg-[#E85432] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <Lock className="w-3.5 h-3.5" /> Lock Event
-                </button>
-              </>
+              <button
+                type="button"
+                disabled={entries.length === 0 || !hasJudgeName}
+                onClick={handleSaveAll}
+                title={!hasJudgeName ? 'Enter Judge Name to save scores' : undefined}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Save className="w-3.5 h-3.5" /> Save Official Scores
+              </button>
             )}
           </div>
         </motion.div>
@@ -537,12 +518,40 @@ const JudgeCommandCenter: React.FC = () => {
           </div>
           <textarea
             rows={2}
+            disabled={isLocked}
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}
             placeholder="Provide constructive feedback, notes on tajweed, rhythm, expression, or evaluation remarks..."
-            className="w-full rounded-xl bg-[#111015] border border-white/10 p-3 text-xs text-white placeholder:text-slate-500 outline-none focus:border-[#1D9FD8]"
+            className="w-full rounded-xl bg-[#111015] border border-white/10 p-3 text-xs text-white placeholder:text-slate-500 outline-none focus:border-[#1D9FD8] disabled:opacity-50"
           />
         </div>
+
+        {!isLocked && (
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+            <button
+              type="button"
+              disabled={entries.length === 0}
+              onClick={() => {
+                setGradeDraft({})
+                setPosDraft({})
+                setFeedback('')
+                showToast('Draft scores reset')
+              }}
+              className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset All Scores
+            </button>
+            <button
+              type="button"
+              disabled={entries.length === 0 || !hasJudgeName}
+              onClick={handleSaveAll}
+              title={!hasJudgeName ? 'Enter Judge Name to save scores' : undefined}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Save className="w-3.5 h-3.5" /> Save Official Scores
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
