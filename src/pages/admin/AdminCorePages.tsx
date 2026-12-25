@@ -2052,10 +2052,18 @@ export const AdminRegistrationsPage: React.FC = () => {
             // An entry left over from before a wipe can point at students who are no
             // longer on any roster. It has nobody to print, so it must not take a
             // numbered line on the sheet and push every real contestant down one.
-            return reg.participantIds.some(
+            const onRoster = reg.participantIds.some(
               (pid) => participants.some((person) => person.id === pid) ||
                 Boolean(reg.participants?.find((carried) => carried.id === pid && carried.fullName)),
             )
+            if (!onRoster) return false
+            // A row with no name, no chest number and no code letter prints an empty
+            // line a judge cannot use. It must not take a numbered line either.
+            const named = reg.participantIds.some((pid) => {
+              const person = participants.find((candidate) => candidate.id === pid)
+              return Boolean(person && (person.fullName || person.chestNumber || person.codeLetter))
+            })
+            return named || Boolean(codeText(reg.codeLetter))
           })
           .slice()
           .sort((a, b) => codeText(a.codeLetter).localeCompare(codeText(b.codeLetter), undefined, { numeric: true }))
@@ -2093,7 +2101,10 @@ export const AdminRegistrationsPage: React.FC = () => {
           const college = colleges.find((c) => c.id === reg.collegeId)
           const people = reg.participantIds
             .map((pid) => participants.find((p) => p.id === pid))
-            .filter(Boolean)
+            .filter(
+              (person): person is NonNullable<typeof person> =>
+                Boolean(person && (person.fullName || person.chestNumber || person.codeLetter)),
+            )
           if (people.length === 0) return []
           return people.map((person) => ({
             codeLetter: codeText(reg.codeLetter),
