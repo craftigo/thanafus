@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Download, Eye, Lock, Pencil, RotateCcw, Save, ScanLine, ShieldAlert, Trash2, Unlock } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
@@ -38,6 +38,10 @@ export const AdminResultsPage: React.FC = () => {
     what: string
     detail: string
   } | null>(null)
+  const [gradeDraft, setGradeDraft] = useState<Record<string, '' | 'A' | 'B' | 'C'>>({})
+  const [posDraft, setPosDraft] = useState<Record<string, '' | '1' | '2' | '3'>>({})
+  const [remarksDraft, setRemarksDraft] = useState<string>('')
+  const showToast = useFestStore((s) => s.showToast)
 
   const resolveScoreGw = (s: (typeof scores)[number]) =>
     s.gateway || colleges.find((c) => c.id === s.collegeId)?.district || 'Gateway 1 · Azhiyur'
@@ -67,6 +71,44 @@ export const AdminResultsPage: React.FC = () => {
       ? { '': 0, '1': 10, '2': 5, '3': 3 }
       : { '': 0, '1': 5, '2': 3, '3': 1 }
     return gp + (pMap[posStr] || 0)
+  }
+
+  useEffect(() => {
+    if (!inspectEventId) return
+    const currentScores = scores.filter(
+      (s) =>
+        s.eventId === inspectEventId &&
+        (gatewayFilter === 'all' || resolveScoreGw(s) === gatewayFilter)
+    )
+    const nextGrades: Record<string, '' | 'A' | 'B' | 'C'> = {}
+    const nextPos: Record<string, '' | '1' | '2' | '3'> = {}
+    currentScores.forEach((s) => {
+      nextGrades[s.id] = (s.grade as '' | 'A' | 'B' | 'C') || ''
+      nextPos[s.id] = s.position ? (String(s.position) as '1' | '2' | '3') : ''
+    })
+    setGradeDraft(nextGrades)
+    setPosDraft(nextPos)
+    const firstRemarks = currentScores.find((s) => s.remarks?.trim())?.remarks ?? ''
+    setRemarksDraft(firstRemarks)
+  }, [inspectEventId, gatewayFilter])
+
+  const handleSaveInspectChanges = () => {
+    if (!inspectEvent) return
+    const isGroup = inspectEvent.participationType === 'group'
+    inspectScores.forEach((sc) => {
+      const nextGrade = gradeDraft[sc.id] ?? ((sc.grade as '' | 'A' | 'B' | 'C') || '')
+      const nextPosStr = posDraft[sc.id] ?? (sc.position ? (String(sc.position) as '1' | '2' | '3') : '')
+      const pts = calcPoints(isGroup, nextGrade, nextPosStr)
+      updateScoreEntry(sc.id, {
+        grade: nextGrade || undefined,
+        position: nextPosStr ? (Number(nextPosStr) as 1 | 2 | 3) : undefined,
+        totalScore: pts,
+        pointsAwarded: pts,
+        remarks: remarksDraft.trim(),
+      })
+    })
+    showToast(`Saved changes for ${inspectEvent.code} — ${inspectEvent.title}`)
+    setInspectEventId(null)
   }
 
   return (
@@ -196,145 +238,189 @@ export const AdminResultsPage: React.FC = () => {
         onClose={() => setInspectEventId(null)}
         title={inspectEvent ? `${inspectEvent.code} — ${inspectEvent.title}` : 'Judge Scores'}
         subtitle="Review judge-submitted grades, positions, remarks & edit directly"
+        maxWidth="max-w-6xl"
         light={light}
+        footer={
+          inspectEvent && inspectScores.length > 0 ? (
+            <div className="flex items-center justify-end gap-2.5 w-full">
+              <button
+                type="button"
+                onClick={() => setInspectEventId(null)}
+                className={cn(
+                  'px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition',
+                  light
+                    ? 'border-slate-300 text-slate-700 hover:bg-slate-100'
+                    : 'border-white/15 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]'
+                )}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveInspectChanges}
+                className="px-4 py-2 rounded-xl bg-[#F4A629] text-[#111015] text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer hover:brightness-105 transition"
+              >
+                <Save className="w-3.5 h-3.5" />
+                Save Changes
+              </button>
+            </div>
+          ) : undefined
+        }
       >
         {inspectEvent && (
-          <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+          <div className="space-y-5 max-h-[68vh] overflow-y-auto pr-1">
             {inspectScores.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">
                 No judge scores submitted for this program yet.
               </p>
             ) : (
-              inspectScores.map((sc) => {
-                const reg = registrations.find((r) => r.id === sc.registrationId)
-                const col = colleges.find((c) => c.id === sc.collegeId)
-                const judge = judges.find((j) => j.id === sc.judgeId)
-                const names = (reg?.participantIds || [])
-                  .map((pid) => participants.find((p) => p.id === pid)?.fullName)
-                  .filter(Boolean)
-                  .join(', ')
-                const isGroup = inspectEvent.participationType === 'group'
+              <>
+                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#081026]">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="py-3 px-4">Code Letter</th>
+                        <th className="py-3 px-4">Candidate / Chest No</th>
+                        <th className="py-3 px-4 min-w-[155px]">Grade</th>
+                        <th className="py-3 px-4 min-w-[175px]">Position / Place</th>
+                        <th className="py-3 px-4 text-right">Total Score</th>
+                        <th className="py-3 px-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06]">
+                      {inspectScores.map((sc) => {
+                        const reg = registrations.find((r) => r.id === sc.registrationId)
+                        const col = colleges.find((c) => c.id === sc.collegeId)
+                        const judge = judges.find((j) => j.id === sc.judgeId)
+                        const names = (reg?.participantIds || [])
+                          .map((pid) => participants.find((p) => p.id === pid)?.fullName)
+                          .filter(Boolean)
+                          .join(', ')
+                        const cdicNumbers = (reg?.participantIds || [])
+                          .map((pid) => participants.find((p) => p.id === pid)?.chestNumber)
+                          .filter(Boolean)
+                          .join(', ')
+                        const rawCode = (reg?.codeLetter || sc.codeLetter || '').trim()
+                        const isCdicInCode = /^HFZ\d+$/i.test(rawCode)
+                        const assignedCodeLetter = rawCode && !isCdicInCode ? rawCode : ''
+                        const displayCdic = cdicNumbers || (isCdicInCode ? rawCode : '')
+                        const isGroup = inspectEvent.participationType === 'group'
+                        const curGrade = gradeDraft[sc.id] ?? ((sc.grade as '' | 'A' | 'B' | 'C') || '')
+                        const curPos = posDraft[sc.id] ?? (sc.position ? (String(sc.position) as '1' | '2' | '3') : '')
+                        const curPts = calcPoints(isGroup, curGrade, curPos)
 
-                return (
-                  <div
-                    key={sc.id}
-                    className="rounded-2xl border border-white/10 bg-[#081026] p-4 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#38BDF8]">
-                            {codeLabel(sc.codeLetter)}
-                          </span>
-                          <span className="text-xs font-bold text-white">
-                            {names || reg?.teamName || 'Participant'}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          {col?.name || sc.collegeId} • Judge: <strong className="text-[#F4A629]">{judge?.name || sc.judgeId}</strong> • Updated {sc.updatedAt}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-lg bg-[#1D9FD8]/20 px-2.5 py-1 text-xs font-extrabold text-[#38BDF8]">
-                          {sc.pointsAwarded} pts
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPendingScoreDelete({
-                              id: sc.id,
-                              what: `${inspectEvent.code} ${inspectEvent.title} - ${
-                                names || reg?.teamName || 'entry with no student on the roster'
-                              } - judge ${judge?.name || sc.judgeId}`,
-                              detail: `Only this judge's score for this entry is removed${
-                                sc.totalScore ? ` (${sc.totalScore} marks` : ''
-                              }${sc.totalScore ? (sc.pointsAwarded ? `, ${sc.pointsAwarded} pts)` : ')') : ''}. The entry and its students stay, and the college's points are recalculated.${
-                                sc.status === 'locked' || sc.status === 'published' || inspectEvent.resultsPublished
-                                  ? ' These results are locked or published, so the standings change with this.'
-                                  : ''
-                              }`,
-                            })
-                          }
-                          className="inline-flex items-center gap-1 rounded-lg bg-rose-500/20 px-2.5 py-1.5 text-[11px] font-bold text-rose-300 transition hover:bg-rose-500/30 cursor-pointer"
-                          aria-label={`Delete score for ${names || reg?.teamName || 'this entry'}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Delete score
-                        </button>
-                      </div>
-                    </div>
+                        return (
+                          <tr key={sc.id} className="hover:bg-white/[0.02] transition">
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              {assignedCodeLetter ? (
+                                <span className="inline-flex items-center rounded-lg border border-[#1D9FD8]/40 bg-[#1E2A78] px-2.5 py-1 font-mono text-xs font-bold text-[#38BDF8]">
+                                  {codeLabel(assignedCodeLetter)}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-400">
+                                  Pending
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {displayCdic && (
+                                  <span className="rounded bg-[#F4A629]/15 border border-[#F4A629]/30 px-2 py-0.5 font-mono text-[11px] font-bold text-[#F4A629]">
+                                    {displayCdic}
+                                  </span>
+                                )}
+                                <p className="text-xs font-bold text-white">
+                                  {names || reg?.teamName || 'Participant'}
+                                </p>
+                              </div>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                {col?.name || sc.collegeId} • Judge: <span className="text-[#F4A629]">{judge?.name || sc.judgeId}</span>
+                              </p>
+                            </td>
+                            <td className="py-3 px-4">
+                              <CustomSelect
+                                value={curGrade}
+                                onChange={(val) =>
+                                  setGradeDraft((prev) => ({
+                                    ...prev,
+                                    [sc.id]: val as '' | 'A' | 'B' | 'C',
+                                  }))
+                                }
+                                options={[
+                                  { value: '', label: 'No Grade' },
+                                  { value: 'A', label: 'Grade A (+5)' },
+                                  { value: 'B', label: 'Grade B (+3)' },
+                                  { value: 'C', label: 'Grade C (+1)' },
+                                ]}
+                              />
+                            </td>
+                            <td className="py-3 px-4">
+                              <CustomSelect
+                                value={curPos}
+                                onChange={(val) =>
+                                  setPosDraft((prev) => ({
+                                    ...prev,
+                                    [sc.id]: val as '' | '1' | '2' | '3',
+                                  }))
+                                }
+                                options={[
+                                  { value: '', label: 'No Position' },
+                                  { value: '1', label: `1st Place (+${isGroup ? 10 : 5})` },
+                                  { value: '2', label: `2nd Place (+${isGroup ? 5 : 3})` },
+                                  { value: '3', label: `3rd Place (+${isGroup ? 3 : 1})` },
+                                ]}
+                              />
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <span className="inline-flex min-w-[38px] justify-center rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs font-extrabold text-white tabular-nums">
+                                {curPts}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingScoreDelete({
+                                    id: sc.id,
+                                    what: `${inspectEvent.code} ${inspectEvent.title} - ${
+                                      names || reg?.teamName || 'entry with no student on the roster'
+                                    } - judge ${judge?.name || sc.judgeId}`,
+                                    detail: `Only this judge's score for this entry is removed${
+                                      sc.totalScore ? ` (${sc.totalScore} marks` : ''
+                                    }${sc.totalScore ? (sc.pointsAwarded ? `, ${sc.pointsAwarded} pts)` : ')') : ''}. The entry and its students stay, and the college's points are recalculated.${
+                                      sc.status === 'locked' || sc.status === 'published' || inspectEvent.resultsPublished
+                                        ? ' These results are locked or published, so the standings change with this.'
+                                        : ''
+                                    }`,
+                                  })
+                                }
+                                className="rounded-lg bg-rose-500/20 text-rose-400 p-1.5 cursor-pointer hover:bg-rose-500/30 transition"
+                                aria-label={`Delete score for ${names || reg?.teamName || 'this entry'}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
-                          Grade
-                        </label>
-                        <CustomSelect
-                          value={sc.grade || ''}
-                          onChange={(val) => {
-                            const nextGrade = val as '' | 'A' | 'B' | 'C'
-                            const posStr = sc.position ? String(sc.position) : ''
-                            const pts = calcPoints(isGroup, nextGrade, posStr)
-                            updateScoreEntry(sc.id, {
-                              grade: nextGrade || undefined,
-                              totalScore: pts,
-                              pointsAwarded: pts,
-                            })
-                          }}
-                          options={[
-                            { value: '', label: 'No Grade' },
-                            { value: 'A', label: 'Grade A (+5)' },
-                            { value: 'B', label: 'Grade B (+3)' },
-                            { value: 'C', label: 'Grade C (+1)' },
-                          ]}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
-                          Position / Place
-                        </label>
-                        <CustomSelect
-                          value={sc.position ? String(sc.position) : ''}
-                          onChange={(val) => {
-                            const pts = calcPoints(isGroup, sc.grade || '', val)
-                            updateScoreEntry(sc.id, {
-                              position: val ? (Number(val) as 1 | 2 | 3) : undefined,
-                              totalScore: pts,
-                              pointsAwarded: pts,
-                            })
-                          }}
-                          options={[
-                            { value: '', label: 'No Position' },
-                            { value: '1', label: `1st Place (+${isGroup ? 10 : 5})` },
-                            { value: '2', label: `2nd Place (+${isGroup ? 5 : 3})` },
-                            { value: '3', label: `3rd Place (+${isGroup ? 3 : 1})` },
-                          ]}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
-                          Remarks / Judge Note
-                        </label>
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="text"
-                            defaultValue={sc.remarks}
-                            onBlur={(e) => {
-                              if (e.target.value !== sc.remarks) {
-                                updateScoreEntry(sc.id, { remarks: e.target.value })
-                              }
-                            }}
-                            placeholder="Remarks..."
-                            className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white"
-                          />
-                          <Save className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })
+                {/* Judge Feedback & Remarks */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-[#F4A629] block">
+                    Judge Feedback &amp; Remarks
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={remarksDraft}
+                    onChange={(e) => setRemarksDraft(e.target.value)}
+                    placeholder="Describe program quality, remarks, or notes..."
+                    className="w-full rounded-2xl border border-white/10 bg-[#081026] px-4 py-3 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[#F4A629]"
+                  />
+                </div>
+              </>
             )}
           </div>
         )}

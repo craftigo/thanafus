@@ -18,7 +18,7 @@ import {
 import { LenisProvider, ScrollProgressBar } from '@/components/motion/MotionPrimitives'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
 import { useFestStore } from '@/store/useFestStore'
-import { isLocalHostEnvironment } from '@/utils/hostGuard'
+import { isHomePageEnabled } from '@/utils/hostGuard'
 import { cn } from '@/utils/cn'
 
 const PUBLIC_NAV = [
@@ -37,7 +37,7 @@ export const PublicLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { pathname } = useLocation()
   const authenticatedRole = useFestStore((s) => s.authenticatedRole)
-  const isLocal = isLocalHostEnvironment()
+  const isLocal = isHomePageEnabled()
   const navItems = isLocal ? PUBLIC_NAV : PUBLIC_NAV.filter((item) => item.to !== '/')
   const dashboardTo =
     authenticatedRole === 'super_admin'

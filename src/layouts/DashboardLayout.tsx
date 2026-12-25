@@ -41,7 +41,7 @@ import type { DemoRole } from '@/types'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { ThanafusLogo } from '@/components/ThanafusLogo'
-import { isLocalHostEnvironment } from '@/utils/hostGuard'
+import { isHomePageEnabled } from '@/utils/hostGuard'
 import { SyncNotice } from '@/components/ui/SyncNotice'
 import { DatabaseLoadGate } from '@/components/ui/DatabaseLoadGate'
 import { RosterSyncBanner } from '@/components/ui/RosterSyncBanner'
@@ -191,7 +191,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const [supportOpen, setSupportOpen] = useState(false)
 
   const light = dashboardTheme === 'light'
-  const isLocal = isLocalHostEnvironment()
+  const isLocal = isHomePageEnabled()
   const navItems = ROLE_NAV[role]
   const navGroups = groupNavItems(navItems)
   const bottomTabs = MOBILE_BOTTOM_TABS[role]

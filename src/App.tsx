@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
-import { isLocalHostEnvironment } from '@/utils/hostGuard'
+import { isHomePageEnabled } from '@/utils/hostGuard'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
@@ -141,7 +141,7 @@ export function App() {
           <Route element={<PublicLayout />}>
             <Route
               path="/"
-              element={isLocalHostEnvironment() ? <HomePage /> : <Navigate to="/login" replace />}
+              element={isHomePageEnabled() ? <HomePage /> : <Navigate to="/login" replace />}
             />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/theme" element={<ThemePage />} />
