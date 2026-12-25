@@ -678,6 +678,8 @@ interface FestState {
   lockEventScores: (eventId: string) => void
   unlockEventScores: (eventId: string) => void
   publishEventResults: (eventId: string, publish: boolean) => void
+  /** Publish one program: an item on one gateway's day (null = every gateway with scores). */
+  publishProgramResults: (eventId: string, gateway: string | null, publish: boolean) => void
   rollbackResultVersion: (versionId: string) => void
 
   // Penalties, Appeals, Replacements
@@ -760,10 +762,19 @@ function refileCategories<T extends { dob?: string; ageCategory?: string }>(list
 
 function recalculateColleges(colleges: College[], scores: ScoreEntry[], penalties: Penalty[], events: EventItem[]): College[] {
   const publishedEventIds = new Set(events.filter((e) => e.resultsPublished).map((e) => e.id))
+  // An item published gateway by gateway counts only the rows that are published: the
+  // other gateways' marks are still being entered, so they must not move the board.
+  const perGateway = new Set(
+    events.filter((e) => (e.publishedGateways?.length ?? 0) > 0).map((e) => e.id),
+  )
 
   // Base baseline points from initial colleges so 50 colleges keep rich standings, plus live delta from published scores
   const updated = colleges.map((col) => {
-    const colScores = scores.filter((s) => s.collegeId === col.id && publishedEventIds.has(s.eventId))
+    const colScores = scores.filter(
+      (s) =>
+        s.collegeId === col.id &&
+        (s.status === 'published' || (publishedEventIds.has(s.eventId) && !perGateway.has(s.eventId))),
+    )
     const initialCol = INITIAL_COLLEGES.find((c) => c.id === col.id)
     const initialEarned = initialCol ? initialCol.earnedPoints : col.earnedPoints
 
@@ -2039,31 +2050,42 @@ export const useFestStore = create<FestState>()(
           toastMessage: 'Scores unlocked by Super Admin',
         })),
 
-      publishEventResults: (eventId, publish) =>
+      publishEventResults: (eventId, publish) => {
+        // The item-wide switch: every gateway that has scores for it.
+        get().publishProgramResults(eventId, null, publish)
+      },
+
+      /**
+       * Publish or unpublish one program: the item on one gateway's day.
+       *
+       * A program is what the public results page prints, so publishing Gateway 1's
+       * Qiraath must not put Gateway 2's unfinished places on the page. `gateway` of
+       * null covers every gateway that has scores for the item, which is what the
+       * item-wide button does.
+       */
+      publishProgramResults: (eventId, gateway, publish) =>
         set((state) => {
-          const eventScores = state.scores.filter((s) => s.eventId === eventId)
           const event = state.events.find((e) => e.id === eventId)
           const resolveGw = (s: ScoreEntry) =>
             s.gateway || state.colleges.find((c) => c.id === s.collegeId)?.district || 'Gateway 1 · Azhiyur'
+          const eventScores = state.scores.filter((s) => s.eventId === eventId)
+          const gateways = gateway ? [gateway] : [...new Set(eventScores.map(resolveGw))]
+          const targets = new Set(gateways)
+          const inProgram = (s: ScoreEntry) => s.eventId === eventId && targets.has(resolveGw(s))
 
-          // Rank within each gateway separately if judge didn't already assign positions
-          const gwBuckets = new Map<string, ScoreEntry[]>()
-          eventScores.forEach((s) => {
-            const gw = resolveGw(s)
-            const arr = gwBuckets.get(gw) || []
-            arr.push(s)
-            gwBuckets.set(gw, arr)
+          // Places are counted inside this one program, and a place the judges already
+          // named is kept.
+          const program = eventScores.filter(inProgram).sort((a, b) => b.totalScore - a.totalScore)
+          const places = new Map<string, 1 | 2 | 3>()
+          program.forEach((s, index) => {
+            const next = s.position ?? (s.totalScore > 0 ? ((index + 1) as 1 | 2 | 3) : undefined)
+            if (next && next <= 3) places.set(s.id, next)
           })
-          gwBuckets.forEach((arr) => arr.sort((a, b) => b.totalScore - a.totalScore))
 
           const rankedScores = state.scores.map((s) => {
-            if (s.eventId !== eventId) return s
-            const gw = resolveGw(s)
-            const bucket = gwBuckets.get(gw) || []
-            const idx = bucket.findIndex((es) => es.id === s.id)
-            const autoPos = idx === 0 ? 1 : idx === 1 ? 2 : idx === 2 ? 3 : undefined
-            const pos = s.position ?? (s.totalScore > 0 ? autoPos : undefined)
-            const grade = s.grade
+            if (!inProgram(s)) return s
+            const reg = state.registrations.find((r) => r.id === s.registrationId)
+            const pos = places.get(s.id)
             const posPts = event
               ? pos === 1
                 ? event.pointsConfig.first
@@ -2074,11 +2096,11 @@ export const useFestStore = create<FestState>()(
                     : 0
               : 0
             const gradePts = event
-              ? grade === 'A'
+              ? s.grade === 'A'
                 ? event.pointsConfig.gradeA
-                : grade === 'B'
+                : s.grade === 'B'
                   ? event.pointsConfig.gradeB
-                  : grade === 'C'
+                  : s.grade === 'C'
                     ? 1
                     : 0
               : 0
@@ -2086,31 +2108,41 @@ export const useFestStore = create<FestState>()(
 
             return {
               ...s,
-              gateway: gw,
-              position: pos as 1 | 2 | 3 | undefined,
-              grade,
+              gateway: resolveGw(s),
+              position: pos,
               pointsAwarded: pts,
               status: (publish ? 'published' : 'locked') as ScoreEntry['status'],
+              // Stamped here, not at print time: the public view carries students but
+              // not entries, so a published poster needs its students on the score.
+              participantIds: reg?.participantIds ?? s.participantIds,
+              teamName: reg?.teamName ?? s.teamName,
             }
           })
 
-          const nextEvents = state.events.map((e) =>
-            e.id === eventId
-              ? { ...e, resultsPublished: publish, status: publish ? ('completed' as const) : ('pending_results' as const) }
-              : e
-          )
+          const nextEvents = state.events.map((e) => {
+            if (e.id !== eventId) return e
+            const published = new Set(e.publishedGateways ?? (e.resultsPublished ? gateways : []))
+            gateways.forEach((gw) => (publish ? published.add(gw) : published.delete(gw)))
+            const publishedGateways = [...published]
+            return {
+              ...e,
+              publishedGateways,
+              resultsPublished: publishedGateways.length > 0,
+              status: publishedGateways.length > 0 ? ('completed' as const) : ('pending_results' as const),
+            }
+          })
 
-          const nextVersionNum =
-            state.resultVersions.filter((rv) => rv.eventId === eventId).length + 1
+          const nextVersionNum = state.resultVersions.filter((rv) => rv.eventId === eventId).length + 1
+          const where = gateway ? gateway : gateways.join(', ')
           const newVersion: ResultVersion = {
             id: `rv-${Date.now()}`,
             eventId,
             versionNumber: nextVersionNum,
             source: 'manual_correction',
             changedBy: 'Super Admin (Demo)',
-            reason: publish ? 'Published official demo results' : 'Unpublished results for review',
+            reason: publish ? `Published official results for ${where}` : `Unpublished results for ${where}`,
             timestamp: new Date().toLocaleTimeString(),
-            summary: `${event?.title ?? eventId} — ${eventScores.length} entries`,
+            summary: `${event?.title ?? eventId} — ${where} — ${program.length} entries`,
             snapshotScores: rankedScores.filter((s) => s.eventId === eventId),
             pointsImpact: 'Leaderboard recalculated automatically',
           }
@@ -2121,8 +2153,8 @@ export const useFestStore = create<FestState>()(
             resultVersions: [newVersion, ...state.resultVersions],
             colleges: recalculateColleges(state.colleges, rankedScores, state.penalties, nextEvents),
             toastMessage: publish
-              ? `Results published for ${event?.title ?? eventId} — Leaderboard updated!`
-              : `Results unpublished for ${event?.title ?? eventId}`,
+              ? `Results published for ${event?.title ?? eventId}${gateway ? ` · ${gateway}` : ''} — posters are live`
+              : `Results unpublished for ${event?.title ?? eventId}${gateway ? ` · ${gateway}` : ''}`,
           }
         }),
 

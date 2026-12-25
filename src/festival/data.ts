@@ -23,8 +23,9 @@ export function festivalData(snapshot: SyncableFestData & { albums?: unknown[] }
   const colleges = rows<College>(snapshot.colleges, INITIAL_COLLEGES).filter(c => !c.status || c.status === 'approved')
   const events = rows<EventItem>(snapshot.events, INITIAL_EVENTS)
   const published = new Set(events.filter(e => e.resultsPublished).map(e => e.id))
-  const scores = rows<ScoreEntry>(snapshot.scores).filter(s =>
-    published.has(s.eventId) && s.status === 'published')
+  // The row's own status is the gate. A program is published gateway by gateway, so
+  // the item's flag alone must not print another gateway's unpublished places.
+  const scores = rows<ScoreEntry>(snapshot.scores).filter(s => s.status === 'published' && published.has(s.eventId))
   const schedule = rows<FestProgram>(snapshot.programs).filter(p => p.status === 'Published' && p.placement)
   const times = timesForPrograms(schedule, settings)
   const gateways = GATEWAYS.map((gateway, index) => {

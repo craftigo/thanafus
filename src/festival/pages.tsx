@@ -4,8 +4,10 @@ import type { Festival } from './data'
 import { escapeText as esc } from './data'
 import { GATEWAYS, entryGateway } from '@/utils/gateways'
 import { INITIAL_VENUES } from '@/data/mock/operations'
+import { ResultsPostersPage } from './results'
 
 const pages: Record<string,[string,string,string]> = {
+  results:['Festival results','Search a program for its first, second and third place posters.','trophy'],
   schedule:['Festival schedule','Published times and stages for each gateway.','pennant'],
   updates:['Festival updates','Notices and news from the festival desk.','radio'],
   article:['Festival news','','radio'],
@@ -135,6 +137,7 @@ function Kiosk({data}:{data:Festival}){
 }
 
 function Page({page,data,id}:{page:string,data:Festival,id:string}){
+  if(page==='results')return <ResultsPostersPage data={data} initialGateway={/^[0-2]$/.test(id)?Number(id):-1}/>
   if(page==='schedule')return <Schedule data={data}/>
   if(page==='tv')return <Television data={data}/>
   if(page==='kiosk')return <Kiosk data={data}/>
