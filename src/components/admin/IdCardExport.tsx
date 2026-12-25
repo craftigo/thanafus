@@ -32,6 +32,44 @@ export interface IdCardExportProps {
 /** A3: 297 x 420 mm. Two cards across, five down, at 120 mm a card. */
 const PER_SHEET = 10
 
+/** Photos are fetched this many at a time. */
+const PHOTO_CONCURRENCY = 6
+
+/** A photo that has not come back by then is left out instead of holding the export. */
+const PHOTO_TIMEOUT_MS = 8000
+
+/** The whole photo pass stops after this, so a slow database can never hold the export. */
+const PHOTO_BUDGET_MS = 40000
+
+/** Cards put on the page per frame while the sheet is being filled. */
+const CARDS_PER_TICK = 10
+
+async function mapWithLimit<T>(
+  items: T[],
+  limit: number,
+  run: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  let next = 0
+  const workers = new Array(Math.min(limit, items.length)).fill(0).map(async () => {
+    while (next < items.length) {
+      const index = next
+      next += 1
+      await run(items[index], index)
+    }
+  })
+  await Promise.all(workers)
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), ms)
+    promise
+      .then((value) => resolve(value))
+      .catch(() => resolve(null))
+      .finally(() => window.clearTimeout(timer))
+  })
+}
+
 export const IdCardExport: React.FC<IdCardExportProps> = ({
   scopeLabel,
   students,
@@ -43,6 +81,9 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
   const [query, setQuery] = useState('')
   const [photos, setPhotos] = useState<Record<string, string | null>>({})
   const [printing, setPrinting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [mountedCards, setMountedCards] = useState(0)
+  const [ready, setReady] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const printCards = useRef<{ values: IdCardValues; photo?: string | null }[]>([])
 
@@ -85,52 +126,112 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
   const missingFields = person ? valuesFor(person).missing : []
 
   const withPhotos = async (list: Participant[]) => {
-    const out: { values: IdCardValues; photo?: string | null }[] = []
+    const out: { values: IdCardValues; photo?: string | null }[] = new Array(list.length)
+    // Values are built once for the whole batch instead of on every render.
+    const valuesById = new Map(list.map((student) => [student.id, valuesFor(student)]))
     let done = 0
-    setProgress({ done: 0, total: list.length })
-    for (const student of list) {
-      let photo = photos[student.id]
-      if (photo === undefined) {
-        photo = await fetchParticipantPhoto(student.id)
-        setPhotos((prev) => ({ ...prev, [student.id]: photo ?? null }))
-      }
-      out.push({ values: valuesFor(student), photo: photo ?? null })
-      done += 1
+    let lastTick = 0
+    const tick = (force = false) => {
+      const now = performance.now()
+      if (!force && now - lastTick < 150) return
+      lastTick = now
       setProgress({ done, total: list.length })
     }
-    return out
+    setProgress({ done: 0, total: list.length })
+
+    // Photos are fetched a few at a time instead of one after another: a college of 40
+    // used to wait 40 round trips, and a gateway of 135 waited 135 of them.
+    const fetched = new Map<string, string | null>()
+    const deadline = performance.now() + PHOTO_BUDGET_MS
+    await mapWithLimit(list, PHOTO_CONCURRENCY, async (student, index) => {
+      let photo: string | null | undefined = photos[student.id]
+      if (photo === undefined) {
+        if (fetched.has(student.id)) photo = fetched.get(student.id) ?? null
+        else if (performance.now() > deadline) photo = null
+        else {
+          photo = await withTimeout(
+            fetchParticipantPhoto(student.id),
+            Math.min(PHOTO_TIMEOUT_MS, Math.max(1000, deadline - performance.now())),
+          )
+          fetched.set(student.id, photo)
+        }
+      }
+      out[index] = { values: valuesById.get(student.id)!, photo: photo ?? null }
+      done += 1
+      tick()
+    })
+    tick(true)
+    if (fetched.size > 0) {
+      setPhotos((prev) => {
+        const next = { ...prev }
+        for (const [id, photo] of fetched) next[id] = photo
+        return next
+      })
+    }
+    return out.filter(Boolean)
   }
 
   const print = async (list: Participant[]) => {
-    if (list.length === 0) return
-    printCards.current = await withPhotos(list)
-    // The artwork is an image; wait for it so no card prints without its design.
-    await Promise.all(
-      ['/idcard/card-sheet.png'].map(
-        (src) =>
-          new Promise<void>((resolve) => {
-            const img = new Image()
-            img.onload = () => resolve()
-            img.onerror = () => resolve()
-            img.src = src
-          }),
-      ),
-    )
-    setProgress(null)
-    setPrinting(true)
+    if (list.length === 0 || busy) return
+    setBusy(true)
+    try {
+      printCards.current = await withPhotos(list)
+      setProgress(null)
+      setMountedCards(0)
+      setReady(false)
+      setPrinting(true)
+    } finally {
+      setBusy(false)
+    }
   }
 
-  // Once the sheet is on the page, hand it to the browser's print dialog.
+  // The sheet is filled a page at a time so the browser is never asked to lay out and
+  // decode hundreds of cards in one go.
   useEffect(() => {
     if (!printing) return
-    const after = () => setPrinting(false)
-    window.addEventListener('afterprint', after)
-    const timer = window.setTimeout(() => window.print(), 350)
-    return () => {
-      window.removeEventListener('afterprint', after)
-      window.clearTimeout(timer)
+    const total = printCards.current.length
+    if (mountedCards >= total) return
+    const next = Math.min(total, mountedCards + CARDS_PER_TICK)
+    const frame = requestAnimationFrame(() => setMountedCards(next))
+    return () => cancelAnimationFrame(frame)
+  }, [printing, mountedCards])
+
+  // Print only once every card is on the page and its pictures have decoded.
+  useEffect(() => {
+    if (!printing) return
+    if (mountedCards < printCards.current.length) return
+    let cancelled = false
+    const run = async () => {
+      const images = Array.from(document.querySelectorAll<HTMLImageElement>('.idcard-print-portal img'))
+      await Promise.all(
+        images.map((img) =>
+          img.decode ? img.decode().catch(() => undefined) : Promise.resolve(undefined),
+        ),
+      )
+      if (cancelled) return
+      // one frame for the browser to paint the decoded sheet before the dialog opens
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
+      if (cancelled) return
+      setReady(true)
+      // A browser that wants a click for the print dialog gets one from the button
+      // below; Chrome opens it here, and either way the sheet is already on the page.
+      try {
+        window.print()
+      } catch {
+        /* the button is the fallback */
+      }
     }
-  }, [printing])
+    const after = () => {
+      setPrinting(false)
+      setReady(false)
+    }
+    window.addEventListener('afterprint', after)
+    void run()
+    return () => {
+      cancelled = true
+      window.removeEventListener('afterprint', after)
+    }
+  }, [printing, mountedCards])
 
   const sheets = Math.ceil(students.length / PER_SHEET)
 
@@ -161,7 +262,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
         <button
           type="button"
           onClick={() => print(person ? [person] : [])}
-          disabled={!person || progress !== null}
+          disabled={!person || busy}
           className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40"
         >
           Print this card
@@ -169,7 +270,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
         <button
           type="button"
           onClick={() => print(shown)}
-          disabled={shown.length === 0 || progress !== null}
+          disabled={shown.length === 0 || busy}
           className="rounded-xl bg-[#FF4D2E] text-white px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40"
         >
           Export all {shown.length} on A3 ({Math.ceil(shown.length / PER_SHEET)} sheet{Math.ceil(shown.length / PER_SHEET) === 1 ? '' : 's'})
@@ -178,6 +279,34 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
 
       {progress && (
         <p className="text-xs opacity-70">Loading photos {progress.done} of {progress.total}…</p>
+      )}
+
+      {printing && ready && (
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs flex flex-wrap items-center gap-3">
+          <span>
+            {printCards.current.length} card{printCards.current.length === 1 ? '' : 's'} ready on{' '}
+            {Math.ceil(printCards.current.length / PER_SHEET)} A3 sheet
+            {Math.ceil(printCards.current.length / PER_SHEET) === 1 ? '' : 's'}. If the print dialog did not open by
+            itself, open it here and choose "Save as PDF".
+          </span>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-lg bg-emerald-500 text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            Open print dialog
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPrinting(false)
+              setReady(false)
+            }}
+            className="rounded-lg border border-current/25 px-3 py-1.5 text-xs cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
       )}
 
       {person && (
@@ -212,7 +341,7 @@ export const IdCardExport: React.FC<IdCardExportProps> = ({
       {printing &&
         createPortal(
           <div className="idcard-print-portal">
-            <IdCardPrintSheet cards={printCards.current} perPage={PER_SHEET} />
+            <IdCardPrintSheet cards={printCards.current.slice(0, mountedCards)} perPage={PER_SHEET} />
           </div>,
           document.body,
         )}
