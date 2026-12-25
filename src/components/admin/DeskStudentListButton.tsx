@@ -36,7 +36,7 @@ export const DeskStudentListButton: React.FC<{
     const inGateway = (collegeId: string) => {
       if (!gateway) return true
       const college = colleges.find((one) => one.id === collegeId)
-      return Boolean(college) && collegeGateway(college) === gateway
+      return college ? collegeGateway(college) === gateway : false
     }
     const scoped = participants
       .filter((person) => inGateway(person.collegeId))
