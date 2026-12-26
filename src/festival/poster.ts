@@ -4,11 +4,17 @@
  * One drawing routine paints the poster for the public results page, the admin
  * preview and the download, so what the admin sees is exactly what a student saves.
  *
- * His artwork replaces this template later, and that is two edits and nothing else:
- *   1. point `background.src` at his image (keep the 1080 x 1350 frame), and
- *   2. move the numbers under `photo` and `fields` to where his layout wants them.
+ * Two pictures live here:
+ *   - his artwork (public/posters/winner-1st|2nd|3rd.jpg), drawn by the winner-poster
+ *     generator in src/utils/winnerPoster.ts: the student's photo inside the black
+ *     rounded frame, the name and the program on their two lines;
+ *   - the drawn template below, kept as the fallback for a poster whose artwork cannot
+ *     load, so a results page never ends up with a blank card.
+ *
  * No component reads a coordinate of its own; everything goes through this file.
  */
+
+import { generateWinnerPosterDataUrl } from '@/utils/winnerPoster'
 
 export type PosterPlace = 1 | 2 | 3
 
@@ -265,15 +271,46 @@ function paintPhoto(ctx: CanvasRenderingContext2D, template: PosterTemplate, ent
   ctx.restore()
 }
 
+/**
+ * Paint the official artwork for this place. False means the artwork could not be used
+ * (it failed to load, or the entry has no name to print) and the drawn template takes
+ * over. Nothing is left half-drawn on the canvas when it returns false.
+ */
+async function paintArtworkPoster(canvas: HTMLCanvasElement, entry: PosterEntry): Promise<boolean> {
+  // An entry with no name would print a made-up one on his artwork; the drawn template
+  // carries the program and the college instead, so it keeps that case.
+  if (!entry.name.trim()) return false
+  try {
+    const dataUrl = await generateWinnerPosterDataUrl({
+      place: entry.place,
+      studentName: entry.name,
+      programName: entry.program,
+      photoUrl: entry.photoUrl,
+    })
+    const art = await loadImage(dataUrl)
+    const ctx = canvas.getContext('2d')
+    if (!art || !ctx) return false
+    canvas.width = art.naturalWidth || 1080
+    canvas.height = art.naturalHeight || 1440
+    ctx.drawImage(art, 0, 0, canvas.width, canvas.height)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function paintPoster(
   canvas: HTMLCanvasElement,
   entry: PosterEntry,
-  template: PosterTemplate = POSTER_TEMPLATE,
+  template?: PosterTemplate,
 ): Promise<void> {
+  if (!template && (await paintArtworkPoster(canvas, entry))) return
+  const paint = template ?? POSTER_TEMPLATE
+
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  canvas.width = template.width
-  canvas.height = template.height
+  canvas.width = paint.width
+  canvas.height = paint.height
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     try {
@@ -284,55 +321,55 @@ export async function paintPoster(
   }
 
   const [wordmark, crest, photo] = await Promise.all([
-    loadImage(template.wordmark.src),
-    loadImage(template.crest.src),
+    loadImage(paint.wordmark.src),
+    loadImage(paint.crest.src),
     entry.photoUrl ? loadImage(entry.photoUrl) : Promise.resolve(null),
   ])
 
-  paintBase(ctx, template)
+  paintBase(ctx, paint)
 
-  if (template.background) {
-    const art = await loadImage(template.background.src)
+  if (paint.background) {
+    const art = await loadImage(paint.background.src)
     if (art) {
-      const scale = Math.max(template.width / art.width, template.height / art.height)
+      const scale = Math.max(paint.width / art.width, paint.height / art.height)
       const w = art.width * scale
       const h = art.height * scale
-      ctx.drawImage(art, (template.width - w) / 2, (template.height - h) / 2, w, h)
-      if (template.background.tint) {
-        ctx.fillStyle = template.background.tint
-        ctx.fillRect(0, 0, template.width, template.height)
+      ctx.drawImage(art, (paint.width - w) / 2, (paint.height - h) / 2, w, h)
+      if (paint.background.tint) {
+        ctx.fillStyle = paint.background.tint
+        ctx.fillRect(0, 0, paint.width, paint.height)
       }
     }
   }
 
   if (crest) {
     ctx.save()
-    ctx.globalAlpha = template.crest.alpha
-    const ratio = template.crest.size / crest.width
-    ctx.drawImage(crest, template.crest.x - template.crest.size / 2, template.crest.y - (crest.height * ratio) / 2, template.crest.size, crest.height * ratio)
+    ctx.globalAlpha = paint.crest.alpha
+    const ratio = paint.crest.size / crest.width
+    ctx.drawImage(crest, paint.crest.x - paint.crest.size / 2, paint.crest.y - (crest.height * ratio) / 2, paint.crest.size, crest.height * ratio)
     ctx.restore()
   }
 
   if (wordmark) {
-    const ratio = template.wordmark.width / wordmark.width
-    ctx.drawImage(wordmark, template.wordmark.x - template.wordmark.width / 2, template.wordmark.y - (wordmark.height * ratio) / 2, template.wordmark.width, wordmark.height * ratio)
+    const ratio = paint.wordmark.width / wordmark.width
+    ctx.drawImage(wordmark, paint.wordmark.x - paint.wordmark.width / 2, paint.wordmark.y - (wordmark.height * ratio) / 2, paint.wordmark.width, wordmark.height * ratio)
   }
 
-  paintPhoto(ctx, template, entry, photo)
+  paintPhoto(ctx, paint, entry, photo)
 
-  const medal = template.medal[entry.place]
-  drawField(ctx, { ...template.fields.place, color: medal.band }, `${entry.place}${entry.place === 1 ? 'ST' : entry.place === 2 ? 'ND' : 'RD'}`)
-  drawField(ctx, { ...template.fields.placeLabel, color: medal.band }, medal.label)
-  drawField(ctx, template.fields.name, entry.name)
-  drawField(ctx, template.fields.chest, entry.chest)
-  drawField(ctx, template.fields.college, entry.college)
-  drawField(ctx, template.fields.program, entry.program)
-  drawField(ctx, template.fields.gateway, entry.gateway)
-  drawField(ctx, template.fields.fest, entry.caption || 'Thanafus 7.0 · CDIC Inter-Collegiate Fest 2026–27')
+  const medal = paint.medal[entry.place]
+  drawField(ctx, { ...paint.fields.place, color: medal.band }, `${entry.place}${entry.place === 1 ? 'ST' : entry.place === 2 ? 'ND' : 'RD'}`)
+  drawField(ctx, { ...paint.fields.placeLabel, color: medal.band }, medal.label)
+  drawField(ctx, paint.fields.name, entry.name)
+  drawField(ctx, paint.fields.chest, entry.chest)
+  drawField(ctx, paint.fields.college, entry.college)
+  drawField(ctx, paint.fields.program, entry.program)
+  drawField(ctx, paint.fields.gateway, entry.gateway)
+  drawField(ctx, paint.fields.fest, entry.caption || 'Thanafus 7.0 · CDIC Inter-Collegiate Fest 2026–27')
 }
 
 /** A poster drawn off-screen, ready to save. Null when the browser refuses the canvas. */
-export async function posterBlob(entry: PosterEntry, template: PosterTemplate = POSTER_TEMPLATE): Promise<Blob | null> {
+export async function posterBlob(entry: PosterEntry, template?: PosterTemplate): Promise<Blob | null> {
   const canvas = document.createElement('canvas')
   await paintPoster(canvas, entry, template)
   return new Promise((resolve) => {
@@ -350,7 +387,7 @@ export function posterFileName(entry: PosterEntry): string {
   return `thanafus-${entry.place}-${who}-${slug(entry.program) || 'program'}.png`.replace(/-+/g, '-')
 }
 
-export async function downloadPoster(entry: PosterEntry, template: PosterTemplate = POSTER_TEMPLATE): Promise<boolean> {
+export async function downloadPoster(entry: PosterEntry, template?: PosterTemplate): Promise<boolean> {
   const blob = await posterBlob(entry, template)
   if (!blob) return false
   const url = URL.createObjectURL(blob)
