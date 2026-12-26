@@ -3,7 +3,13 @@
 const path = location.pathname
 if (/^\/tv\/standings(?:\/|$)/.test(path)) {
   void import('./tv/standingsBoard')
-} else if (/^\/tv(?:\/|$)/.test(path)) {
+} else if (/^\/tv\/programs(?:\/|$)/.test(path)) {
+  void import('./tv/tv')
+} else if (/^\/tv\/?$/.test(path)) {
+  // The front door is the college standings board now.
+  void import('./tv/standingsBoard')
+} else if (/^\/tv\/\d+\/?$/.test(path)) {
+  // Stage screens already set up on the venue TVs keep the program board.
   void import('./tv/tv')
 } else if (/^\/(admin|leader|judge|media|coordinator|participant|letters)(?:\/|$)/.test(path)) {
   void import('./dashboard')

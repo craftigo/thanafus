@@ -25,7 +25,7 @@ const PER_PAGE = 4
 const PAGE_MS = 12000
 
 function stageFromPath(): number | null {
-  const match = /^\/tv(?:\/(\d+))?\/?$/.exec(location.pathname)
+  const match = /^\/tv(?:\/programs)?(?:\/(\d+))?\/?$/.exec(location.pathname)
   const number = match?.[1] ? Number(match[1]) : null
   return number && number >= 1 && number <= STAGES ? number : null
 }
