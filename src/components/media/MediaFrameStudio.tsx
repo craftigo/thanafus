@@ -106,6 +106,52 @@ function readFileAsDataUrl(file: File): Promise<string> {
   })
 }
 
+const HEIC_MIME = ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence']
+
+function looksLikeHeic(file: File): boolean {
+  const type = (file.type || '').toLowerCase()
+  return HEIC_MIME.includes(type) || /\.(heic|heif)$/i.test(file.name || '')
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes) return '0 KB'
+  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB'
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+let heicDecoderPromise: Promise<void> | null = null
+
+function loadHeicDecoder(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.reject(new Error('no window'))
+  if ((window as unknown as { heic2any?: unknown }).heic2any) return Promise.resolve()
+  if (heicDecoderPromise) return heicDecoderPromise
+  heicDecoderPromise = new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'
+    script.async = true
+    script.onload = () => resolve()
+    script.onerror = () => {
+      heicDecoderPromise = null
+      reject(new Error('decoder failed to load'))
+    }
+    document.head.appendChild(script)
+  })
+  return heicDecoderPromise
+}
+
+async function decodeHeicToJpegDataUrl(file: File): Promise<string> {
+  await loadHeicDecoder()
+  const convert = (window as unknown as {
+    heic2any?: (options: { blob: Blob; toType: string; quality?: number }) => Promise<Blob | Blob[]>
+  }).heic2any
+  if (typeof convert !== 'function') throw new Error('decoder unavailable')
+  const converted = await convert({ blob: file, toType: 'image/jpeg', quality: 1 })
+  const blob = Array.isArray(converted) ? converted[0] : converted
+  if (!blob) throw new Error('conversion produced nothing')
+  const jpegName = file.name.replace(/\.(heic|heif)$/i, '.jpg')
+  return readFileAsDataUrl(new File([blob], jpegName, { type: 'image/jpeg' }))
+}
+
 export const MediaFrameStudio: React.FC<{ light: boolean }> = ({ light }) => {
   const mediaFrames = useFestStore((s) => s.mediaFrames)
   const mediaPosts = useFestStore((s) => s.mediaPosts)
@@ -135,6 +181,8 @@ export const MediaFrameStudio: React.FC<{ light: boolean }> = ({ light }) => {
 
   // Canvas & Photo editor state
   const [photoSrc, setPhotoSrc] = useState<string>('')
+  const [photoName, setPhotoName] = useState('')
+  const [photoError, setPhotoError] = useState('')
   const [photoImg, setPhotoImg] = useState<HTMLImageElement | null>(null)
   const [frameImg, setFrameImg] = useState<HTMLImageElement | null>(null)
   const [customWidth, setCustomWidth] = useState(1080)
@@ -406,14 +454,34 @@ export const MediaFrameStudio: React.FC<{ light: boolean }> = ({ light }) => {
 
   const handlePhotoUpload = async (file: File | undefined) => {
     if (!file) return
-    const dataUrl = await readFileAsDataUrl(file)
-    setPhotoSrc(dataUrl)
-    resetTransform()
-    if (!saveTitle.trim()) {
-      setSaveTitle(file.name.replace(/\.[^.]+$/, ''))
+    setPhotoError('')
+    setPhotoName(file.name + ' · ' + formatBytes(file.size))
+    try {
+      let dataUrl = ''
+      let decoded: HTMLImageElement | null = null
+      try {
+        dataUrl = await readFileAsDataUrl(file)
+        decoded = await loadImage(dataUrl)
+      } catch {
+        if (!looksLikeHeic(file)) throw new Error('cannot decode this file')
+        dataUrl = await decodeHeicToJpegDataUrl(file)
+        decoded = await loadImage(dataUrl)
+      }
+      if (!decoded || !decoded.naturalWidth) throw new Error('empty image')
+      setPhotoSrc(dataUrl)
+      resetTransform()
+      if (!saveTitle.trim()) {
+        setSaveTitle(file.name.replace(/\.[^.]+$/, ''))
+      }
+    } catch {
+      setPhotoSrc('')
+      setPhotoError(
+        looksLikeHeic(file)
+          ? 'This browser could not open the HEIC photo "' + file.name + '". On the iPhone, choose it from Photo Library instead of Files, or share it as a JPEG.'
+          : 'This browser could not open "' + file.name + '". Choose a photo or poster image (JPG, PNG, HEIC, WebP).'
+      )
     }
   }
-
   const exportDataUrl = (mime: 'image/png' | 'image/jpeg', maxEdge?: number): string => {
     const out = document.createElement('canvas')
     let targetW = canvasW
@@ -525,14 +593,22 @@ export const MediaFrameStudio: React.FC<{ light: boolean }> = ({ light }) => {
             Add Frame
           </button>
 
-          <label className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer transition border-white/15 bg-white/[0.05] hover:bg-white/[0.1]">
+          <label
+            htmlFor="media-photo-input-top"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold cursor-pointer transition border-white/15 bg-white/[0.05] hover:bg-white/[0.1]"
+          >
             <Upload className="w-3.5 h-3.5 text-[#38BDF8]" />
             <span>{photoSrc ? 'Change Photo' : 'Upload Photo'}</span>
             <input
+              id="media-photo-input-top"
               type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => handlePhotoUpload(e.target.files?.[0])}
+              accept="image/*,.heic,.heif"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                void handlePhotoUpload(file)
+              }}
             />
           </label>
         </div>
@@ -680,6 +756,16 @@ export const MediaFrameStudio: React.FC<{ light: boolean }> = ({ light }) => {
             </div>
           </div>
 
+          {photoSrc && (
+            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
+              <img src={photoSrc} alt="" className="h-9 w-9 rounded-lg object-cover" />
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-semibold">{photoName || 'Photo loaded'}</p>
+                <p className={cn('text-[10px]', muted)}>On the canvas, drag to move, pinch or scroll to zoom</p>
+              </div>
+            </div>
+          )}
+
           <div
             className={cn(
               'relative rounded-2xl border overflow-hidden flex items-center justify-center min-h-[380px] p-4',
@@ -701,19 +787,33 @@ export const MediaFrameStudio: React.FC<{ light: boolean }> = ({ light }) => {
               className="max-h-[440px] max-w-full rounded-xl shadow-2xl cursor-grab active:cursor-grabbing touch-none"
             />
             {!photoImg && (
-              <label className="absolute inset-0 flex flex-col items-center justify-center gap-2 cursor-pointer">
-                <div className="w-12 h-12 rounded-2xl bg-[#C4B5FD]/15 border border-[#C4B5FD]/30 flex items-center justify-center">
-                  <Upload className="w-5 h-5 text-[#C4B5FD]" />
+              <label
+                htmlFor="media-photo-input"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 py-8 text-center cursor-pointer active:bg-white/[0.04]"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-[#C4B5FD]/15 border border-[#C4B5FD]/30 flex items-center justify-center">
+                  <Upload className="w-6 h-6 text-[#C4B5FD]" />
                 </div>
-                <span className="text-xs font-semibold">Click here to upload photo or poster image</span>
-                <span className={cn('text-[11px]', muted)}>
-                  Selected frame ({selectedFrame ? selectedFrame.name : 'No Frame'}) will wrap automatically
+                <span className="text-sm font-semibold">Tap to choose a photo or poster image</span>
+                <span className={cn('text-[11px] max-w-[300px]', muted)}>
+                  Photo Library, Take Photo or Files. JPG, PNG, HEIC or WebP. Selected frame (
+                  {selectedFrame ? selectedFrame.name : 'No Frame'}) will wrap automatically
                 </span>
+                {photoError && (
+                  <span className="max-w-[320px] rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-[11px] font-medium text-red-300">
+                    {photoError}
+                  </span>
+                )}
                 <input
+                  id="media-photo-input"
                   type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => handlePhotoUpload(e.target.files?.[0])}
+                  accept="image/*,.heic,.heif"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    void handlePhotoUpload(file)
+                  }}
                 />
               </label>
             )}
