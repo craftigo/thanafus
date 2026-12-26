@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import './tv.css'
-import { loadFestival, type Festival } from '@/festival/data'
+import { festivalData, loadFestival, type Festival } from '@/festival/data'
+import { fetchPublicSnapshot, fetchStateVersion } from '@/lib/supabaseSync'
+import { supabase } from '@/utils/supabase'
 import { gatewayShort } from '@/utils/gateways'
 import { tvPrograms } from './winners'
 
@@ -17,7 +19,7 @@ import { tvPrograms } from './winners'
  */
 
 const POLL_MS = 15000
-const STALE_MS = 60000
+const MAX_BACKOFF_MS = 120000
 const STAGES = 4
 const PER_PAGE = 4
 const PAGE_MS = 12000
@@ -48,7 +50,10 @@ function columnsFor(count: number): string {
 
 function TvDisplay({ stage }: { stage: number | null }) {
   const [data, setData] = useState<Festival | null>(null)
-  const [syncedAt, setSyncedAt] = useState<number | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
+  const [failing, setFailing] = useState(false)
+  const nextRetry = useRef<number | null>(null)
+  const retryNow = useRef<() => void>(() => {})
   const [now, setNow] = useState(() => Date.now())
   const [page, setPage] = useState(0)
   const [entered, setEntered] = useState(false)
@@ -57,31 +62,59 @@ function TvDisplay({ stage }: { stage: number | null }) {
 
   useEffect(() => {
     let live = true
-    let missed = 0
+    let fails = 0
+    let timer = 0
+    let lastVersion: number | null = null
+
+    // undefined = the desk is reachable and nothing has changed; null = no data
+    // source configured, so the store's own copy is all there is.
+    const read = async (): Promise<Festival | null | undefined> => {
+      if (!supabase) return (await loadFestival()) ?? null
+      const version = await fetchStateVersion()
+      if (version !== null && version === lastVersion) return undefined
+      const snapshot = await fetchPublicSnapshot()
+      if (!snapshot) throw new Error('public snapshot read failed')
+      lastVersion = version
+      return festivalData(snapshot, 'ready')
+    }
+
+    const schedule = (delay: number) => {
+      if (!live) return
+      nextRetry.current = Date.now() + delay
+      timer = window.setTimeout(() => void tick(), delay)
+    }
+
+    // A failing database must not be hammered: each miss doubles the wait, up to
+    // two minutes, and the first success puts the 15-second beat back.
     const tick = async () => {
       try {
-        const next = await loadFestival()
+        const next = await read()
         if (!live) return
         if (next) {
           setData(next)
-          setSyncedAt(Date.now())
-        } else if (missed > 0) {
-          // The version did not move and the last read worked: nothing new published.
-          setSyncedAt(Date.now())
+          setUpdatedAt(Date.now())
         }
-        missed = 0
+        setFailing(false)
+        fails = 0
+        schedule(POLL_MS)
       } catch {
-        missed += 1
+        if (!live) return
+        fails += 1
+        setFailing(true)
+        schedule(Math.min(POLL_MS * 2 ** (fails - 1), MAX_BACKOFF_MS))
       }
     }
+
+    retryNow.current = () => {
+      window.clearTimeout(timer)
+      void tick()
+    }
     void tick()
-    const id = window.setInterval(() => void tick(), POLL_MS)
     return () => {
       live = false
-      window.clearInterval(id)
+      window.clearTimeout(timer)
     }
   }, [])
-
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
@@ -143,9 +176,9 @@ function TvDisplay({ stage }: { stage: number | null }) {
     }
   }, [visible])
   const single = visible.length === 1
-  const stale = syncedAt !== null && now - syncedAt > STALE_MS
   const loading = !data
-  const offline = data?.status === 'offline'
+  const offline = failing
+  const retryIn = nextRetry.current ? Math.max(0, Math.ceil((nextRetry.current - now) / 1000)) : 0
 
   return (
     <div className="tvDisplay">
@@ -217,12 +250,18 @@ function TvDisplay({ stage }: { stage: number | null }) {
         </div>
       )}
 
-      <footer className="tvFoot">
-        <span className="tvLive" data-stale={stale ? 'true' : 'false'}>
+      <footer className="tvFoot" onClick={() => retryNow.current()}>
+        <span className="tvLive" data-stale={failing ? 'true' : 'false'}>
           <i />
-          {stale ? 'Reconnecting' : 'Live'}
+          {failing ? 'Reconnecting' : 'Live'}
         </span>
-        <span>{syncedAt ? `Updated ${clockText(syncedAt)}` : 'Waiting for the first sync'}</span>
+        <span>
+          {failing
+            ? `Retry in ${retryIn}s`
+            : updatedAt
+              ? `Updated ${clockText(updatedAt)}`
+              : 'Waiting for the first sync'}
+        </span>
       </footer>
     </div>
   )
