@@ -126,10 +126,32 @@ summary span{display:flex;justify-content:space-between;font-size:14px;font-weig
 summary b{display:block;margin:12px 0 18px;font:400 clamp(23px,2vw,36px)/1 var(--title)}
 summary:after{content:"Details　+"}details[open] summary:after{content:"Close　−"}details p{margin-top:16px;border-top:2px dashed;padding-top:12px}
 .score{background:#2B388E;color:white;display:flex;align-items:center;justify-content:space-evenly;gap:6%}
-.scorecopy{width:48%;text-align:left}.score p{margin:20px 0 28px}.podium{display:flex;align-items:flex-end;justify-content:center;width:min(38%,580px);gap:1%;height:clamp(250px,25vw,440px)}
-.podium div{width:30%;height:44%;background:#B9DCED;color:var(--ink);font:400 clamp(44px,7vw,120px) var(--title);position:relative;border:2px solid;box-shadow:inset 0 7px #ffffff66,inset 0 -10px #0003}
-.podium div+div{height:60%;background:var(--gold)}.podium div+div+div{height:32%;background:#FBD4C9}
-.podium img{width:85%;max-height:75%;position:absolute;bottom:100%;left:8%;object-fit:contain;animation:bob 2s infinite}
+.scorecopy{width:48%;text-align:left}.score p{margin:20px 0 28px}
+.podium {
+ position:relative; width:min(42%,545px); flex:none;
+ background:radial-gradient(ellipse closest-side at 50% 47%,#5d69cf88,transparent);
+}
+.podium svg { display:block; width:100%; height:auto; overflow:visible }
+.podium text { text-anchor:middle; font:400 44px var(--title); fill:#191932; stroke:none }
+.silverStep { --face:#9ed6ed; --light:#eefaff; --rim:#609bc9; --ribbon:#3964b8 }
+.goldStep { --face:#ffbb22; --light:#fff1ac; --rim:#db7a20; --ribbon:#f45842 }
+.bronzeStep { --face:#ffad85; --light:#ffead2; --rim:#ca6c54; --ribbon:#c54550 }
+@media(prefers-reduced-motion:no-preference) {
+ .podium.reveal { animation:none }
+ .podium.reveal :is(.bronzeStep,.silverStep,.goldStep) {
+  transform-origin:240px 305px;
+  animation:podiumRise .72s cubic-bezier(.2,.85,.35,1.18) backwards;
+ }
+ .podium.reveal .silverStep { animation-delay:.12s }
+ .podium.reveal .goldStep { animation-delay:.24s }
+ .podiumCup { animation:bob 2.8s ease-in-out infinite }
+ .podiumGlint { transform-box:fill-box; transform-origin:center; animation:podiumTwinkle 2.6s ease-in-out infinite }
+ .podiumGlint:nth-child(even) { animation-delay:-1.1s }
+ .podiumGlint:last-child { animation-delay:-1.8s }
+ .podiumPennants { animation:bob 3.6s -1s ease-in-out infinite reverse }
+}
+@keyframes podiumRise { from { transform:scaleY(.6); opacity:0 } }
+@keyframes podiumTwinkle { 0%,100% { scale:.52; opacity:.55 } 50% { scale:1; opacity:1 } }
 .contact-row{display:flex;align-items:center;padding:5% 7%;justify-content:space-between;color:var(--cream);gap:30px}
 footer div{display:grid;justify-items:start;gap:10px}footer .brand span{color:var(--gold)}
 html:has(dialog[open]){overflow:hidden}
@@ -270,7 +292,7 @@ footer{background:var(--ink)}
  .strip div{font-size:24px}.events{grid-template-columns:1fr;margin-top:28px;gap:16px}
  details{padding:14px 18px}summary{position:relative;padding-left:77px}summary b{margin:10px 0 4px;font-size:23px}.events summary img{position:absolute;left:-5px;top:8px;width:66px;height:62px;margin:0}
  summary:after{font-size:13px}
- .score{flex-direction:column;gap:30px}.scorecopy{text-align:center;width:100%}.podium{width:85%;height:190px}.podium div{font-size:40px}
+ .score{flex-direction:column;gap:30px}.scorecopy{text-align:center;width:100%}.podium{width:min(100%,425px)}
  .contact-row{padding:32px 7%;display:grid;font-size:15px}
  dialog{max-width:100%;padding:6px}.window{padding:16px 8px}.window .kicker{font-size:10px;padding:0 30px}.panelTop{gap:12px;margin-top:14px}.close{right:8px;top:8px}.box.close,.panelTop .box{width:31px;height:31px}
  #panelTitle{font-size:8.5vw}.window p{font-size:13px}.branchMap{margin:12px auto}.branchMap .mast{height:76px}.network{gap:12px 30px;margin-top:10px}.panelCell{gap:5px;grid-template-columns:21px auto;padding:6px 4px;font-size:clamp(11px,3.25vw,15px);min-height:41px;border-width:1.4px;box-shadow:0 2px}.panelCell img{width:20px;height:20px}.readout{font-size:14px}
@@ -315,12 +337,9 @@ header{margin:0 3.6%}
 .programs .action{margin-top:34px}
 .scores{display:flex;gap:12px;flex-wrap:wrap}.scores a{padding-inline:18px}
 .portal{background:#EBECF5}
-.deskGrid{margin:32px auto 0;max-width:1040px;display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;text-align:left}
-.candidate{padding:26px;border-radius:20px;border:1.5px solid var(--ink);background:var(--cream)}
-.candidate label{font:400 clamp(25px,2.5vw,35px) var(--title)}
-.candidate p{font-weight:600}.candidate div{display:flex;gap:6px;margin:18px 0}.candidate .box{background:var(--gold);flex:none;height:46px;width:46px}
+.deskLinks{max-width:1000px;margin:32px auto 0;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6%}
 input,select{min-width:0;width:100%;background:#FFFFFF;color:var(--ink);border:1.5px solid;border-radius:30px;font:700 16px var(--body);padding:11px 16px}
-.minor,.dataSource{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.dataSource{font-size:14px;text-decoration:underline;text-underline-offset:4px}
 .deskLinks,.services>div{display:grid}
 .deskLinks>*{font-size:19px;padding:11px 0;text-align:left;border-bottom:1px solid}
 .deskLinks>*:hover,.services a:hover,.services button:hover{color:#2B388E}
@@ -342,10 +361,10 @@ input,select{min-width:0;width:100%;background:#FFFFFF;color:var(--ink);border:1
 .dataSource{margin-top:18px}.count{margin:10px 0;font-size:14px;font-weight:700}
 @media(max-width:1150px){.more{font-size:13px}.login{font-size:14px;padding:7px 13px}}
 @media(min-width:871px) and (max-width:1060px){.brand{font-size:23px}}
-@media(max-width:870px){.more{font-size:18px;text-align:left;padding:10px 0}.deskGrid{gap:20px}}
+@media(max-width:870px){.more{font-size:18px;text-align:left;padding:10px 0}.deskLinks{column-gap:24px}}
 @media(max-width:729px){
  .login{display:none}.services{grid-template-columns:1fr 1fr;margin:14px auto;gap:9px}.services>div{padding:12px;font-size:14px}.services>div:last-child{grid-column:1/-1;grid-template-columns:1fr 1fr}.services>div:last-child h3{grid-column:1/-1}
- .services h3{font-size:21px}.services a,.services button{padding:8px 0}.scores{justify-content:center}.scores .action{padding-inline:12px}.deskGrid{grid-template-columns:1fr}.candidate{padding:18px}
+ .services h3{font-size:21px}.services a,.services button{padding:8px 0}.scores{justify-content:center}.scores .action{padding-inline:12px}.deskLinks{grid-template-columns:1fr;margin-top:22px}
  .colleges{grid-template-columns:1fr;gap:3px}.collegeEntry{padding:6px;gap:10px;font-size:14px}.collegeEntry img{width:36px;height:auto}
  .modeSwitch button,.filters button{font-size:12px;padding:7px 10px}.filters,.modeSwitch{gap:5px}
  .branchMap{margin:9px auto}.window #panelTitle{max-width:83%;margin:auto}
@@ -1195,9 +1214,11 @@ html:has(.inDashboard){scroll-padding-top:0}
 .bookSun{width:42%;left:26%;bottom:19%;animation:chestSun 29s linear infinite}
 .bookBird{width:21%;left:19%;top:6%;animation:chestBird 6s infinite}
 .bookCloud{width:33%;right:-1%;top:21%;animation:chestWind 12s infinite}
-.bookMast{width:32%;left:46%;bottom:2%}
+.bookAntenna{position:absolute;width:32%;left:46%;bottom:2%;aspect-ratio:600/1168}
+.bookMast{width:100%;inset:0}
 .bookDish{width:10%;right:27%;top:28%}
-.bookAir{width:19%;left:52.5%;top:1%;animation:air 3s ease-out infinite}
+/* The tower's red lamp is centred at (300, 28) in the 600 x 1168 artwork. */
+.bookAir{width:59.375%;left:50%;top:2.4%;translate:-50% -50%;animation:air 3s ease-out infinite}
 .bookTrunk{width:7%;left:15%;bottom:0}
 .bookPalm{width:36%;left:0;bottom:29%;animation:wind 6s infinite}
 .bookCampus{width:61%;left:19.5%;bottom:0}
@@ -1764,22 +1785,58 @@ html{scroll-padding-top:var(--short-bar)}
 #gateways .eyebrow{position:relative;z-index:1;color:var(--navy);font-family:var(--display);font-weight:800;letter-spacing:.16em;font-size:clamp(16px,1.32vw,22px);line-height:1.3}
 .eyebrow i{background:var(--orange);height:.52em;width:.52em;transform-origin:center}
 .intro #heading{display:flex;align-items:center;justify-content:center;padding:calc(var(--mark-h)*.27);margin:0;background:transparent;font-size:1rem;line-height:1;animation:none}
-#heading .themeLockup{position:relative;display:block;flex:none}
+/* The original wordmark stays in place. Clip only inside the white gap
+   between its emblem and lettering when the animated artwork is enabled. */
+#heading .themeLockup{position:relative;display:block;flex:none;--emblem-width:calc(100% * 580 / 1696)}
 #heading img{width:auto;height:var(--mark-h)}
-#heading .emblemInk{position:absolute;inset:0 auto 0 0;width:calc(100% * 580 / 1696);height:100%;animation:none;pointer-events:none;mix-blend-mode:lighten}
-.emblemInk .inkPaper,.emblemInk .inkGlint circle{opacity:0}
-.emblemInk .inkGlint{display:none}
+#heading .emblemInk{display:none;animation:none}
 @media(prefers-reduced-motion:no-preference){
- /* Trace over pale amber ink to keep the entire emblem visible while the stroke advances. */
- .emblemInk .inkPaper{animation:liftPaper 2.65s linear}
- .emblemInk :is(.inkStem,.inkRibbon,.inkDots){stroke-dasharray:1 1;animation:drawInk .92s ease-in-out .08s both}
- .emblemInk .inkRibbon{animation-duration:1.68s;animation-delay:.52s}
- .emblemInk .inkDots{animation-duration:.5s;animation-delay:1.87s}
- /* Lighten only the orange lines. White paper stays white through the entire loop. */
- .emblemInk .inkGlint{display:inline}
+ @supports (clip-path:inset(0)){
+  #heading .themeMark{clip-path:inset(0 0 0 var(--emblem-width))}
+  #heading .emblemInk{
+   display:block;position:absolute;inset:0 auto auto 0;
+   width:var(--emblem-width);height:100%;pointer-events:none;color:var(--orange);
+  }
+  /* Stagger the seven strokes without moving the lettering or resizing the lockup. */
+  #emblemRibbons path{
+   animation:emblemTrace 1.6s cubic-bezier(.45,.05,.22,1) calc(.085s * var(--strand)) backwards,
+             emblemTint 10.4s ease-in-out calc(1.1s + .14s * var(--strand)) infinite;
+  }
+  .emblemStem{animation:emblemTrace 1.05s ease-in-out .15s backwards,emblemTint 10.4s ease-in-out 1.5s infinite}
+  .ribbonPulse{
+   stroke:#fff1ac;stroke-width:6;stroke-dasharray:.075 1.1;
+   animation:emblemPulse 5.2s linear 2.4s infinite;
+  }
+  .emblemDots path{
+   transform-box:fill-box;transform-origin:center;
+   animation:emblemBeat 2.6s ease-in-out calc(1.6s + var(--beat,0s)) infinite,
+             emblemTint 10.4s ease-in-out calc(1.5s + var(--beat,0s)) infinite;
+  }
+  .emblemDots path:nth-child(2){--beat:.12s}
+  .emblemDots path:nth-child(3){--beat:.24s}
+ }
 }
-@keyframes drawInk{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@keyframes liftPaper{0%,86%{opacity:1}100%{opacity:0}}
+@keyframes emblemTrace{
+ from{stroke-dasharray:1 1;stroke-dashoffset:1}
+ to{stroke-dasharray:1 1;stroke-dashoffset:0}
+}
+@keyframes emblemTint{
+ 0%,8%,100%{color:var(--orange)}
+ 22%,30%{color:var(--gold)}
+ 46%,55%{color:var(--sky)}
+ 69%,80%{color:var(--navy)}
+}
+@keyframes emblemPulse{
+ 0%{stroke-dashoffset:.075;opacity:0}
+ 5%{opacity:.83}
+ 36%{opacity:.83}
+ 42%,100%{stroke-dashoffset:-1;opacity:0}
+}
+@keyframes emblemBeat{
+ 0%,26%,100%{transform:translateY(0) scale(1)}
+ 10%{transform:translateY(-17px) scale(1.09)}
+ 18%{transform:translateY(3px) scale(.95)}
+}
 .world .sky{z-index:-1}
 .world:before{content:"";position:absolute;inset:0;z-index:-3;background:linear-gradient(180deg,#fff 41%,#f1f9fc 58%,#D6EFF9 89%,#E7F3F8);pointer-events:none}
 .frequency{position:absolute;z-index:-2;bottom:10%;width:100%;height:31%;overflow:visible;color:#389AC439;pointer-events:none}
@@ -1865,7 +1922,7 @@ html{scroll-padding-top:var(--short-bar)}
 /* The reader, programs and portal share type and accent colours with the festival guide. */
 #homePage h2,.portalTile h3,#portalPage h1,.window #panelTitle,.hubSections a,.ac-wrap h2,.finder h2,.brandFiles h2{color:var(--navy)}
 #homePage .route h2,#homePage .score h2{color:white}
-#homePage :is(.lead,.score p,.candidate p,.chapters p),#portalPage p,.window p{font-weight:600}
+#homePage :is(.lead,.score p,.chapters p),#portalPage p,.window p{font-weight:600}
 #homePage .theme{background:#fff;border-color:var(--tint)}
 .chapters .kicker,.portal .kicker,.programs .kicker,.p-eyebrow,.window .kicker{font-weight:700;color:var(--navy)}
 :is(.chapters,.programs,.portal) .kicker:before,.pageHeading .p-eyebrow:before{content:'';display:inline-block;width:8px;height:8px;rotate:45deg;margin-right:.85em;background:var(--orange)}
@@ -1882,7 +1939,7 @@ html{scroll-padding-top:var(--short-bar)}
 .portal{background:#fff}
 .deskLinks a,.deskLinks button{color:var(--navy);font-weight:800;border-color:#2b388e40}
 .deskLinks a:hover{color:var(--ink)}
-#festival .candidate{background:var(--ice)}
+
 #portalPage{background:linear-gradient(180deg,#fff 5%,#F4F9FD 36%,#fff 100%);font-weight:400}
 #portalPage .pageHeading h1{letter-spacing:-.045em;line-height:1.08}
 #portalPage .pageHeading p{font-size:clamp(16px,1.2vw,22px)}
@@ -2019,7 +2076,10 @@ html{scroll-padding-top:var(--short-bar)}
 }
 #route .cupArt::after { content:""; position:absolute; width:37%; height:6%; bottom:-5%; background:#141a594d; border-radius:50% }
 #route .cupArt svg { position:absolute; width:100%; height:100%; color:#ffd56f }
-#route .edge { width:clamp(50px,6%,95px); z-index:-1 }
+#route .edge { width:clamp(50px,6%,95px); z-index:-1; pointer-events:none }
+#route .edge img { width:100% }
+#route .edge .wing { transform-origin:68% 66% }
+#route .edge-r .wing { animation-delay:-.32s; animation-duration:.7s }
 #route .edge-l { left:6%; top:22% }
 @media(max-width:729px){
   #route { padding-inline:3% }
@@ -2032,5 +2092,5 @@ html{scroll-padding-top:var(--short-bar)}
   #route .postcard .mast { width:88% }
   #route .rank { gap:3px; width:92%; margin-top:3px }
   #route .rank i { font-size:clamp(10px,2.6vw,12px); height:22px; width:30%; border:1px solid; border-radius:5px }
-  #route .edge-l { top:53% }
+  #route .edge-l { top:auto; bottom:31% }
 }

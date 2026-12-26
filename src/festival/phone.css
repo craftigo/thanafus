@@ -9,7 +9,9 @@
     --short-logo:80px;
     --dock: calc(73px + env(safe-area-inset-bottom, 0px));
     scroll-padding-block: var(--short-bar) var(--dock);
+    scrollbar-width:none;
   }
+  :root::-webkit-scrollbar { display:none }
   #root { padding-bottom:var(--dock) }
   #sitebar {
     top:0;
@@ -78,7 +80,7 @@
   }
   .quickNav a[aria-current]::before { background-color:#ffdf98 }
   .quickNav a:active::before { scale:.9 }
-  body:has(input:focus,textarea:focus) #sitebar #links .quickNav { display:none }
+  body:has(input:focus:not(.chestForm input,.finderTools input,.resultSearch input),textarea:focus) #sitebar #links .quickNav { display:none }
 
   #gateways { min-height:calc(100svh - var(--dock)); padding-bottom:clamp(20px,3.4svh,34px) }
   #gateways .intro { --mark-h:clamp(94px,min(31vw,15svh),148px); margin:clamp(18px,3svh,34px) auto 0 }
@@ -96,19 +98,55 @@
   .chestView { padding-block:clamp(22px,4svh,36px) 100px }
   .hasRecord .bookActions :is(a,button) { min-height:40px; padding:10px 12px }
   .scorePaging button { min-height:42px; padding-inline:9px }
+  .st-scoreboard .st-list-bar [data-st-save] { display:none }
   .bookStats div { min-width:0 }
   .bookScores,.bookIdentity { font-size:15px }
   .accessForm input, .festivalFilters select, #portalPage input[type=search] { font-size:16px }
   #festivalDialog:has(.festivalHub) { max-height:94dvh; margin:auto auto 0; padding:0; width:min(100%,560px); border-radius:22px 22px 0 0 }
   .window:has(.festivalHub) { border:0; padding:22px 14px calc(22px + env(safe-area-inset-bottom)); box-shadow:none }
   .window:has(.festivalHub) .close { width:40px; height:40px; top:16px; right:14px }
-  .festivalHub .services :is(a,button) { min-height:42px; padding-block:8px; font-weight:750 }
   .festivalHub #panelTitle { margin:0 40px; line-height:1.2 }
-  .festivalHub .services { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .festivalHub .services>div:last-child { grid-column:1/-1; grid-template-columns:1fr 1fr; column-gap:16px }
-  .festivalHub .services>div:last-child h3 { grid-column:1/-1 }
+  .festivalHub .services { display:none }
+  .finder.pagewrap { padding-top:18px }
+  .finder .pageHeading { margin-bottom:18px }
+  .finderTools input { scroll-margin-top:16px }
+  .finder .finderShortcuts {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+    margin-top:18px;
+  }
+  .finder .finderShortcuts a {
+    justify-content:center;
+    gap:7px;
+    padding:10px 5px;
+    background:#e6f3f8;
+    border-radius:14px;
+    font-size:clamp(13px,3.6vw,16px);
+  }
+  .finder .finderShortcuts a + a { background:#fff1cf }
+  .finder .finderShortcuts img { width:clamp(23px,7vw,32px); height:30px }
+  .finder .findRows section { margin-top:23px }
+  .finder .findRows h2 { font-size:clamp(24px,6.8vw,31px); gap:8px; margin-bottom:10px }
+  .finder .findRows h2 button {
+    display:flex;
+    align-items:center;
+    gap:5px;
+    margin-left:auto;
+    min-height:44px;
+    color:var(--navy);
+    font:800 14px/1.2 var(--body);
+    letter-spacing:normal;
+  }
   .deskLinks a { min-height:54px }
-  .contact-row { justify-items:center; text-align:center; gap:22px }
+  #footer .contact-row {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    justify-content:center;
+    justify-items:center;
+    text-align:center;
+    gap:22px;
+  }
   .contact-row>div { justify-items:center }
   .contact-row .brand { margin:0; padding:8px }
 }
@@ -270,6 +308,11 @@
   .folio .leafBase::before { inset:5.5% 4% 3%; border-radius:9px }
   .folio .folioRight { position:relative; z-index:1 }
   .folio .folioLeft { display:none }
+  .folio .paperCurl {
+    position:absolute; inset:0; width:100%; height:100%; z-index:8;
+    overflow:hidden; border-radius:15px; pointer-events:none;
+  }
+  .folio.flipping .paperCurl { z-index:3 }
   .folio .mobileLeaf:not([hidden]) {
     position:absolute; inset:0; display:grid; z-index:6; align-content:center; justify-items:center;
     gap:20px; font:24px var(--title); color:var(--navy); backface-visibility:hidden;

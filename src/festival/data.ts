@@ -4,8 +4,9 @@ import { fetchPublicSnapshot, fetchStateVersion, type SyncableFestData } from '@
 import { gatewayDay, normaliseSettings, timesForPrograms, type ScheduleSettings } from '@/lib/scheduleEngine'
 import { GATEWAYS } from '@/utils/gateways'
 import { supabase } from '@/utils/supabase'
+import { publishedResults } from './resultFeed'
 import type { Announcement, College, CommitteeMember, EventItem, FestProgram, MediaAlbum, NewsUpdate,
-  Participant, Registration, ScheduleSlot, ScoreEntry } from '@/types'
+  Participant, Registration, ResultVersion, ScheduleSlot, ScoreEntry } from '@/types'
 
 // The illustrated templates use HTML strings. Only escaped, display-ready fields go into them.
 export function escapeText(value: unknown) {
@@ -60,6 +61,7 @@ export function festivalData(snapshot: SyncableFestData & { albums?: unknown[] }
     rules: (ev.rules ?? []).map(escapeText), published: !!ev.resultsPublished,
   }))
   return { status, gateways, programs, colleges, participants, events, scores, settings, times, schedule,
+    results: publishedResults(events, scores, colleges, rows<ResultVersion>(snapshot.resultVersions), participants),
     slots: rows<ScheduleSlot>(snapshot.schedule),
     news: rows<NewsUpdate>(snapshot.news).filter(n => n.status === 'published'),
     albums: rows<MediaAlbum>(snapshot.albums).filter(a => a.status === 'published'),

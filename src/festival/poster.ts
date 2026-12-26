@@ -351,12 +351,42 @@ export function posterFileName(entry: PosterEntry): string {
 }
 
 export async function downloadPoster(entry: PosterEntry, template: PosterTemplate = POSTER_TEMPLATE): Promise<boolean> {
-  const blob = await posterBlob(entry, template)
+  return savePng(await posterBlob(entry, template), posterFileName(entry))
+}
+
+/** Save this program's published places together, using the same artwork as the individual posters. */
+export async function downloadProgramPosters(entries: PosterEntry[], filename: string): Promise<boolean> {
+  if (!entries.length) return false
+  if (entries.length === 1) return savePng(await posterBlob(entries[0]), filename)
+  const columns = Math.min(entries.length, 3)
+  const rows = Math.ceil(entries.length / columns)
+  // Limit the backing canvas on phones even if multiple places are tied.
+  const width = Math.min(POSTER_TEMPLATE.width, Math.floor(3240 / rows))
+  const height = Math.round(width * POSTER_TEMPLATE.height / POSTER_TEMPLATE.width)
+  const sheet = document.createElement('canvas')
+  sheet.width = columns * width
+  sheet.height = rows * height
+  const ctx = sheet.getContext('2d')
+  if (!ctx) return false
+  ctx.fillStyle = '#0B0D18'
+  ctx.fillRect(0, 0, sheet.width, sheet.height)
+  const tile = document.createElement('canvas')
+  for (const [i, entry] of entries.entries()) {
+    await paintPoster(tile, entry)
+    const row = Math.floor(i / columns)
+    const offset = (columns - Math.min(columns, entries.length - row * columns)) / 2
+    ctx.drawImage(tile, (i % columns + offset) * width, row * height, width, height)
+  }
+  const blob = await new Promise<Blob | null>(resolve => sheet.toBlob(resolve, 'image/png'))
+  return savePng(blob, filename)
+}
+
+function savePng(blob: Blob | null, filename: string): boolean {
   if (!blob) return false
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = posterFileName(entry)
+  link.download = filename
   document.body.appendChild(link)
   link.click()
   link.remove()

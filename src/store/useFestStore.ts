@@ -15,6 +15,7 @@ import {
   type UnscheduledProgram,
 } from '@/lib/scheduleEngine'
 import { GATEWAYS, collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
+import { programPlaces, restorePublicationOrder } from '@/utils/resultPublication'
 import {
   buildFestWideCodeLetterPlan,
   buildCodeLetterRenumber,
@@ -2087,11 +2088,7 @@ export const useFestStore = create<FestState>()(
             // Places are counted inside this one program, and a place the judges already
             // named is kept.
             const program = eventScores.filter(inProgram).sort((a, b) => b.totalScore - a.totalScore)
-            const places = new Map<string, 1 | 2 | 3>()
-            program.forEach((s, index) => {
-              const next = s.position ?? (s.totalScore > 0 ? ((index + 1) as 1 | 2 | 3) : undefined)
-              if (next && next <= 3) places.set(s.id, next)
-            })
+            const places = programPlaces(program, resolveGw)
 
             const rankedScores = state.scores.map((s) => {
               if (!inProgram(s)) return s
@@ -2130,14 +2127,27 @@ export const useFestStore = create<FestState>()(
               }
             })
 
-            const nextEvents = state.events.map((e) => {
+            const order = 1 + state.events.reduce((max, e) =>
+              Math.max(max, ...Object.values(e.resultOrderByGateway ?? {})), 0)
+            const nextEvents = restorePublicationOrder(state.events, state.resultVersions).map((e) => {
               if (e.id !== eventId) return e
-              const published = new Set(e.publishedGateways ?? (e.resultsPublished ? gateways : []))
-              gateways.forEach((gw) => (publish ? published.add(gw) : published.delete(gw)))
+              const legacy = eventScores.filter(s => s.status === 'published').map(resolveGw)
+              const published = new Set(e.publishedGateways ?? (e.resultsPublished ? legacy : []))
+              const resultOrderByGateway = { ...e.resultOrderByGateway }
+              gateways.forEach((gw) => {
+                if (publish) {
+                  published.add(gw)
+                  resultOrderByGateway[gw] = order
+                } else {
+                  published.delete(gw)
+                  delete resultOrderByGateway[gw]
+                }
+              })
               const publishedGateways = [...published]
               return {
                 ...e,
                 publishedGateways,
+                resultOrderByGateway,
                 resultsPublished: publishedGateways.length > 0,
                 status: publishedGateways.length > 0 ? ('completed' as const) : ('pending_results' as const),
               }

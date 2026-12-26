@@ -18,8 +18,7 @@
 .resultGrid .portalTile .memberPortrait{width:100px;height:116px;object-fit:cover;border-radius:12px;margin:0 0 17px;animation:none}
 .festivalFilters{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 18px}
 .festivalFilters [aria-pressed=true]{background:var(--navy);color:white}
-.awardLine,.tvLine{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:15px;padding:12px 0;border-top:1px dashed currentColor}
-.awardLine small{margin:5px 0 0}
+.tvLine{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:15px;padding:12px 0;border-top:1px dashed currentColor}
 .festivalTV{background:var(--navy);color:white;padding:clamp(22px,5vw,80px);border-radius:26px;overflow:auto;font-size:clamp(16px,2vw,32px)}
 .festivalTV h2{font-size:1.5em}
 .festivalTV .resultGrid,.festivalTV button{color:var(--ink)}
@@ -37,6 +36,18 @@
   .hasRecord .leafBase{grid-area:1/1;position:relative;min-width:0}
   .hasRecord .folioLeft{inset:auto auto auto -100%}
 }
+/* In the two-page book the left leaf is exposed until the canvas crosses
+   the spine. Lay out both incoming pages behind the turn, then reveal once. */
+@media screen and (min-width:730px) and (min-height:521px), screen and (min-width:1001px){
+  .folio.turning.hasRecord :is(.identitySheet,.chestCard){visibility:hidden}
+  .chestView{overflow-anchor:none}
+  .folio.hasRecord .bookPhotos a{aspect-ratio:1}
+  .folio.hasRecord .bookPhotos a img{height:100%;object-fit:contain}
+  @media (prefers-reduced-motion:no-preference){
+    .folio.unbound.hasRecord:not(.turning) :is(.identitySheet,.chestCard){animation:recordReveal .16s ease-out}
+  }
+}
+@keyframes recordReveal{from{opacity:0}to{opacity:1}}
 .bookIdentity{display:flex;flex-direction:column;gap:clamp(8px,1vw,14px);text-align:center;align-items:center;justify-content:center;min-height:100%;overflow-wrap:anywhere}
 .bookIdentity>small:first-child{color:var(--navy);letter-spacing:.08em;font-weight:750}
 .bookIdentity>h3{font:750 clamp(22px,calc(var(--leaf)*.065),32px)/1.08 var(--body);margin:0}
@@ -78,7 +89,7 @@
 .hasRecord .chestResult .chestPrimary{margin-top:12px;min-height:42px;font-size:15px}
 .hasRecord .folioNum{display:none}
 @media screen and (min-width:821px) and (max-height:840px){
-  .chestView:has(.hasRecord){padding-top:22px}
+  .chestView{padding-top:22px}
   .hasRecord .folioRight .chestBadge{display:none}
   .hasRecord .folioRight .chestCard,.identitySheet{padding:7% 8%}
   .bookIdentity{gap:8px}
@@ -102,31 +113,89 @@
 
 .candidateNo{font:750 17px/1.35 var(--body);background:var(--gold);border:var(--rim);border-radius:12px;padding:7px 12px;box-shadow:0 2px var(--ink)}
 
-/* Results posters — search a program, download its first/second/third place posters. */
-.resultsPosters{display:grid;gap:26px}
-.rpControls{display:grid;gap:14px}
-.rpSearch{display:flex;align-items:center;gap:12px;border:var(--rim);border-radius:16px;background:#fff;padding:4px 16px;box-shadow:0 3px var(--ink);transition:box-shadow .18s}
-.rpSearch:focus-within{box-shadow:0 3px var(--ink),0 0 0 4px rgba(245,162,31,.35)}
-.rpSearch>span{font-size:24px;line-height:1;color:var(--navy);translate:0 -1px}
-.rpSearch input{flex:1;border:0;background:transparent;box-shadow:none;padding:13px 0;font:700 17px var(--body);color:var(--ink)}
-.rpSearch input:focus{outline:none}
-.rpGateways{display:flex;gap:10px;flex-wrap:wrap}
-.rpGateways button{display:inline-flex;align-items:center;gap:8px;border:var(--rim);border-radius:99px;background:#fff;padding:9px 16px;font:750 14px var(--body);color:var(--ink);cursor:pointer;transition:background .18s,translate .18s}
-.rpGateways button:hover{translate:0 -2px;background:#FFF3DD}
-.rpGateways button[aria-pressed=true]{background:var(--navy);color:#fff}
-.rpGateways b{font-size:12px;font-weight:800;opacity:.7}
-.rpCount{font:800 12px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--navy);margin:0}
-.rpPrograms{display:grid;gap:26px}
-.rpProgram{border:var(--rim);border-radius:26px;background:var(--cream);box-shadow:0 5px var(--ink);padding:clamp(18px,2.4vw,34px);display:grid;gap:20px}
-.rpProgram header{display:grid;gap:9px}
-.rpMeta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.rpCode{font:800 12px var(--body);letter-spacing:.14em;background:var(--navy);color:#fff;border-radius:8px;padding:5px 10px}
-.rpGateway{font:800 12px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--pink)}
-.rpProgram h2{font:700 clamp(21px,1.9vw,32px)/1.2 var(--body);letter-spacing:-.02em}
-.rpRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:clamp(12px,1.6vw,22px)}
-.rpEmpty{display:grid;justify-items:center;gap:12px;text-align:center;border:var(--rim);border-radius:24px;background:var(--ice);box-shadow:0 4px var(--ink);padding:clamp(26px,4vw,54px)}
-.rpEmpty strong{font:700 clamp(19px,1.8vw,28px)/1.25 var(--body)}
-.rpEmpty p{max-width:56ch;color:var(--muted);font-size:15px;line-height:1.6}
-.rpEmpty .cta{width:auto}
-.rpFoot{font-size:14px;line-height:1.6;color:var(--muted)}
-.rpFoot a{color:var(--navy);font-weight:800}
+/* Gateway results and downloadable posters */
+#homeLatest{padding:calc(var(--bar) + 16px) 5% 12px;background:white}
+#homeLatest:not([hidden]) + #gateways{padding-top:0}
+#homeLatest .resultsPosters{max-width:1320px;margin:auto}
+.resultsPosters{display:grid;gap:24px;font:700 16px/1.4 var(--body);color:var(--ink);--frame:1.8px solid var(--ink);--stamp:0 3px var(--ink);min-width:0}
+.resultsPosters :is(button,a){touch-action:manipulation}
+.rpControls{display:grid;gap:16px;justify-items:center}
+.rpSearch{width:min(100%,620px);display:flex;align-items:center;gap:12px;border:var(--frame);border-radius:16px;background:#fff;padding:0 16px;box-shadow:var(--stamp)}
+.rpSearch:focus-within{box-shadow:var(--stamp),0 0 0 4px rgba(245,162,31,.35)}
+.rpSearch input{flex:1;min-width:0;border:0;background:transparent;box-shadow:none;padding:13px 0;font:700 16px var(--body);color:var(--ink);outline:0}
+.rpGateways{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.rpGateways button,.rpDownload,.rpHead a{border:var(--frame);border-radius:99px;background:white;padding:10px 16px;font:800 14px var(--body);color:var(--ink);box-shadow:var(--stamp);transition:background .18s,translate .18s}
+.rpGateways button:hover,.rpDownload:hover,.rpHead a:hover{translate:0 -2px;background:#ffecbf}
+.rpGateways button[aria-pressed=true]{background:var(--navy);color:#fff;translate:0 2px;box-shadow:0 1px var(--ink)}
+.rpPanel{padding:clamp(12px,1.6vw,22px);background:#fff;border:var(--frame);border-radius:24px;box-shadow:0 5px var(--ink)}
+.rpHead,.rpArchive>h2{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:18px}
+.resultsPosters h2{color:var(--navy);font:400 clamp(25px,3vw,36px)/1.1 var(--title);letter-spacing:-.018em}
+.rpHead img,.rpCard h3 img{object-fit:contain}
+.rpHead a{margin-left:auto;white-space:nowrap;background:var(--gold)}
+.rpGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px 14px}
+.rpArchive{margin:12px 0}
+.rpCard{--wash:#ffe0d2;min-width:0;overflow-wrap:anywhere;border:var(--frame);border-radius:16px;background:white;display:flex;flex-direction:column}
+.rpCard[data-region="1"]{--wash:#cceafa}
+.rpCard[data-region="2"]{--wash:#ffe5a6}
+.rpCard h3{border-radius:14px 14px 0 0;background:var(--wash);border-bottom:1.6px solid var(--ink);padding:9px 14px}
+.rpCard h3 a{display:flex;align-items:center;gap:12px;color:var(--navy);font:400 25px/1.05 var(--title)}
+.rpCard h3 a>span:last-child{margin-left:auto;font:700 20px/1 var(--body)}
+.rpCard h3 small,.rpTitle>span{display:block;font:900 11px/1.3 var(--body);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px}
+.rpWaiting{padding:23px 12px;color:#474760;font-size:15px;text-align:center;margin:auto}
+.rpProgram{padding:14px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;flex:1}
+.rpTitle,.rpProgram ol,.rpProgram p,.rpRow{grid-column:1/-1}
+.rpTitle{align-self:start;color:var(--navy)}
+.rpTitle h4{font:400 clamp(21px,1.9vw,29px)/1.2 var(--title);margin:0;letter-spacing:-.01em}
+.rpProgram ol{list-style:none;padding:0;margin:0;align-self:start}
+.rpProgram li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 0;font:750 15px/1.3 var(--body)}
+.rpProgram li+li{border-top:1px dashed #2b388e55}
+.rpProgram li>strong{display:grid;place-items:center;width:36px;aspect-ratio:1;border-radius:50%;font:900 13px/1 var(--body)}
+.rpProgram li[data-place]>strong{border:1.6px solid var(--ink);box-shadow:0 2px var(--ink);background:#ffbe45}
+.rpProgram li[data-place="2"]>strong{background:#c8e6f5}
+.rpProgram li[data-place="3"]>strong{background:#ffccaf}
+.rpProgram li>span{text-align:right;white-space:nowrap;color:var(--navy);font-weight:900}
+.rpProgram small{display:block;color:#4c4c65;margin-top:3px;font:650 13px/1.25 var(--body)}
+.rpFull,.rpBack{color:var(--navy);font:850 15px/1.2 var(--body);padding:12px 0;align-self:end;justify-self:start}
+.rpTitle a:hover,.rpFull:hover,.rpBack:hover{text-decoration:underline}
+.rpDownload{display:inline-flex;align-items:center;gap:6px;align-self:end;background:var(--gold);padding:10px 13px}
+.rpDownload:disabled{cursor:progress;opacity:.7}
+.rpDetail .rpDownload{grid-column:2}
+.rpRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:20px;padding-block:10px}
+.rpRow figure{max-width:380px;margin-inline:auto!important}
+.rpEmpty{display:grid;justify-items:center;gap:12px;text-align:center;border:var(--frame);border-radius:24px;background:var(--ice);box-shadow:var(--stamp);padding:clamp(26px,4vw,54px)}
+@media(min-width:1020px){
+  .rpGrid:has(>.rpCard:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:1019px){
+  .rpGrid{grid-template-columns:minmax(0,1fr)}
+  .rpGateways span{display:none}
+}
+@media(max-width:729px){
+  .pagewrap:has(.resultsPosters){padding-top:12px}
+  .pagewrap:has(.resultsPosters) .pageHeading{margin-bottom:16px}
+  .pagewrap:has(.resultsPosters) .pageHeading p{display:none}
+  .rpControls{gap:13px}
+  .rpGateways{width:100%;display:grid;grid-template-columns:.65fr 1fr 1fr 1fr;gap:6px}
+  .rpGateways button{padding:10px 2px;border-radius:13px;font-size:clamp(12px,3.3vw,14px)}
+  .rpSearch{gap:8px;padding:0 10px}
+  .rpSearch input::placeholder{font-size:clamp(12px,3.6vw,15px)}
+  .rpHead{gap:8px;margin-bottom:12px}
+  .rpHead img{width:30px;height:30px}
+  .rpHead a{font-size:12px;padding:8px 10px}
+  .rpGrid{gap:13px}
+  .rpCard:has(.rpWaiting){display:grid;align-items:center;grid-template-columns:1fr 1fr;background:var(--wash)}
+  .rpCard:has(.rpWaiting) h3{background:none;border:0;padding:10px}
+  .rpCard:has(.rpWaiting) a>span:last-child{display:none}
+  .rpWaiting{font-size:13px;line-height:1.25;width:100%;padding:8px 7px;color:var(--ink);border-left:1px dashed #231f2070}
+  .rpCard h3 a{font-size:clamp(20px,5vw,24px);gap:8px}
+  .rpCard h3 img{width:36px;height:40px}
+  .rpProgram{padding:12px;gap:9px}
+  .rpProgram li,.rpFull,.rpDownload{font-size:14px}
+  .rpProgram li>strong{width:32px;font-size:12px}
+}
+@media(max-width:390px){
+  .rpCard:has(.rpWaiting) img,#homeLatest .rpHead img{display:none}
+  .rpProgram{padding:10px}
+  .rpDownload{padding-inline:9px;font-size:13px}
+  .rpFull{font-size:13px}
+}

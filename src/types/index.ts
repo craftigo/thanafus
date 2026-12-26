@@ -108,6 +108,8 @@ export interface EventItem {
    * unfinished places on the public page.
    */
   publishedGateways?: string[]
+  /** Publication sequence is independent for each gateway of a program. */
+  resultOrderByGateway?: Record<string, number>
   anonymousJudging: boolean
   fileRequirements: string[]
   rules: string[]

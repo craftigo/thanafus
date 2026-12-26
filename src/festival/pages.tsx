@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Festival } from './data'
-import { escapeText as esc } from './data'
-import { GATEWAYS, entryGateway } from '@/utils/gateways'
+import { GATEWAYS } from '@/utils/gateways'
 import { INITIAL_VENUES } from '@/data/mock/operations'
 import { ResultsPostersPage } from './results'
 
 const pages: Record<string,[string,string,string]> = {
-  results:['Festival results','Search a program for its first, second and third place posters.','trophy'],
+  results:['Festival results','Find published results and download the winners’ posters.','trophy'],
   schedule:['Festival schedule','Published times and stages for each gateway.','pennant'],
   updates:['Festival updates','Notices and news from the festival desk.','radio'],
   article:['Festival news','','radio'],
@@ -23,30 +22,12 @@ const pages: Record<string,[string,string,string]> = {
 function waiting(data: Festival, empty: string){
   return data.status==='offline'?'The festival service is unavailable. Please try again.':data.status==='loading'?'Loading festival data…':empty
 }
-export function resultCards(data: Festival, index: number, illustration: string, eventId?: string) {
-  const events = data.events.filter(e=>e.resultsPublished && (!eventId || eventId===e.id))
-  const gateway=GATEWAYS[index]
-  const rows=events.map(event=>{
-    const scores=data.scores.filter(s=>s.eventId===event.id&&(!gateway||entryGateway(s,data.colleges)===gateway))
-      .sort((a,b)=>(a.position??99)-(b.position??99)||b.totalScore-a.totalScore)
-    if(!scores.length && gateway) return ''
-    const groups=GATEWAYS.map(g=>{
-      const lines=scores.filter(s=>entryGateway(s,data.colleges)===g)
-      if(!lines.length)return ''
-      return '<section><h4>'+esc(g)+'</h4>'+lines.map(s=>{
-        const college=data.colleges.find(c=>c.id===s.collegeId)
-        return '<div class="awardLine"><strong>'+esc(s.position?'#'+s.position:'–')+'</strong><span>'+
-          esc(college?.name || s.codeLetter)+'<small>'+esc([s.codeLetter,s.grade && 'Grade '+s.grade].filter(Boolean).join(' · '))+
-          '</small></span><b>'+esc(s.pointsAwarded)+' pts<small>Score '+esc(s.totalScore)+'</small></b></div>'
-      }).join('')+'</section>'
-    }).join('')
-    return '<article class="portalTile awardCard"><small>'+esc(event.code)+'</small><h3><a href="#results/'+
-      encodeURIComponent(event.id)+'">'+esc(event.title)+' ↗</a></h3>'+(groups||'<p>No scores posted for this program.</p>')+'</article>'
-  }).join('')
-  return rows?'<div class="resultGrid">'+rows+'</div>':'<div class="st-empty st-outcomes" role="status">'+illustration+
-    '<strong>'+waiting(data,'No results published yet')+'</strong><p>'+esc(gateway || 'All gateways')+
-    '</p><div class="st-actions"><a class="st-link" href="#scoreboard'+(gateway?'/'+index:'')+'">Scoreboard →</a>'+
-    '<button class="st-link" data-programs>View programs →</button></div></div>'
+export function mountHomeResults(target: HTMLElement) {
+  const root = createRoot(target)
+  return (data: Festival) => {
+    target.hidden = !data.results.length
+    root.render(target.hidden ? null : <ResultsPostersPage data={data} home />)
+  }
 }
 
 function Schedule({data}:{data:Festival}) {
@@ -136,14 +117,13 @@ function Kiosk({data}:{data:Festival}){
   </>
 }
 
-function Page({page,data,id}:{page:string,data:Festival,id:string}){
+function Page({page,data,id,gate}:{page:string,data:Festival,id:string,gate:number}){
   if(page==='results')return <ResultsPostersPage data={data} initialGateway={/^[0-2]$/.test(id)?Number(id):-1}/>
   if(page==='schedule')return <Schedule data={data}/>
   if(page==='tv')return <Television data={data}/>
   if(page==='kiosk')return <Kiosk data={data}/>
   if(page==='live')return <Live data={data}/>
-  if(page==='eventResult')return <><a className="cta" href="#results">← All results</a>
-    <div dangerouslySetInnerHTML={{__html:resultCards(data,-1,'',id)}} /></>
+  if(page==='eventResult')return <ResultsPostersPage data={data} eventId={id} initialGateway={gate}/>
   if(page==='updates'||page==='article'){
     const news=data.news.filter(n=>page==='updates'||n.id===id)
     return <>{page==='article'&&<a className="cta" href="#updates">← All updates</a>}
@@ -170,10 +150,10 @@ function Page({page,data,id}:{page:string,data:Festival,id:string}){
     <div className="infoActions"><a className="cta" href="#contact">Contact CDIC</a></div></>
 }
 
-export function mountPage(target: HTMLElement, page: string, id: string, data: Festival, heading:(...args:string[])=>string) {
+export function mountPage(target: HTMLElement, page: string, id: string, data: Festival, heading:(...args:string[])=>string, gate = -1) {
   target.innerHTML = '<div class="pagewrap infoPage">'+heading('Thanafus 7.0 · 2026–27', ...pages[page])+'<div class="connectedPage"></div></div>'
   const root=createRoot(target.querySelector('.connectedPage')!)
-  const refresh=(next:Festival)=>root.render(<Page page={page} id={id} data={next}/>)
+  const refresh=(next:Festival)=>root.render(<Page page={page} id={id} data={next} gate={gate}/>)
   refresh(data)
   return Object.assign(()=>root.unmount(),{refresh})
 }

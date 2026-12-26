@@ -110,6 +110,115 @@ export function attachDock(dock) {
  return sync
 }
 
+// A phone keyboard can shrink the visible area without moving fixed elements.
+export function attachSearchDock(field, dock) {
+ const view = window.visualViewport
+ if (!view) return () => {}
+ function position(event) {
+  if (!phone.matches || view.scale !== 1) {
+   dock.style.bottom = ''
+   return
+  }
+  const bottom = view.offsetTop + view.height
+  const inset = Math.max(0, window.innerHeight - bottom)
+  dock.style.bottom = inset ? inset + 'px' : ''
+  // Only make room on focus or resize. Let the user scroll freely afterwards.
+  if (event.type === 'scroll') return
+  const limit = bottom - dock.offsetHeight - 10
+  const form = (field.form || field).getBoundingClientRect()
+  const target = form.height + 80 <= view.height - dock.offsetHeight ? form : field.getBoundingClientRect()
+  if (target.bottom > limit) window.scrollBy({top:target.bottom - limit, behavior:'instant'})
+ }
+ function start(event) {
+  view.addEventListener('resize', position)
+  view.addEventListener('scroll', position)
+  phone.addEventListener('change', position)
+  position(event)
+ }
+ function stop() {
+  view.removeEventListener('resize', position)
+  view.removeEventListener('scroll', position)
+  phone.removeEventListener('change', position)
+  dock.style.bottom = ''
+ }
+ field.addEventListener('focus', start)
+ field.addEventListener('blur', stop)
+ return () => {
+  stop()
+  field.removeEventListener('focus', start)
+  field.removeEventListener('blur', stop)
+ }
+}
+
+// Positions are percentages of the sheet. The free corner lifts first, then
+// the bend travels towards the rings. The back travels faster than the crease.
+export function pageCurl(progress) {
+ const p=Math.max(0,Math.min(1,progress))
+ const lift=Math.sin(Math.PI*p)
+ const edge=[],back=[]
+ for(let i=0;i<=16;i++){
+  const x=i/16
+  const local=p+lift*(.28*(x-.5)-.065*Math.sin(Math.PI*x))
+  const y=100*(1-local)
+  edge.push([100*x,y])
+  back.push([100*x,y-84*local-lift*6*x])
+ }
+ return {edge,back,lift}
+}
+
+function curlSheet(book,node,backwards,duration,done) {
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 100 100')
+ svg.setAttribute('preserveAspectRatio','none')
+ svg.setAttribute('aria-hidden','true')
+ svg.setAttribute('class','paperCurl')
+ svg.innerHTML=`<defs>
+  <linearGradient id="curlPaper" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#e1b367"/>
+   <stop offset=".09" stop-color="#ffedbf"/>
+   <stop offset=".57" stop-color="#fff9e0"/>
+   <stop offset=".81" stop-color="#fffdf4"/>
+   <stop offset=".95" stop-color="#f6d594"/>
+   <stop offset="1" stop-color="#c59451"/>
+  </linearGradient></defs>
+  <path fill="#47250f" opacity=".18"/>
+  <path fill="#ffedc8" stroke="#64482c" stroke-width=".32"/>
+  <path fill="url(#curlPaper)" stroke="#4b3726" stroke-width=".38"/>
+  <path fill="none" stroke="#b47b32" stroke-width=".22" stroke-dasharray="1.3 1"/>
+  <path fill="none" stroke="#fff9de" stroke-width=".5"/>`
+ const gradient=svg.querySelector('linearGradient')
+ const [shadow,leaf,fold,seam,shine]=svg.querySelectorAll('path')
+ book.append(svg)
+ const curve=(points,dy=0)=>points.map(([x,y])=>x+','+(y+dy).toFixed(2)).join(' ')
+ let frame,start
+ function draw(p){
+  const {edge,back,lift}=pageCurl(p)
+  node.style.clipPath='polygon(0 0,100% 0,'+edge.slice().reverse().map(([x,y])=>x+'% '+y.toFixed(2)+'%').join(',')+')'
+  const bottom=curve(edge),rev=edge.slice().reverse()
+  shadow.setAttribute('d','M'+bottom+' L'+curve(rev,6*lift)+' Z')
+  leaf.setAttribute('d','M'+bottom+' L'+curve(rev,1.4*lift)+' Z')
+  fold.setAttribute('d','M'+curve(back)+' L'+curve(rev)+' Z')
+  seam.setAttribute('d','M'+curve(back.slice(1,-1),Math.min(2.2,24*p)))
+  shine.setAttribute('d','M'+curve(edge.slice(1,-1),-1.1*lift))
+  gradient.setAttribute('x1',String(50-20*lift))
+  gradient.setAttribute('y1',String(back[8][1]))
+  gradient.setAttribute('x2','50')
+  gradient.setAttribute('y2',String(edge[8][1]))
+  svg.style.opacity=String(Math.min(1,lift*12))
+ }
+ function tick(time){
+  start??=time
+  const t=Math.min(1,(time-start)/duration)
+  if(t===1 || reduced.matches){done();return}
+  const p=(1-Math.cos(t*Math.PI))/2
+  draw(backwards?1-p:p)
+  frame=requestAnimationFrame(tick)
+ }
+ draw(backwards?1:0)
+ frame=requestAnimationFrame(tick)
+ return ()=>{cancelAnimationFrame(frame);node.style.clipPath='';svg.remove()}
+}
+
 // A top-bound notebook on phones. It uses the same form and result nodes as
 // the desktop spread, so changing orientation keeps the search and the record.
 export function createPhoneBook(book, busy) {
@@ -122,7 +231,7 @@ export function createPhoneBook(book, busy) {
  const hasRecord=()=>book.classList.contains('hasRecord')
 
  function cancel(){
-  if(motion){ motion.onfinish=null; motion.cancel(); motion=null }
+  if(motion){ motion(); motion=null }
   book.classList.remove('flipping')
   paper.hidden=true
  }
@@ -140,15 +249,7 @@ export function createPhoneBook(book, busy) {
   card.inert=!open || profile
  }
  function animate(node, backwards, duration, done){
-  const frames=[
-   {transform:'perspective(1650px) rotateX(0deg)',offset:0},
-   {transform:'perspective(1650px) rotateX(14deg)',offset:.18},
-   {transform:'perspective(1650px) rotateX(61deg)',offset:.47},
-   {transform:'perspective(1650px) rotateX(106deg)',offset:.67},
-   {transform:'perspective(1650px) rotateX(177deg)',offset:1}
-  ]
-  motion=node.animate(frames,{duration,easing:'cubic-bezier(.34,.04,.25,1)',direction:backwards?'reverse':'normal',fill:'both'})
-  motion.onfinish=done
+  motion=curlSheet(book,node,backwards,duration,done)
  }
  function play(direction,done){
   cancel()
