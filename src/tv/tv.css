@@ -1,0 +1,247 @@
+@font-face{font-family:"Yatra One";src:url(/festival/fonts/yatraone-latin.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Big Shoulders";src:url(/festival/fonts/bigshoulders-latin.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:Nunito;src:url(/festival/fonts/nunito-latin.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+@font-face{font-family:"Baloo Chettan 2";src:url(/festival/fonts/baloochettan2-malayalam.woff2) format("woff2");font-weight:400 800;font-display:swap;unicode-range:U+0307,U+0323,U+0951-0952,U+0964-0965,U+0D00-0D7F,U+1CDA,U+1CF2,U+200C-200D,U+20B9,U+25CC,U+A830-A832}
+
+/*
+ * The stage screen, drawn in the home page's own language: the ice-blue paper,
+ * ink line art and waves, navy pills with a sticker shadow, Yatra One titles.
+ * No navigation, no controls: a full-screen board a TV can be left on. Sizes are
+ * in vmin so one layout fits a 1080p screen and a smaller monitor.
+ */
+.tvDisplay{
+  --ink:#231F20;
+  --outline:#171A36;
+  --cream:#FFFFFF;
+  --gold:#F5A21F;
+  --blue:#2B388E;
+  --orange:#EF4E26;
+  --sky:#389AC4;
+  --ice:#E7F3F8;
+  position:fixed;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  color:var(--ink);
+  font-family:Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 320' fill='none' stroke='%23231F20' stroke-width='1.4' opacity='.16'%3E%3Cpath d='M-20 214c190-46 330 44 512 2s330-74 730-22'/%3E%3Cpath d='M-20 258c210-34 350 46 532 2s350-64 710-14'/%3E%3Cpath d='M-20 172c170-34 312 34 492 2s350-64 742-22'/%3E%3Cpath d='M-20 298c220-26 360 34 542 4s360-50 700-8'/%3E%3C/svg%3E") bottom center / 100% 34vmin repeat-x,
+    linear-gradient(180deg,#EDF6FD 0%,#FFFFFF 52%,#E7F3F8 100%);
+}
+
+.tvHead{
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:2.4vmin;
+  padding:1.6vmin 3.2vmin;
+  border-bottom:1.6px solid var(--outline);
+}
+.tvBrand{display:flex;align-items:center;gap:1.8vmin;min-width:0}
+.tvBrand img{height:5.2vmin;width:auto;flex:none}
+.tvBrandText{display:flex;flex-direction:column;gap:.7vmin;min-width:0}
+.tvWordmark{font:400 3.8vmin/1 "Yatra One","Baloo Chettan 2",Georgia,serif;letter-spacing:-.01em;color:var(--outline);white-space:nowrap}
+.tvWordmark i{font-style:normal;color:var(--gold);-webkit-text-stroke:.016em var(--ink);paint-order:stroke fill}
+.tvEyebrow{
+  display:flex;
+  align-items:center;
+  gap:.7em;
+  font:700 1.6vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--blue);
+}
+.tvEyebrow i{display:block;width:.5em;height:.5em;rotate:45deg;background:var(--gold);flex:none}
+.tvHeadRight{display:flex;align-items:center;gap:2.4vmin;flex:none}
+.tvStage{
+  font:850 2.6vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  color:#FFFFFF;
+  background:var(--blue);
+  border:1.6px solid var(--blue);
+  border-radius:99px;
+  box-shadow:0 .4vmin 0 var(--outline);
+  padding:1.2vmin 2.2vmin;
+  white-space:nowrap;
+}
+.tvClock{
+  text-align:right;
+  font:800 2.2vmin/1.1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.1em;
+  color:var(--blue);
+  white-space:nowrap;
+}
+.tvClock span{
+  display:block;
+  font:700 1.5vmin/1.5 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.6);
+}
+
+.tvBody{
+  flex:1;
+  min-height:0;
+  display:grid;
+  align-content:stretch;
+  grid-auto-rows:minmax(0,1fr);
+  gap:2.4vmin;
+  padding:2.6vmin 3.2vmin;
+  overflow:hidden;
+}
+
+.tvCard{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:1.2vmin;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+  padding:2.2vmin 2.4vmin;
+  border:2px solid var(--outline);
+  border-radius:1.8vmin;
+  background:var(--cream);
+  box-shadow:0 .35vmin 0 var(--ice),0 .8vmin 0 var(--outline);
+}
+.tvCard header{display:flex;flex-direction:column;gap:.8vmin;flex:none}
+.tvMeta{display:flex;align-items:center;gap:1.2vmin;flex-wrap:wrap}
+.tvCode{
+  font:800 1.7vmin/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  color:var(--blue);
+}
+.tvGateway{
+  font:850 1.5vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.04em;
+  color:var(--outline);
+  background:var(--ice);
+  border:1.4px solid var(--outline);
+  border-radius:99px;
+  padding:.5vmin 1.2vmin;
+  white-space:nowrap;
+}
+.tvTitle{
+  font:800 var(--title-size,3.5vmin)/1.06 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.012em;
+  text-transform:uppercase;
+  color:var(--ink);
+  overflow-wrap:break-word;
+}
+
+.tvWinners{flex:0 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:1.4vmin}
+.tvWinner{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  grid-template-areas:"place name" "place college";
+  column-gap:2vmin;
+  align-items:center;
+  min-width:0;
+  padding-top:1.2vmin;
+  border-top:1.6px dashed rgba(23,26,54,.22);
+}
+.tvWinner:first-child{border-top:0;padding-top:0}
+.tvPlace{
+  grid-area:place;
+  display:inline-block;
+  min-width:8.6vmin;
+  padding:1vmin 1.3vmin;
+  border-radius:99px;
+  border:1.6px solid var(--outline);
+  box-shadow:0 .4vmin 0 var(--outline);
+  text-align:center;
+  background:var(--gold);
+  color:var(--ink);
+  font:850 2.2vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  white-space:nowrap;
+}
+.tvWinner[data-place="2"] .tvPlace{background:var(--cream);color:var(--ink)}
+.tvWinner[data-place="3"] .tvPlace{background:var(--orange);color:#FFFFFF}
+.tvName{
+  grid-area:name;
+  font:800 var(--name-size,3.9vmin)/1.04 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.008em;
+  text-transform:uppercase;
+  color:var(--ink);
+  overflow-wrap:break-word;
+}
+.tvCollege{
+  grid-area:college;
+  font:700 1.9vmin/1.3 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  color:rgba(43,56,142,.72);
+  overflow-wrap:break-word;
+}
+
+.tvBody[data-layout="grid"] .tvPlace{font-size:1.7vmin;min-width:6.4vmin;padding:.8vmin 1vmin}
+.tvBody[data-layout="grid"] .tvCollege{font-size:1.55vmin}
+.tvBody[data-layout="grid"] .tvWinners{gap:.7vmin}
+.tvBody[data-layout="grid"] .tvWinner{padding-top:.8vmin;column-gap:1.4vmin}
+.tvBody[data-layout="grid"] .tvGateway{font-size:1.4vmin}
+
+/* A rotation brings the next set in: the site's own "rise", staggered, short
+   enough to read as motion and never as a wait. The first load stays still. */
+@keyframes tvCardIn{
+  from{opacity:0;transform:translateY(1.8vmin)}
+  to{opacity:1;transform:none}
+}
+.tvBody[data-enter="true"] .tvCard{
+  animation:tvCardIn .42s cubic-bezier(.16,.87,.24,1) both;
+}
+.tvBody[data-enter="true"] .tvCard:nth-child(2){animation-delay:.06s}
+.tvBody[data-enter="true"] .tvCard:nth-child(3){animation-delay:.12s}
+.tvBody[data-enter="true"] .tvCard:nth-child(4){animation-delay:.18s}
+@media (prefers-reduced-motion: reduce){
+  .tvBody .tvCard{animation:none !important}
+}
+
+.tvIdle{
+  flex:1;
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  gap:2.2vmin;
+  padding:6vmin;
+  text-align:center;
+}
+.tvIdle h1{font:400 9vmin/1 "Yatra One","Baloo Chettan 2",Georgia,serif;color:var(--blue)}
+.tvIdle h1 em{font-style:normal;color:var(--gold);-webkit-text-stroke:.018em var(--ink);paint-order:stroke fill}
+.tvIdle p{
+  font:850 2.6vmin/1.2 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.02em;
+  color:var(--outline);
+}
+.tvIdle small{
+  max-width:64vmin;
+  font:700 1.8vmin/1.5 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  color:rgba(43,56,142,.7);
+}
+
+.tvFoot{
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:2vmin;
+  padding:1.2vmin 3.2vmin;
+  border-top:1.6px solid var(--outline);
+  background:rgba(255,255,255,.6);
+  font:700 1.6vmin/1.2 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.75);
+}
+.tvLive{display:flex;align-items:center;gap:.9vmin}
+.tvLive i{
+  width:1.1vmin;
+  height:1.1vmin;
+  border-radius:50%;
+  background:#2FA36B;
+  box-shadow:0 0 .8vmin rgba(47,163,107,.7);
+}
+.tvLive[data-stale="true"] i{background:var(--gold);box-shadow:0 0 .8vmin rgba(245,162,31,.8)}

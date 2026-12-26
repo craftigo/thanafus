@@ -23,17 +23,18 @@ async function winnerPosters(item: Item) {
   return Promise.all(entries.map(async ({score, college, people}) => {
     const id = score.participantIds?.[0]
     const photo = (id && await fetchParticipantPhoto(id)) || people[0]?.photoUrl
-    return posterEntryFrom({
+    const poster = posterEntryFrom({
       place: score.position!, program: item.event.title, gateway: item.group.gateway,
       teamName: score.teamName, codeLetter: score.codeLetter, collegeName: college?.name,
     }, people, photo)
+    return { ...poster, participantId: id }
   }))
 }
 
 function PosterActions({item, detail}: {item: Item, detail: boolean}) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
-  const [posters, setPosters] = useState<PosterEntry[]>([])
+  const [posters, setPosters] = useState<(PosterEntry & {participantId?: string})[]>([])
   useEffect(() => {
     if (!detail) return
     let live = true
@@ -63,7 +64,8 @@ function PosterActions({item, detail}: {item: Item, detail: boolean}) {
       {saving?'Saving…':error?'Try again':'Download'}
     </button>
     {error && <p role="alert">Could not save the poster. Please try again.</p>}
-    {detail && <div className="rpRow">{posters.map((p,i)=><PosterThumb key={i} entry={p}/>)}</div>}
+    {detail && <div className="rpRow">{posters.map((p,i)=>
+      <PosterThumb key={i} participantId={p.participantId} entry={p}/>)}</div>}
   </>
 }
 

@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { isSupabaseConfigured } from '@/utils/supabase'
-import { hasSupabaseSession, resolveParticipantSignIn, signInAdmin, signInCollege, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
+import { useCoordinatorSession } from '@/store/coordinatorSession'
+import { hasSupabaseSession, resolveParticipantSignIn, signInAdmin, signInCollege, signInCoordinator, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
 import { participantForSignIn } from '@/utils/participantCodes'
 
 const ADMIN_USERNAME = 'admin'
@@ -18,6 +19,7 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
   const loginAdminSession = useFestStore((s) => s.loginAdminSession)
   const loginCollegeSession = useFestStore((s) => s.loginCollegeSession)
   const loginJudgeSession = useFestStore((s) => s.loginJudgeSession)
+  const coordinatorSignIn = useCoordinatorSession((s) => s.signIn)
   const loginMediaSession = useFestStore((s) => s.loginMediaSession)
   const loginParticipantSession = useFestStore((s) => s.loginParticipantSession)
   const mediaAccessCode = useFestStore((s) => s.mediaAccessCode)
@@ -178,6 +180,25 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
       return
     }
 
+    // 4. Code-letter coordinator for one gateway (created with the coordinator SQL).
+    const coordinator = await signInCoordinator(cleanInput, cleanPass)
+    if (coordinator.status === 'locked') {
+      setLoginError(LOCKED_MESSAGE)
+      return
+    }
+    if (coordinator.status === 'ok') {
+      setLoginError(null)
+      coordinatorSignIn({
+        id: coordinator.identity.id,
+        name: coordinator.identity.name,
+        email: coordinator.identity.email,
+        gateway: coordinator.identity.gateway,
+      })
+      showToast(`Signed in as ${coordinator.identity.name || 'Code Letters'} - ${coordinator.identity.gateway}`)
+      navigate('/letters')
+      return
+    }
+
     // Fallback shared Judge login (User: Judges / Pass: TJUDGE@0000)
     if (cleanInput.toLowerCase() === 'judges' && cleanPass === 'TJUDGE@0000') {
       setLoginError(null)
@@ -234,7 +255,9 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
           ? '/judge'
           : authenticatedRole === 'media_team'
             ? '/media'
-            : authenticatedRole === 'coordinator'
+            : authenticatedRole === 'code_coordinator'
+              ? '/letters'
+              : authenticatedRole === 'coordinator'
               ? '/coordinator'
               : '/participant'
 
@@ -242,6 +265,7 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
     ['Participant','open-book','#83e1bf','Chest number','College code'],
     ['College leader','college','#ffd463','College code','Password'],
     ['Judge','trophy','#c9b6ff','Registered email','Password'],
+    ['Code letters','verify','#9fe6c7','Username','Password'],
     ['Media team','radio','#ffb9cc','Username','Team code'],
     ['Admin','verify','#ffac8b','Username','Password']
   ]

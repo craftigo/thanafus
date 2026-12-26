@@ -15,6 +15,10 @@ const AdminResultsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvance
 const AdminScannerPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminScannerPage })))
 const AdminVersionsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminVersionsPage })))
 const AdminPenaltiesPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminPenaltiesPage })))
+const TvResultsPage = lazy(() => import('@/pages/tv/TvResultsPage').then((m) => ({ default: m.TvResultsPage })))
+const CodeLetterDeskPage = lazy(() =>
+  import('@/pages/coordinator/CodeLetterDeskPage').then((m) => ({ default: m.CodeLetterDeskPage }))
+)
 const AdminIdCardDesignerPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminIdCardDesignerPage })))
 const AdminAppealsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminAppealsPage })))
 const AdminReportsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminReportsPage })))
@@ -44,6 +48,7 @@ const JudgeHistoryPage = lazy(() => import('@/pages/judge/JudgePages').then((m) 
 
 // Media pages
 const MediaDashboardPage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaDashboardPage })))
+const MediaWinnerPostersPage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaWinnerPostersPage })))
 const MediaGalleryPage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaGalleryPage })))
 const MediaNewsPage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaNewsPage })))
 const MediaCoveragePage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaCoveragePage })))
@@ -149,6 +154,7 @@ export function App() {
           {/* Media Team Panel */}
           <Route path="/media" element={<DashboardLayout role="media_team" />}>
             <Route index element={<MediaDashboardPage />} />
+            <Route path="winners" element={<MediaWinnerPostersPage />} />
             <Route path="gallery" element={<MediaGalleryPage />} />
             <Route path="news" element={<MediaNewsPage />} />
             <Route path="coverage" element={<MediaCoveragePage />} />
@@ -160,14 +166,24 @@ export function App() {
             <Route path="tasks" element={<CoordinatorKanbanPage />} />
             <Route path="checkin" element={<CoordinatorCheckInPage />} />
             <Route path="stages" element={<CoordinatorStagesPage />} />
+            <Route path="code-letters" element={<CodeLetterDeskPage mode="staff" />} />
           </Route>
 
           {/* Participant Panel */}
+          {/* Code-letter desk: one page, one gateway, nothing else. */}
+          <Route path="/letters" element={<DashboardLayout role="code_coordinator" />}>
+            <Route index element={<CodeLetterDeskPage />} />
+          </Route>
+
           <Route path="/participant" element={<DashboardLayout role="participant" />}>
             <Route index element={<ParticipantDashboardPage />} />
             <Route path="schedule" element={<ParticipantSchedulePage />} />
             <Route path="certificates" element={<ParticipantCertificatesPage />} />
           </Route>
+
+          {/* TV display: public, no sign-in, one screen per gateway. */}
+          <Route path="/tv" element={<TvResultsPage />} />
+          <Route path="/tv/:stage" element={<TvResultsPage />} />
 
           <Route path="*" element={<PublicSite />} />
         </Routes>

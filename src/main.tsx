@@ -1,6 +1,9 @@
-// Load the illustrated site and the authenticated workspace in separate documents.
-// Each has its own global CSS and animation lifecycle.
-if (/^\/(admin|leader|judge|media|coordinator|participant)(?:\/|$)/.test(location.pathname)) {
+// Load one of three documents: the venue TV display, the authenticated workspace,
+// or the illustrated public site. Each has its own global CSS and lifecycle.
+const path = location.pathname
+if (/^\/tv(?:\/|$)/.test(path)) {
+  void import('./tv/tv')
+} else if (/^\/(admin|leader|judge|media|coordinator|participant|letters)(?:\/|$)/.test(path)) {
   void import('./dashboard')
 } else {
   void import('./festival/explorer.js')

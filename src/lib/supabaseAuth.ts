@@ -137,6 +137,52 @@ export async function signInJudge(email: string, password: string): Promise<Sign
   }
 }
 
+/**
+ * A code-letter coordinator signs in with an email and a password, the same way a judge
+ * does: coordinator_login() checks the credentials row, then the browser is signed into
+ * Supabase Auth as coord-<id>@thanafus.local so the database can tell who is asking.
+ */
+export interface CoordinatorIdentity {
+  id: string
+  name: string
+  email: string
+  gateway: string
+}
+
+export const coordinatorAuthEmail = (coordinatorId: string) => `coord-${coordinatorId}@thanafus.local`
+
+export async function signInCoordinator(email: string, password: string): Promise<SignInResult<CoordinatorIdentity>> {
+  if (!supabase) return { status: 'invalid' }
+  try {
+    const { data, error } = await supabase.rpc('coordinator_login', {
+      p_email: email,
+      p_password: password,
+    })
+    if (error || !Array.isArray(data) || data.length === 0) return { status: 'invalid' }
+    const row = data[0] as {
+      coordinator_id: string | null
+      coordinator_name: string | null
+      coordinator_email: string | null
+      gateway: string | null
+      locked?: boolean
+    }
+    if (row.locked) return { status: 'locked' }
+    if (!row.coordinator_id) return { status: 'invalid' }
+    if (!(await signInAs(coordinatorAuthEmail(row.coordinator_id), password))) return { status: 'invalid' }
+    return {
+      status: 'ok',
+      identity: {
+        id: row.coordinator_id,
+        name: row.coordinator_name ?? 'Code Letters',
+        email: row.coordinator_email ?? email,
+        gateway: row.gateway ?? '',
+      },
+    }
+  } catch {
+    return { status: 'invalid' }
+  }
+}
+
 export interface ParticipantSignIn {
   id: string
   fullName: string
