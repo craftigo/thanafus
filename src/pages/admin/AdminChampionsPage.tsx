@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Crown, Medal, Trophy } from 'lucide-react'
+import { Modal } from '@/components/ui/Modal'
 import { useFestStore } from '@/store/useFestStore'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
@@ -23,6 +24,16 @@ type Category = 'junior' | 'senior'
 const LABEL: Record<Category, string> = { junior: 'Junior', senior: 'Senior' }
 const PLACINGS = ['Champion', 'Runner-up', 'Second Runner-up'] as const
 
+interface ScoredItem {
+  id: string
+  code: string
+  title: string
+  category: 'junior' | 'senior' | 'general'
+  place?: 1 | 2 | 3
+  grade?: string
+  points: number
+}
+
 interface Row {
   rank: number
   collegeId: string
@@ -40,6 +51,7 @@ export const AdminChampionsPage: React.FC = () => {
   const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
   const [gateway, setGateway] = useState<string>('all')
+  const [detail, setDetail] = useState<{ collegeId: string; name: string } | null>(null)
 
   const table = useMemo(() => {
     const byId = new Map(events.map((event) => [event.id, event]))
@@ -62,6 +74,8 @@ export const AdminChampionsPage: React.FC = () => {
       })
       return list
     }
+
+    const items = new Map<string, ScoredItem[]>()
 
     const build = (category: Category | 'all'): Row[] => {
       const rows = new Map<string, Row>()
@@ -89,6 +103,21 @@ export const AdminChampionsPage: React.FC = () => {
           general: 0,
         }
         const points = Number(score.pointsAwarded) || 0
+        if (category === 'all') {
+          // The item list is built once, on the overall pass, so the list and every
+          // total come from the very same published rows.
+          const list = items.get(college.id) ?? []
+          list.push({
+            id: score.id,
+            code: event.code,
+            title: event.title,
+            category: isJunior ? 'junior' : isSenior ? 'senior' : 'general',
+            place: score.position,
+            grade: score.grade,
+            points,
+          })
+          items.set(college.id, list)
+        }
         const counts = category === 'all' || (category === 'junior' && isJunior) || (category === 'senior' && isSenior)
         if (counts) {
           row.points += points
@@ -103,7 +132,11 @@ export const AdminChampionsPage: React.FC = () => {
       return rank(rows)
     }
 
-    return { overall: build('all'), senior: build('senior'), junior: build('junior') }
+    const overall = build('all')
+    const senior = build('senior')
+    const junior = build('junior')
+    items.forEach((list) => list.sort((a, b) => b.points - a.points || a.code.localeCompare(b.code, undefined, { numeric: true })))
+    return { overall, senior, junior, items }
   }, [colleges, events, gateway, scores])
 
   const card = cn('rounded-2xl border p-4 sm:p-5', light ? 'bg-white border-[#0D0D0D]/12' : 'bg-[#17161B] border-[#38BDF8]/18')
@@ -112,10 +145,12 @@ export const AdminChampionsPage: React.FC = () => {
   const Ranking: React.FC<{ rows: Row[]; skip?: number }> = ({ rows, skip = 0 }) => (
     <div className="space-y-1.5">
       {rows.slice(skip).map((row) => (
-        <div
+        <button
           key={row.collegeId}
+          type="button"
+          onClick={() => setDetail({ collegeId: row.collegeId, name: row.name })}
           className={cn(
-            'flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5',
+            'w-full text-left cursor-pointer transition hover:brightness-110 flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5',
             row.rank === 1
               ? light ? 'border-[#0D0D0D]/25 bg-[#0D0D0D]/[0.03]' : 'border-[#FCE08B]/35 bg-[#FCE08B]/[0.06]'
               : light ? 'border-[#0D0D0D]/10' : 'border-white/10'
@@ -134,7 +169,7 @@ export const AdminChampionsPage: React.FC = () => {
             {row.points}
             <span className="text-[9px] font-semibold uppercase opacity-55 ml-1">pts</span>
           </span>
-        </div>
+        </button>
       ))}
     </div>
   )
@@ -157,7 +192,11 @@ export const AdminChampionsPage: React.FC = () => {
         </div>
 
         {champion ? (
-          <div className={cn('rounded-xl border p-4', light ? 'bg-[#FFF6E6] border-[#0D0D0D]/15' : 'bg-[#FCE08B]/10 border-[#FCE08B]/30')}>
+          <button
+            type="button"
+            onClick={() => setDetail({ collegeId: champion.collegeId, name: champion.name })}
+            className={cn('w-full text-left cursor-pointer transition hover:brightness-110 rounded-xl border p-4', light ? 'bg-[#FFF6E6] border-[#0D0D0D]/15' : 'bg-[#FCE08B]/10 border-[#FCE08B]/30')}
+          >
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-60">Champion college</p>
             <p className="font-heading text-xl sm:text-2xl font-black leading-tight mt-0.5">{champion.name}</p>
             <div className="flex items-end gap-3 mt-1.5">
@@ -169,7 +208,7 @@ export const AdminChampionsPage: React.FC = () => {
                 {champion.gold}G · {champion.silver}S · {champion.bronze}B
               </p>
             </div>
-          </div>
+          </button>
         ) : (
           <p className={cn('rounded-xl border border-dashed p-4 text-center text-xs opacity-60', light ? 'border-[#0D0D0D]/20' : 'border-white/20')}>
             No {LABEL[category].toLowerCase()} points published yet.
@@ -229,10 +268,12 @@ export const AdminChampionsPage: React.FC = () => {
         {podium.length ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {podium.map((row, index) => (
-              <div
+              <button
                 key={row.collegeId}
+                type="button"
+                onClick={() => setDetail({ collegeId: row.collegeId, name: row.name })}
                 className={cn(
-                  'rounded-xl border p-3.5',
+                  'text-left cursor-pointer transition hover:brightness-110 rounded-xl border p-3.5',
                   index === 0
                     ? light ? 'bg-[#FFF6E6] border-[#0D0D0D]/20' : 'bg-[#FCE08B]/12 border-[#FCE08B]/35'
                     : light ? 'bg-[#0D0D0D]/[0.02] border-[#0D0D0D]/12' : 'bg-white/[0.04] border-white/12'
@@ -254,7 +295,7 @@ export const AdminChampionsPage: React.FC = () => {
                     {row.gold}G · {row.silver}S · {row.bronze}B
                   </p>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         ) : (
@@ -278,8 +319,95 @@ export const AdminChampionsPage: React.FC = () => {
 
       <p className="text-[11px] opacity-55">
         Points are the pointsAwarded already recorded on published rows; nothing is recalculated here. Overall counts
-        junior, senior and general items together.
+        junior, senior and general items together. Tap any college to see the items behind its marks.
       </p>
+
+      <Modal
+        open={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail?.name ?? ''}
+        subtitle="Published items this college scored in, highest points first"
+        light={light}
+        sheetOnMobile
+        maxWidth="max-w-3xl"
+      >
+        {detail ? (
+          <div className="space-y-4">
+            {(() => {
+              const list = table.items.get(detail.collegeId) ?? []
+              const group = (category: ScoredItem['category']) => list.filter((item) => item.category === category)
+              const total = (items: ScoredItem[]) => items.reduce((sum, item) => sum + item.points, 0)
+              const senior = group('senior')
+              const junior = group('junior')
+              const general = group('general')
+              const chips: Array<[string, number]> = [
+                ['Overall', total(list)],
+                ['Senior', total(senior)],
+                ['Junior', total(junior)],
+                ['General', total(general)],
+              ]
+              const section = (label: string, items: ScoredItem[], note?: string) =>
+                items.length ? (
+                  <div>
+                    <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-60">
+                        {label}
+                        {note ? <span className="normal-case tracking-normal opacity-80"> · {note}</span> : null}
+                      </p>
+                      <p className="text-[11px] font-semibold opacity-70">{total(items)} pts</p>
+                    </div>
+                    <div className="space-y-1.5">
+                      {items.map((item) => (
+                        <div
+                          key={item.id}
+                          className={cn(
+                            'flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5',
+                            light ? 'border-[#0D0D0D]/10' : 'border-white/10'
+                          )}
+                        >
+                          <span className={cn('shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold tabular-nums', soft)}>
+                            {item.code}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-semibold">{item.title}</span>
+                            <span className="block text-[10px] uppercase tracking-wider opacity-55">
+                              {item.place ? `${item.place === 1 ? '1st' : item.place === 2 ? '2nd' : '3rd'} place` : 'No place'}
+                              {item.grade ? ` · grade ${item.grade}` : ''}
+                            </span>
+                          </span>
+                          <span className="font-heading text-sm font-bold tabular-nums">
+                            {item.points}
+                            <span className="text-[9px] font-semibold uppercase opacity-55 ml-1">pts</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null
+
+              if (!list.length) {
+                return <p className="py-6 text-center text-xs opacity-60">No published items for this college yet.</p>
+              }
+
+              return (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {chips.map(([label, value]) => (
+                      <div key={label} className={cn('rounded-xl border p-2.5', soft)}>
+                        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] opacity-60">{label}</p>
+                        <p className="font-heading text-xl font-black leading-tight tabular-nums">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                  {section('Senior items', senior)}
+                  {section('Junior items', junior)}
+                  {section('General items', general, 'not counted towards the Senior or Junior champion')}
+                </>
+              )
+            })()}
+          </div>
+        ) : null}
+      </Modal>
     </div>
   )
 }
