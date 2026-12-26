@@ -15,6 +15,9 @@ const AdminResultsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvance
 const AdminScannerPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminScannerPage })))
 const AdminVersionsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminVersionsPage })))
 const AdminPenaltiesPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminPenaltiesPage })))
+const CodeLetterDeskPage = lazy(() =>
+  import('@/pages/coordinator/CodeLetterDeskPage').then((m) => ({ default: m.CodeLetterDeskPage }))
+)
 const AdminIdCardDesignerPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminIdCardDesignerPage })))
 const AdminAppealsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminAppealsPage })))
 const AdminReportsPage = lazy(() => import('@/pages/admin/AdminResultsAndAdvancedPages').then((m) => ({ default: m.AdminReportsPage })))
@@ -165,6 +168,11 @@ export function App() {
           </Route>
 
           {/* Participant Panel */}
+          {/* Code-letter desk: one page, one gateway, nothing else. */}
+          <Route path="/letters" element={<DashboardLayout role="code_coordinator" />}>
+            <Route index element={<CodeLetterDeskPage />} />
+          </Route>
+
           <Route path="/participant" element={<DashboardLayout role="participant" />}>
             <Route index element={<ParticipantDashboardPage />} />
             <Route path="schedule" element={<ParticipantSchedulePage />} />

@@ -4,6 +4,7 @@ export type DemoRole =
   | 'judge'
   | 'media_team'
   | 'coordinator'
+  | 'code_coordinator'
   | 'participant'
 
 export type EventCategoryId =
