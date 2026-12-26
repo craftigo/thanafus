@@ -1,87 +1,207 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { downloadPoster, paintPoster, type PosterEntry } from '@/festival/poster'
+import React, { useState } from 'react'
+import { Download } from 'lucide-react'
+import { type PosterEntry, type PosterPlace } from '@/festival/poster'
+import { downloadWinnerPoster } from '@/utils/winnerPoster'
 
 /**
- * One poster, drawn on a canvas so the screen and the saved PNG are the same picture.
- * Used by the public results page and by the admin preview, so it carries its own
- * styling rather than borrowing either page's stylesheet.
+ * Compact winner box on the public results page and admin preview, matching the
+ * home page's cream / ink / gold palette, while downloading the official 1st/2nd/3rd
+ * Winner Poster template.
  */
 const INK = '#231F20'
 const GOLD = '#F5A21F'
 
-export const PosterThumb: React.FC<{ entry: PosterEntry; label?: string }> = ({ entry, label }) => {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const [state, setState] = useState<'painting' | 'ready' | 'saving' | 'saved' | 'failed'>('painting')
-  const stamp = JSON.stringify(entry)
+const PLACE_STYLE: Record<PosterPlace, { label: string; bg: string }> = {
+  1: { label: '1st Place', bg: '#F5A21F' },
+  2: { label: '2nd Place', bg: '#DCEEFF' },
+  3: { label: '3rd Place', bg: '#FFE1D6' },
+}
 
-  useEffect(() => {
-    let live = true
-    const node = canvas.current
-    if (!node) return
-    setState('painting')
-    void paintPoster(node, entry).then(() => {
-      if (live) setState('ready')
-    })
-    return () => {
-      live = false
-    }
-    // Compared by value: a parent re-render with the same winner must not repaint.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stamp])
+const initialsOf = (name: string): string =>
+  name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('') || '?'
+
+export const PosterThumb: React.FC<{
+  entry: PosterEntry
+  label?: string
+  participantId?: string
+}> = ({ entry, label, participantId }) => {
+  const [state, setState] = useState<'ready' | 'saving' | 'saved' | 'failed'>('ready')
 
   const save = async () => {
     setState('saving')
-    const done = await downloadPoster(entry)
-    setState(done ? 'saved' : 'failed')
-    if (done) setTimeout(() => setState('ready'), 2600)
+    try {
+      await downloadWinnerPoster({
+        place: entry.place,
+        studentName: entry.name,
+        programName: entry.program,
+        collegeName: entry.college,
+        participantId,
+        photoUrl: entry.photoUrl,
+      })
+      setState('saved')
+      setTimeout(() => setState('ready'), 2600)
+    } catch {
+      setState('failed')
+    }
   }
 
-  const busy = state === 'painting' || state === 'saving'
+  const busy = state === 'saving'
+  const badge = PLACE_STYLE[entry.place]
 
   return (
-    <figure style={{ margin: 0, display: 'grid', gap: 10, alignContent: 'start' }}>
-      <canvas
-        ref={canvas}
-        aria-label={`${entry.name}, ${entry.program}, place ${entry.place}`}
-        style={{
-          width: '100%',
-          height: 'auto',
-          display: 'block',
-          borderRadius: 18,
-          border: `2px solid ${INK}`,
-          boxShadow: `0 4px 0 ${INK}`,
-          background: '#0B0D18',
-        }}
-      />
+    <figure
+      style={{
+        margin: 0,
+        display: 'grid',
+        gap: 10,
+        alignContent: 'space-between',
+        padding: 12,
+        borderRadius: 16,
+        border: `2px solid ${INK}`,
+        boxShadow: `0 4px 0 ${INK}`,
+        background: '#FFFFFF',
+        color: INK,
+      }}
+    >
+      <div style={{ display: 'grid', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '4px 10px',
+              borderRadius: 99,
+              border: `1.5px solid ${INK}`,
+              background: badge.bg,
+              color: INK,
+              font: '800 11px/1 Manrope, Nunito, Arial, sans-serif',
+              letterSpacing: '.04em',
+              textTransform: 'uppercase',
+            }}
+          >
+            {badge.label}
+          </span>
+          {entry.chest ? (
+            <span
+              style={{
+                font: '700 11px/1 Manrope, Nunito, Arial, sans-serif',
+                opacity: 0.7,
+                letterSpacing: '.04em',
+              }}
+            >
+              {entry.chest}
+            </span>
+          ) : null}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          {entry.photoUrl ? (
+            <img
+              src={entry.photoUrl}
+              alt={entry.name}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 12,
+                objectFit: 'cover',
+                border: `1.75px solid ${INK}`,
+                flexShrink: 0,
+                background: '#FAF6EE',
+              }}
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 12,
+                border: `1.75px solid ${INK}`,
+                background: '#FAF6EE',
+                display: 'grid',
+                placeItems: 'center',
+                font: '800 14px/1 Manrope, Nunito, Arial, sans-serif',
+                color: INK,
+                flexShrink: 0,
+              }}
+            >
+              {initialsOf(entry.name)}
+            </div>
+          )}
+
+          <div style={{ minWidth: 0, display: 'grid', gap: 2 }}>
+            <div
+              style={{
+                font: '800 14px/1.25 Manrope, Nunito, Arial, sans-serif',
+                color: INK,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={entry.name}
+            >
+              {entry.name}
+            </div>
+            <div
+              style={{
+                font: '600 12px/1.25 Manrope, Nunito, Arial, sans-serif',
+                color: INK,
+                opacity: 0.72,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={entry.college}
+            >
+              {entry.college}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {label ? (
         <figcaption style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', opacity: 0.65 }}>
           {label}
         </figcaption>
       ) : null}
+
       <button
         type="button"
         onClick={() => void save()}
         disabled={busy}
         style={{
           width: '100%',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
           border: `1.65px solid ${INK}`,
           borderRadius: 99,
           background: GOLD,
           color: INK,
-          font: '800 14px/1 Manrope, Nunito, Arial, sans-serif',
-          padding: '12px 16px',
-          boxShadow: `0 3px 0 ${INK}`,
+          font: '800 12px/1 Manrope, Nunito, Arial, sans-serif',
+          padding: '9px 12px',
+          boxShadow: `0 2.5px 0 ${INK}`,
           cursor: busy ? 'progress' : 'pointer',
           opacity: busy ? 0.6 : 1,
         }}
       >
-        {state === 'saving'
-          ? 'Preparing…'
-          : state === 'saved'
-            ? 'Saved ✓'
-            : state === 'failed'
-              ? 'Try again'
-              : 'Download poster'}
+        <Download size={13} strokeWidth={2.5} />
+        <span>
+          {state === 'saving'
+            ? 'Preparing…'
+            : state === 'saved'
+              ? 'Saved ✓'
+              : state === 'failed'
+                ? 'Try again'
+                : 'Download poster'}
+        </span>
       </button>
     </figure>
   )

@@ -226,6 +226,7 @@ export const ResultsPostersPage: React.FC<{ data: Festival; initialGateway?: num
                   {group.winners.map((winner) => (
                     <PosterThumb
                       key={winner.score.id}
+                      participantId={winner.participantId}
                       entry={{
                         ...winner.entry,
                         photoUrl:
