@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import {
   Award,
   BarChart3,
+  Crown,
   Bell,
   Building2,
   Calendar,
@@ -68,6 +69,7 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
     { label: 'Judges', to: '/admin/judges', icon: Gavel, section: 'Judging & Results' },
     { label: 'Code Letters', to: '/admin/code-letters', icon: QrCode, section: 'Judging & Results' },
     { label: 'Results', to: '/admin/results', icon: Award, section: 'Judging & Results' },
+    { label: 'Champions', to: '/admin/champions', icon: Crown, section: 'Judging & Results' },
     { label: 'Intelligence', to: '/admin/intelligence', icon: BarChart3, section: 'Judging & Results' },
     { label: 'AI Scanner', to: '/admin/scanner', icon: ScanLine, section: 'Judging & Results' },
     { label: 'Penalties', to: '/admin/penalties', icon: ShieldAlert, section: 'Judging & Results' },
