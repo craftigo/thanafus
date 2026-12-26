@@ -933,7 +933,8 @@ function renderCandidate(root,initialChest='') {
    if(cdic.status!=='ready')await refreshFestival()
    if(version!==request)return
    if(cdic.status!=='ready'){reset('Could not reach the festival service. Please try again.');return}
-   const matches=cdic.participants.filter(p=>p.chestNumber?.trim().toUpperCase()===id)
+   // The ID card prints two numbers: the chest number and the student's own code (HFZ113).
+   const matches=cdic.participants.filter(p=>p.chestNumber?.trim().toUpperCase()===id||p.codeLetter?.trim().toUpperCase()===id)
    if(matches.length!==1){
      reset(matches.length?'This number is shared. Please contact the festival desk.':'No candidate found for this chest number.')
      return
