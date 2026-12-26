@@ -95,6 +95,17 @@ export async function generateWinnerPosterDataUrl(params: WinnerPosterParams): P
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
 
+  // The poster prints in Inter. Wait for it, or the first poster after a cold load would
+  // come out in the fallback face and look nothing like his artwork.
+  if (typeof document !== 'undefined' && document.fonts) {
+    try {
+      await document.fonts.load('700 50px Inter')
+      await document.fonts.ready
+    } catch {
+      /* the poster still draws in the fallback face */
+    }
+  }
+
   ctx.drawImage(bgImg, 0, 0, w, h)
 
   // Scale coordinates proportionally from 1080x1440 reference
@@ -229,20 +240,25 @@ export async function generateWinnerPosterDataUrl(params: WinnerPosterParams): P
   const textAreaW = Math.round(610 * sx)
   const textAreaH = Math.round(165 * sy)
 
-  const topSample = ctx.getImageData(textAreaX, textAreaY, 1, 1).data
-  const botSample = ctx.getImageData(textAreaX, textAreaY + textAreaH, 1, 1).data
-  const bgGrad = ctx.createLinearGradient(0, textAreaY, 0, textAreaY + textAreaH)
-  bgGrad.addColorStop(0, `rgb(${topSample[0]},${topSample[1]},${topSample[2]})`)
-  bgGrad.addColorStop(1, `rgb(${botSample[0]},${botSample[1]},${botSample[2]})`)
-  ctx.fillStyle = bgGrad
-  ctx.fillRect(textAreaX, textAreaY, textAreaW, textAreaH)
+  // The placeholder words sit on his textured gold. A flat fill reads as a lighter band,
+  // so the strip is rebuilt from itself: shrunk to a few pixels and blown back up, which
+  // erases the letters but keeps this exact patch's tone and lighting.
+  const blurCanvas = document.createElement('canvas')
+  blurCanvas.width = Math.max(8, Math.round(textAreaW / 10))
+  blurCanvas.height = Math.max(4, Math.round(textAreaH / 10))
+  const blurCtx = blurCanvas.getContext('2d')
+  if (blurCtx) {
+    blurCtx.drawImage(canvas, textAreaX, textAreaY, textAreaW, textAreaH, 0, 0, blurCanvas.width, blurCanvas.height)
+    ctx.imageSmoothingEnabled = true
+    ctx.drawImage(blurCanvas, 0, 0, blurCanvas.width, blurCanvas.height, textAreaX, textAreaY, textAreaW, textAreaH)
+  }
 
   // Draw Student Name & Program Name cleanly
   const maxTextW = Math.round(590 * sx)
   const nameX = Math.round(412 * sx)
-  const nameY = Math.round(922 * sy)
-  const progY = Math.round(978 * sy)
-  const collegeY = Math.round(1018 * sy)
+  const nameY = Math.round(935 * sy)
+  const progY = Math.round(998 * sy)
+  const collegeY = Math.round(1032 * sy)
 
   ctx.save()
   ctx.fillStyle = '#111015'
@@ -250,27 +266,70 @@ export async function generateWinnerPosterDataUrl(params: WinnerPosterParams): P
   ctx.textBaseline = 'alphabetic'
 
   const cleanName = params.studentName.trim() || 'Winner'
-  let nameSize = Math.round(40 * sx)
-  ctx.font = `800 ${nameSize}px Inter, system-ui, sans-serif`
-  while (ctx.measureText(cleanName).width > maxTextW && nameSize > Math.round(24 * sx)) {
+  const nameMin = Math.round(26 * sx)
+  let nameSize = Math.round(50 * sx)
+  ctx.font = `700 ${nameSize}px Inter, system-ui, sans-serif`
+  while (ctx.measureText(cleanName).width > maxTextW && nameSize > nameMin) {
     nameSize -= 2
-    ctx.font = `800 ${nameSize}px Inter, system-ui, sans-serif`
+    ctx.font = `700 ${nameSize}px Inter, system-ui, sans-serif`
   }
-  ctx.fillText(cleanName, nameX, nameY, maxTextW)
+  // A name that still does not fit at the smallest size wraps onto a second line, and the
+  // program line moves down by that line so the two never touch.
+  let nameLines = [cleanName]
+  if (ctx.measureText(cleanName).width > maxTextW) {
+    const words = cleanName.split(/\s+/).filter(Boolean)
+    const lines: string[] = []
+    let line = ''
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word
+      if (line && ctx.measureText(next).width > maxTextW) {
+        lines.push(line)
+        line = word
+      } else {
+        line = next
+      }
+    }
+    if (line) lines.push(line)
+    nameLines = lines.length > 1 ? lines : [cleanName]
+  }
+  const nameLineH = Math.round(nameSize * 1.12)
+  nameLines.forEach((line, index) => ctx.fillText(line, nameX, nameY + index * nameLineH, maxTextW))
 
   const cleanProg = params.programName.trim()
-  let progSize = Math.round(30 * sx)
+  const progMin = Math.round(20 * sx)
+  let progSize = Math.round(46 * sx)
   ctx.font = `700 ${progSize}px Inter, system-ui, sans-serif`
-  while (ctx.measureText(cleanProg).width > maxTextW && progSize > Math.round(20 * sx)) {
+  while (ctx.measureText(cleanProg).width > maxTextW && progSize > progMin) {
     progSize -= 2
     ctx.font = `700 ${progSize}px Inter, system-ui, sans-serif`
   }
-  ctx.fillText(cleanProg, nameX, progY, maxTextW)
+  // A program name that still does not fit wraps onto a second line, so it never runs off
+  // the artwork. Each line keeps the width limit as a last guard.
+  let progLines = [cleanProg]
+  if (ctx.measureText(cleanProg).width > maxTextW) {
+    const words = cleanProg.split(/\s+/).filter(Boolean)
+    const lines: string[] = []
+    let line = ''
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word
+      if (line && ctx.measureText(next).width > maxTextW) {
+        lines.push(line)
+        line = word
+      } else {
+        line = next
+      }
+    }
+    if (line) lines.push(line)
+    progLines = lines
+  }
+  const progLineH = Math.round(progSize * 1.12)
+  const progYShifted = progY + (nameLines.length - 1) * nameLineH
+  progLines.forEach((line, index) => ctx.fillText(line, nameX, progYShifted + index * progLineH, maxTextW))
 
   if (params.collegeName?.trim()) {
     ctx.fillStyle = 'rgba(17,16,21,0.78)'
     ctx.font = `600 ${Math.round(21 * sx)}px Inter, system-ui, sans-serif`
-    ctx.fillText(params.collegeName.trim(), nameX, collegeY, maxTextW)
+    ctx.fillText(params.collegeName.trim(), nameX, progYShifted + (progLines.length - 1) * progLineH + (collegeY - progY), maxTextW)
   }
   ctx.restore()
 
