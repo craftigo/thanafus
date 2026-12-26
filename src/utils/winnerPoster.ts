@@ -240,18 +240,16 @@ export async function generateWinnerPosterDataUrl(params: WinnerPosterParams): P
   const textAreaW = Math.round(610 * sx)
   const textAreaH = Math.round(165 * sy)
 
-  // The placeholder words sit on his textured gold. A flat fill reads as a lighter band,
-  // so the strip is rebuilt from itself: shrunk to a few pixels and blown back up, which
-  // erases the letters but keeps this exact patch's tone and lighting.
-  const blurCanvas = document.createElement('canvas')
-  blurCanvas.width = Math.max(8, Math.round(textAreaW / 10))
-  blurCanvas.height = Math.max(4, Math.round(textAreaH / 10))
-  const blurCtx = blurCanvas.getContext('2d')
-  if (blurCtx) {
-    blurCtx.drawImage(canvas, textAreaX, textAreaY, textAreaW, textAreaH, 0, 0, blurCanvas.width, blurCanvas.height)
-    ctx.imageSmoothingEnabled = true
-    ctx.drawImage(blurCanvas, 0, 0, blurCanvas.width, blurCanvas.height, textAreaX, textAreaY, textAreaW, textAreaH)
-  }
+  // The placeholder words sit on his textured gold, so the strip is painted from the two
+  // colours sampled at its own top and bottom edge, which keeps the tone of this exact
+  // patch instead of laying a new colour over it.
+  const topSample = ctx.getImageData(textAreaX, textAreaY, 1, 1).data
+  const botSample = ctx.getImageData(textAreaX, textAreaY + textAreaH, 1, 1).data
+  const bgGrad = ctx.createLinearGradient(0, textAreaY, 0, textAreaY + textAreaH)
+  bgGrad.addColorStop(0, `rgb(${topSample[0]},${topSample[1]},${topSample[2]})`)
+  bgGrad.addColorStop(1, `rgb(${botSample[0]},${botSample[1]},${botSample[2]})`)
+  ctx.fillStyle = bgGrad
+  ctx.fillRect(textAreaX, textAreaY, textAreaW, textAreaH)
 
   // Draw Student Name & Program Name cleanly
   const maxTextW = Math.round(590 * sx)
