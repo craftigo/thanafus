@@ -121,7 +121,7 @@ function Kiosk({data}:{data:Festival}){
   const [tab,setTab]=useState(0)
   const [q,setQ]=useState('')
   const term=q.trim().toLowerCase()
-  const list=tab===0?data.participants.filter(p=>term&&p.chestNumber.toLowerCase()===term)
+  const list=tab===0?data.participants.filter(p=>term&&(p.chestNumber.toLowerCase()===term||(p.codeLetter||'').trim().toLowerCase()===term))
     .map(p=>[p.fullName,p.chestNumber,'candidate/'+encodeURIComponent(p.chestNumber)]):
     (tab===1?data.events.map(e=>[e.title,e.code,'events/'+encodeURIComponent(e.id)]):
     data.colleges.map(c=>[c.name,c.code,'colleges/'+encodeURIComponent(c.id)]))
