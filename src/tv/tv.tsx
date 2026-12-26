@@ -51,6 +51,8 @@ function TvDisplay({ stage }: { stage: number | null }) {
   const [syncedAt, setSyncedAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [page, setPage] = useState(0)
+  const [entered, setEntered] = useState(false)
+  const firstPage = useRef(true)
   const bodyRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -95,6 +97,16 @@ function TvDisplay({ stage }: { stage: number | null }) {
   }, [programs])
 
   useEffect(() => setPage(0), [pages.length])
+
+  // The first set of cards is simply there. Only a later rotation brings the
+  // entrance in, so opening the page on a TV never flashes.
+  useEffect(() => {
+    if (firstPage.current) {
+      firstPage.current = false
+      return
+    }
+    setEntered(true)
+  }, [page])
 
   useEffect(() => {
     if (pages.length < 2) return
@@ -163,10 +175,11 @@ function TvDisplay({ stage }: { stage: number | null }) {
           ref={bodyRef}
           className="tvBody"
           data-layout={single ? 'single' : 'grid'}
+          data-enter={entered ? 'true' : 'false'}
           style={{ gridTemplateColumns: columnsFor(visible.length) } as CSSProperties}
         >
           {visible.map((program) => (
-            <article className="tvCard" key={program.key}>
+            <article className="tvCard" key={`${page}-${program.key}`}>
               <header>
                 <div className="tvMeta">
                   <span className="tvCode">{program.code}</span>

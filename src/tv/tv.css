@@ -184,6 +184,22 @@
 .tvBody[data-layout="grid"] .tvWinner{padding-top:.8vmin;column-gap:1.4vmin}
 .tvBody[data-layout="grid"] .tvGateway{font-size:1.4vmin}
 
+/* A rotation brings the next set in: the site's own "rise", staggered, short
+   enough to read as motion and never as a wait. The first load stays still. */
+@keyframes tvCardIn{
+  from{opacity:0;transform:translateY(1.8vmin)}
+  to{opacity:1;transform:none}
+}
+.tvBody[data-enter="true"] .tvCard{
+  animation:tvCardIn .42s cubic-bezier(.16,.87,.24,1) both;
+}
+.tvBody[data-enter="true"] .tvCard:nth-child(2){animation-delay:.06s}
+.tvBody[data-enter="true"] .tvCard:nth-child(3){animation-delay:.12s}
+.tvBody[data-enter="true"] .tvCard:nth-child(4){animation-delay:.18s}
+@media (prefers-reduced-motion: reduce){
+  .tvBody .tvCard{animation:none !important}
+}
+
 .tvIdle{
   flex:1;
   display:grid;
