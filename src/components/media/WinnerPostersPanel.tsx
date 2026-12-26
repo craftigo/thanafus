@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Award, Download, RefreshCw, Sparkles, Upload } from 'lucide-react'
+import { Award, Download, Eye, RefreshCw, Sparkles, Upload, X } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { cachedPhoto, fetchCollegePhotos } from '@/lib/participantPhotos'
+import { useCollegePhotos } from '@/lib/useCollegePhotos'
 import {
   DEFAULT_WINNER_POSTERS,
   downloadWinnerPoster,
@@ -30,6 +32,97 @@ const PLACE_META: Record<WinnerPlace, { title: string; badge: string; badgeCls: 
   3: { title: '3rd Place Poster', badge: '3rd Prize • Bronze', badgeCls: 'bg-amber-600/25 text-amber-300 border-amber-500/40' },
 }
 
+export const WinnerModelTemplatesSection: React.FC<{
+  light: boolean
+  templates: Record<WinnerPlace, string>
+  onUpload: (place: WinnerPlace, file: File | undefined) => void
+  onReset: (place: WinnerPlace) => void
+  onPreview?: (place: WinnerPlace) => void
+  onOpenGenerated?: () => void
+}> = ({ light, templates, onUpload, onReset, onPreview, onOpenGenerated }) => {
+  const card = cn('rounded-3xl p-5', light ? 'tf-card-light' : 'tf-card-dark')
+  const muted = light ? 'text-zinc-500' : 'text-zinc-400'
+  return (
+    <div className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 className="font-heading text-lg font-semibold flex items-center gap-2">
+            <Award className="w-5 h-5 text-[#FCD34D]" />
+            Winner Model Posters — 1st / 2nd / 3rd Place Upload
+          </h2>
+          <p className={cn('text-xs mt-0.5', muted)}>
+            Upload or replace separate model posters for 1st, 2nd &amp; 3rd prize. Published results auto-fill photo, Name &amp; Program Name.
+          </p>
+        </div>
+        {onOpenGenerated && (
+          <button
+            type="button"
+            onClick={onOpenGenerated}
+            className="rounded-full bg-[#C4B5FD]/15 border border-[#C4B5FD]/35 text-[#C4B5FD] px-3.5 py-1.5 text-xs font-semibold cursor-pointer hover:bg-[#C4B5FD]/25 transition"
+          >
+            View Auto-Generated Posters →
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {([1, 2, 3] as WinnerPlace[]).map((place) => {
+          const meta = PLACE_META[place]
+          return (
+            <div
+              key={place}
+              className={cn(
+                'rounded-2xl border p-3.5 space-y-3',
+                light ? 'border-zinc-200 bg-white' : 'border-white/[0.08] bg-white/[0.02]'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold">{meta.title}</span>
+                <span className={cn('rounded-full border px-2.5 py-0.5 text-[10px] font-bold', meta.badgeCls)}>
+                  {meta.badge}
+                </span>
+              </div>
+              <div className="aspect-[3/4] max-h-56 mx-auto rounded-xl overflow-hidden bg-black/30 flex items-center justify-center">
+                <img src={templates[place]} alt={meta.title} className="w-full h-full object-contain" />
+              </div>
+              <div className="flex items-center justify-between gap-1.5">
+                <label className="flex-1 rounded-xl bg-gradient-to-r from-[#C4B5FD] to-[#38BDF8] text-[#111015] px-2.5 py-2 text-[11px] font-bold text-center cursor-pointer inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => onUpload(place, e.target.files?.[0])}
+                  />
+                </label>
+                {onPreview && (
+                  <button
+                    type="button"
+                    onClick={() => onPreview(place)}
+                    title="Preview with sample Name & Program"
+                    className="rounded-xl border border-[#C4B5FD]/40 bg-[#C4B5FD]/10 text-[#C4B5FD] px-2.5 py-2 text-[11px] font-semibold hover:bg-[#C4B5FD]/20 cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Preview
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onReset(place)}
+                  title="Reset to default template"
+                  className="rounded-xl border border-white/15 px-2.5 py-2 text-[11px] hover:bg-white/[0.06] cursor-pointer inline-flex items-center gap-1"
+                >
+                  <RefreshCw className="w-3 h-3" /> Default
+                </button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export const WinnerPostersPanel: React.FC<{ light: boolean }> = ({ light }) => {
   const events = useFestStore((s) => s.events)
   const scores = useFestStore((s) => s.scores)
@@ -42,6 +135,9 @@ export const WinnerPostersPanel: React.FC<{ light: boolean }> = ({ light }) => {
   const [templates, setTemplates] = useState<Record<WinnerPlace, string>>(loadWinnerPosterTemplates)
   const [previews, setPreviews] = useState<Record<string, string>>({})
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [modalPreview, setModalPreview] = useState<{ place: WinnerPlace; url: string } | null>(null)
+
+  useCollegePhotos(colleges.map((c) => c.id))
 
   const winners = useMemo<ResolvedWinnerItem[]>(() => {
     const publishedEvents = events.filter((e) => e.resultsPublished)
@@ -76,7 +172,7 @@ export const WinnerPostersPanel: React.FC<{ light: boolean }> = ({ light }) => {
           studentName,
           collegeName: col?.shortName || col?.name || '',
           participantId: firstPid,
-          photoUrl: part?.photoUrl,
+          photoUrl: part?.photoUrl || (firstPid ? cachedPhoto(firstPid) : undefined),
         })
       }
     }
@@ -130,6 +226,63 @@ export const WinnerPostersPanel: React.FC<{ light: boolean }> = ({ light }) => {
     setTemplates(next)
     saveWinnerPosterTemplates(next)
     showToast(`Reset ${PLACE_META[place].title} to default`)
+  }
+
+  const handlePreviewTemplate = async (place: WinnerPlace) => {
+    try {
+      const sampleWinner =
+        winners.find(
+          (w) => w.place === place && Boolean(w.photoUrl || (w.participantId && cachedPhoto(w.participantId)))
+        ) || winners.find((w) => w.place === place)
+
+      let previewPhoto =
+        sampleWinner?.photoUrl || (sampleWinner?.participantId ? cachedPhoto(sampleWinner.participantId) : undefined)
+      let previewParticipantId = sampleWinner?.participantId
+      let previewName = sampleWinner?.studentName
+      const previewProgram = sampleWinner?.programName
+      let previewCollege = sampleWinner?.collegeName
+
+      if (!previewPhoto) {
+        let photoStudent = participants.find((p) => Boolean(p.photoUrl || cachedPhoto(p.id)))
+        if (!photoStudent) {
+          for (const col of colleges) {
+            const photoMap = await fetchCollegePhotos(col.id)
+            if (photoMap) {
+              const foundId = Object.keys(photoMap).find((id) => Boolean(photoMap[id]))
+              if (foundId) {
+                photoStudent = participants.find((p) => p.id === foundId)
+                if (photoStudent) {
+                  previewPhoto = photoMap[foundId]
+                  break
+                }
+              }
+            }
+          }
+        }
+        if (photoStudent) {
+          previewPhoto = previewPhoto || photoStudent.photoUrl || cachedPhoto(photoStudent.id)
+          if (!sampleWinner) {
+            previewParticipantId = photoStudent.id
+            previewName = photoStudent.fullName
+            const col = colleges.find((c) => c.id === photoStudent!.collegeId)
+            previewCollege = col?.shortName || col?.name || 'Darul Furqan Academy'
+          }
+        }
+      }
+
+      const url = await generateWinnerPosterDataUrl({
+        place,
+        studentName: previewName || 'MUHAMMED RASHID',
+        programName: previewProgram || 'QIRAATH (JUNIOR)',
+        collegeName: previewCollege || 'Darul Furqan Academy',
+        participantId: previewParticipantId,
+        photoUrl: previewPhoto,
+        templateOverride: templates[place],
+      })
+      setModalPreview({ place, url })
+    } catch {
+      showToast('Could not render poster preview')
+    }
   }
 
   const handleDownload = async (item: ResolvedWinnerItem) => {
@@ -188,64 +341,13 @@ export const WinnerPostersPanel: React.FC<{ light: boolean }> = ({ light }) => {
   return (
     <div className="space-y-6">
       {/* 3 Official Winner Poster Templates (1st, 2nd, 3rd) */}
-      <div className={card}>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 className="font-heading text-lg font-semibold flex items-center gap-2">
-              <Award className="w-5 h-5 text-[#FCD34D]" />
-              3 Official Winner Poster Templates (1st / 2nd / 3rd Place)
-            </h2>
-            <p className={cn('text-xs mt-0.5', muted)}>
-              When Admin publishes results, 1st, 2nd &amp; 3rd prize winners automatically get their photo, Name &amp; Program Name placed on the matching poster.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {([1, 2, 3] as WinnerPlace[]).map((place) => {
-            const meta = PLACE_META[place]
-            return (
-              <div
-                key={place}
-                className={cn(
-                  'rounded-2xl border p-3.5 space-y-3',
-                  light ? 'border-zinc-200 bg-white' : 'border-white/[0.08] bg-white/[0.02]'
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold">{meta.title}</span>
-                  <span className={cn('rounded-full border px-2.5 py-0.5 text-[10px] font-bold', meta.badgeCls)}>
-                    {meta.badge}
-                  </span>
-                </div>
-                <div className="aspect-[3/4] rounded-xl overflow-hidden bg-black/30 flex items-center justify-center">
-                  <img src={templates[place]} alt={meta.title} className="w-full h-full object-cover" />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <label className="flex-1 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-3 py-1.5 text-[11px] font-semibold text-center cursor-pointer inline-flex items-center justify-center gap-1.5">
-                    <Upload className="w-3 h-3 text-[#38BDF8]" />
-                    <span>Replace</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleTemplateUpload(place, e.target.files?.[0])}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => handleResetTemplate(place)}
-                    title="Reset to default template"
-                    className="rounded-xl border border-white/10 px-2.5 py-1.5 text-[11px] hover:bg-white/[0.06] cursor-pointer inline-flex items-center gap-1"
-                  >
-                    <RefreshCw className="w-3 h-3" /> Default
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+      <WinnerModelTemplatesSection
+        light={light}
+        templates={templates}
+        onUpload={handleTemplateUpload}
+        onReset={handleResetTemplate}
+        onPreview={handlePreviewTemplate}
+      />
 
       {/* Auto-Generated Published Winner Posters */}
       <div className={card}>
@@ -324,6 +426,59 @@ export const WinnerPostersPanel: React.FC<{ light: boolean }> = ({ light }) => {
           </div>
         )}
       </div>
+
+      {modalPreview && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setModalPreview(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={cn(
+              'w-full max-w-md rounded-3xl border p-5 space-y-4 shadow-2xl',
+              light ? 'bg-white border-zinc-200 text-zinc-900' : 'bg-[#17161B] border-white/15 text-zinc-100'
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-heading text-base font-semibold">
+                  {PLACE_META[modalPreview.place].title} Preview
+                </h3>
+                <p className={cn('text-[11px]', muted)}>
+                  Sample layout with automatic photo, Name &amp; Program Name
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalPreview(null)}
+                className="p-1.5 rounded-full hover:bg-white/10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="rounded-2xl overflow-hidden bg-black/40 border border-white/10">
+              <img src={modalPreview.url} alt="Poster Preview" className="w-full h-auto max-h-[65vh] object-contain mx-auto" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setModalPreview(null)}
+                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-medium cursor-pointer"
+              >
+                Close
+              </button>
+              <a
+                href={modalPreview.url}
+                download={`winner-poster-preview-${modalPreview.place}.png`}
+                className="rounded-xl bg-gradient-to-r from-[#C4B5FD] to-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download Sample
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

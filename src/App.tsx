@@ -44,6 +44,7 @@ const JudgeHistoryPage = lazy(() => import('@/pages/judge/JudgePages').then((m) 
 
 // Media pages
 const MediaDashboardPage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaDashboardPage })))
+const MediaWinnerPostersPage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaWinnerPostersPage })))
 const MediaGalleryPage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaGalleryPage })))
 const MediaNewsPage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaNewsPage })))
 const MediaCoveragePage = lazy(() => import('@/pages/media/MediaPages').then((m) => ({ default: m.MediaCoveragePage })))
@@ -149,6 +150,7 @@ export function App() {
           {/* Media Team Panel */}
           <Route path="/media" element={<DashboardLayout role="media_team" />}>
             <Route index element={<MediaDashboardPage />} />
+            <Route path="winners" element={<MediaWinnerPostersPage />} />
             <Route path="gallery" element={<MediaGalleryPage />} />
             <Route path="news" element={<MediaNewsPage />} />
             <Route path="coverage" element={<MediaCoveragePage />} />

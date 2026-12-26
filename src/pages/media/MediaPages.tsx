@@ -404,6 +404,11 @@ export const MediaGalleryPage: React.FC = () => {
   return <MediaFrameStudio light={light} />
 }
 
+export const MediaWinnerPostersPage: React.FC = () => {
+  const { light } = useOutletContext<{ light: boolean }>()
+  return <WinnerPostersPanel light={light} />
+}
+
 export const MediaNewsPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
   const news = useFestStore((s) => s.news)

@@ -107,15 +107,83 @@ export async function generateWinnerPosterDataUrl(params: WinnerPosterParams): P
     resolvedPhoto = (await fetchParticipantPhoto(params.participantId)) || ''
   }
 
-  // Draw student photo inside the black rounded frame (72, 688, 292, 412, r=34)
-  const boxX = Math.round(72 * sx)
-  const boxY = Math.round(688 * sy)
-  const boxW = Math.round(292 * sx)
-  const boxH = Math.round(412 * sy)
-  const radius = Math.round(34 * sx)
+  // Draw student photo inside the black rounded frame (exact 72..384 x 688..1103, r=37)
+  // 1px bleed ensures zero black border remains around the rounded shape.
+  const boxX = Math.round(71 * sx)
+  const boxY = Math.round(687 * sy)
+  const boxW = Math.round(315 * sx)
+  const boxH = Math.round(418 * sy)
+  const radius = Math.round(37 * sx)
 
   if (resolvedPhoto) {
     try {
+      // Preserve the medal + ribbon sitting over the top-right corner of the frame
+      // by flood-filling only the dark interior slot before drawing the student photo.
+      const frameSnap = ctx.getImageData(boxX, boxY, boxW, boxH)
+      const snapData = frameSnap.data
+      const totalPx = boxW * boxH
+      const visited = new Uint8Array(totalPx)
+      const queue = new Int32Array(totalPx)
+      let head = 0
+      let tail = 0
+
+      const seedX = Math.floor(boxW * 0.25)
+      const seedY = Math.floor(boxH * 0.5)
+      const seedIdx = seedY * boxW + seedX
+      visited[seedIdx] = 1
+      queue[tail++] = seedIdx
+
+      while (head < tail) {
+        const idx = queue[head++]
+        const px = idx % boxW
+        const py = (idx - px) / boxW
+        const neighbors = [
+          px > 0 ? idx - 1 : -1,
+          px + 1 < boxW ? idx + 1 : -1,
+          py > 0 ? idx - boxW : -1,
+          py + 1 < boxH ? idx + boxW : -1,
+        ]
+        for (const nIdx of neighbors) {
+          if (nIdx < 0 || visited[nIdx]) continue
+          const o = nIdx * 4
+          const lum = Math.max(snapData[o], snapData[o + 1], snapData[o + 2])
+          if (lum <= 34) {
+            visited[nIdx] = 1
+            queue[tail++] = nIdx
+          }
+        }
+      }
+
+      const medalCanvas = document.createElement('canvas')
+      medalCanvas.width = boxW
+      medalCanvas.height = boxH
+      const medalCtx = medalCanvas.getContext('2d')
+      if (medalCtx) {
+        const medalImg = medalCtx.createImageData(boxW, boxH)
+        const mData = medalImg.data
+        for (let i = 0; i < totalPx; i++) {
+          if (visited[i]) continue
+          const o = i * 4
+          const px = i % boxW
+          const py = (i - px) / boxW
+          const nearSlot =
+            (px > 0 && visited[i - 1]) ||
+            (px + 1 < boxW && visited[i + 1]) ||
+            (py > 0 && visited[i - boxW]) ||
+            (py + 1 < boxH && visited[i + boxW])
+          mData[o] = snapData[o]
+          mData[o + 1] = snapData[o + 1]
+          mData[o + 2] = snapData[o + 2]
+          if (nearSlot) {
+            const lum = Math.max(snapData[o], snapData[o + 1], snapData[o + 2])
+            mData[o + 3] = Math.max(0, Math.min(255, Math.round(((lum - 16) / 28) * 255)))
+          } else {
+            mData[o + 3] = 255
+          }
+        }
+        medalCtx.putImageData(medalImg, 0, 0)
+      }
+
       const pImg = await loadImg(resolvedPhoto)
       const iw = pImg.naturalWidth || pImg.width
       const ih = pImg.naturalHeight || pImg.height
@@ -129,6 +197,9 @@ export async function generateWinnerPosterDataUrl(params: WinnerPosterParams): P
       roundRectPath(ctx, boxX, boxY, boxW, boxH, radius)
       ctx.clip()
       ctx.drawImage(pImg, dx, dy, dw, dh)
+      if (medalCtx) {
+        ctx.drawImage(medalCanvas, boxX, boxY)
+      }
       ctx.restore()
     } catch {
       // Keep clean dark slot if photo fails to decode

@@ -96,6 +96,7 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
   ],
   media_team: [
     { label: 'Home', to: '/media', icon: LayoutDashboard, section: 'Studio' },
+    { label: 'Winner Posters', to: '/media/winners', icon: Award, section: 'Studio' },
     { label: 'Gallery', to: '/media/gallery', icon: Camera, section: 'Studio' },
     { label: 'News', to: '/media/news', icon: FileText, section: 'Studio' },
     { label: 'Coverage', to: '/media/coverage', icon: BarChart3, section: 'Studio' },
@@ -143,9 +144,9 @@ const MOBILE_BOTTOM_TABS: Record<DemoRole, NavItem[]> = {
   ],
   media_team: [
     { label: 'Home', to: '/media', icon: LayoutDashboard },
+    { label: 'Winners', to: '/media/winners', icon: Award },
     { label: 'Gallery', to: '/media/gallery', icon: Camera },
     { label: 'News', to: '/media/news', icon: FileText },
-    { label: 'Coverage', to: '/media/coverage', icon: BarChart3 },
   ],
   coordinator: [
     { label: 'Home', to: '/coordinator', icon: LayoutDashboard },
