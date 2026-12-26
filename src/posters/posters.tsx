@@ -73,6 +73,15 @@ const PROGRAMS: Program[] = [
       { place: 3, slug: 'tf-27-3', college: 'Al Ihsan Hifz College Karuvanpoyl', names: ['ISHAN MUHAMMED KK', 'RAYYAN V', 'MUHAMMAD SHAYAN P'] },
     ],
   },
+  {
+    code: 'TF-28',
+    name: 'Rasmul Quran',
+    entries: [
+      { place: 1, slug: 'tf-28-1', college: 'Darul Furqan Islamic Academy Kakkad', names: ['Muhammed Imran N'] },
+      { place: 2, slug: 'tf-28-2', college: 'Nusrathul Islam Thahfeezul Quran College Onjiyam', names: ['MUHAMMED NADISH'] },
+      { place: 3, slug: 'tf-28-3', college: 'Nurul Islam Hifz College Beenachi', names: ['Muhammad Afnan'] },
+    ],
+  },
 ]
 
 const flat = PROGRAMS.flatMap((program) =>
