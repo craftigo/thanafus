@@ -1,0 +1,263 @@
+import { useEffect, useMemo, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import './trophyDesk.css'
+import { festivalData, loadFestival, type Festival } from '@/festival/data'
+import { fetchPublicSnapshot, fetchStateVersion } from '@/lib/supabaseSync'
+import { supabase } from '@/utils/supabase'
+import { gatewayShort } from '@/utils/gateways'
+import { tvPrograms, type TvProgram } from './winners'
+
+/**
+ * Trophy desk.
+ *
+ * The pavilion hands out the trophies and certificates for the published first,
+ * second and third places, and needs to see what is still pending. Public, no
+ * login, built for a phone.
+ *
+ * Reads the same public snapshot as the TV boards and polls it the same way, so a
+ * program the desk publishes appears here without a refresh. What has been handed
+ * out is kept on this device only - localStorage, keyed by program - because the
+ * database is not ours to write to.
+ */
+
+const POLL_MS = 15000
+const MAX_BACKOFF_MS = 120000
+const STORE_KEY = 'thanafus.trophy.handed.v1'
+
+const clockText = (at: number): string =>
+  new Date(at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
+
+const dayText = (at: number): string =>
+  new Date(at).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' })
+
+const placeLabel = (place: number): string => (place === 1 ? '1st' : place === 2 ? '2nd' : '3rd')
+
+/** The device's own record of what has been handed out. */
+function readHanded(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(STORE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object') return {}
+    const out: Record<string, boolean> = {}
+    Object.entries(parsed as Record<string, unknown>).forEach(([key, value]) => {
+      if (value === true) out[key] = true
+    })
+    return out
+  } catch {
+    return {}
+  }
+}
+
+function writeHanded(handed: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(handed))
+  } catch {
+    // A locked-down browser still lets the desk tick things for this session.
+  }
+}
+
+/** When each program's published rows last changed, as minutes of the day. */
+function publishTimes(data: Festival): Map<string, number> {
+  const times = new Map<string, number>()
+  data.scores.forEach((score) => {
+    const college = data.colleges.find((item) => item.id === score.collegeId)
+    const gateway = score.gateway || college?.district || ''
+    const key = `${score.eventId}::${gateway}`
+    const match = /^(\d{1,2}):(\d{2})/.exec(score.updatedAt ?? '')
+    const minutes = match ? Number(match[1]) * 60 + Number(match[2]) : -1
+    if (minutes > (times.get(key) ?? -1)) times.set(key, minutes)
+  })
+  return times
+}
+
+function TrophyDesk() {
+  const [data, setData] = useState<Festival | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
+  const [failing, setFailing] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+  const [handed, setHanded] = useState<Record<string, boolean>>(() => readHanded())
+  const [pendingOnly, setPendingOnly] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    let fails = 0
+    let timer = 0
+    let lastVersion: number | null = null
+
+    const read = async (): Promise<Festival | null | undefined> => {
+      if (!supabase) return (await loadFestival()) ?? null
+      const version = await fetchStateVersion()
+      if (version !== null && version === lastVersion) return undefined
+      const snapshot = await fetchPublicSnapshot()
+      if (!snapshot) throw new Error('public snapshot read failed')
+      lastVersion = version
+      return festivalData(snapshot, 'ready')
+    }
+
+    const schedule = (delay: number) => {
+      if (!live) return
+      timer = window.setTimeout(() => void tick(), delay)
+    }
+
+    const tick = async () => {
+      try {
+        const next = await read()
+        if (!live) return
+        if (next) {
+          setData(next)
+          setUpdatedAt(Date.now())
+        }
+        setFailing(false)
+        fails = 0
+        schedule(POLL_MS)
+      } catch {
+        if (!live) return
+        fails += 1
+        setFailing(true)
+        schedule(Math.min(POLL_MS * 2 ** (fails - 1), MAX_BACKOFF_MS))
+      }
+    }
+
+    void tick()
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
+  }, [])
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const programs = useMemo(() => {
+    if (!data) return [] as TvProgram[]
+    const times = publishTimes(data)
+    return [...tvPrograms(data, null)].sort((a, b) => {
+      const at = times.get(a.key) ?? -1
+      const bt = times.get(b.key) ?? -1
+      if (at !== bt) return bt - at
+      return b.code.localeCompare(a.code, undefined, { numeric: true })
+    })
+  }, [data])
+
+  const handedCount = programs.filter((program) => handed[program.key]).length
+  const pendingCount = programs.length - handedCount
+  const shown = pendingOnly ? programs.filter((program) => !handed[program.key]) : programs
+
+  const toggle = (key: string) => {
+    setHanded((current) => {
+      const next = { ...current }
+      if (next[key]) delete next[key]
+      else next[key] = true
+      writeHanded(next)
+      return next
+    })
+  }
+
+  return (
+    <div className="tvDisplay trophyPage">
+      <header className="trophyHead">
+        <div className="trophyHeadTop">
+          <div className="trophyBrand">
+            <span className="trophyWordmark">
+              THANAFUS <i>7.0</i>
+            </span>
+            <span className="trophyEyebrow">
+              <i />
+              Trophy desk · CDIC Inter-Collegiate Fest
+            </span>
+          </div>
+          <div className="trophyClock">
+            {clockText(now)}
+            <span>{dayText(now)}</span>
+          </div>
+        </div>
+
+        <div className="trophyCounters">
+          <span className="trophyCount">
+            Published <b>{programs.length}</b>
+          </span>
+          <span className="trophyCount" data-kind="handed">
+            Handed <b>{handedCount}</b>
+          </span>
+          <span className="trophyCount" data-kind="pending">
+            Pending <b>{pendingCount}</b>
+          </span>
+        </div>
+
+        <div className="trophyFilter">
+          <button
+            type="button"
+            className="trophyFilterButton"
+            aria-pressed={pendingOnly}
+            onClick={() => setPendingOnly((current) => !current)}
+          >
+            {pendingOnly ? 'Showing pending only' : 'Pending only'}
+          </button>
+          <span className="trophyLive" data-stale={failing ? 'true' : 'false'}>
+            <i />
+            {failing ? 'Reconnecting' : 'Live'}
+          </span>
+        </div>
+      </header>
+
+      {shown.length ? (
+        <main className="trophyList">
+          {shown.map((program) => {
+            const isHanded = Boolean(handed[program.key])
+            return (
+              <article className="trophyCard" data-handed={isHanded ? 'true' : 'false'} key={program.key}>
+                <div className="trophyCardTop">
+                  <span className="trophyCode">{program.code}</span>
+                  <span className="trophyGateway">{gatewayShort(program.gateway)}</span>
+                </div>
+                <h2 className="trophyProgram">{program.title}</h2>
+                <div className="trophyWinners">
+                  {program.winners.map((winner) => (
+                    <div className="trophyWinner" data-place={winner.place} key={`${program.key}-${winner.place}`}>
+                      <span className="trophyPlace">{placeLabel(winner.place)}</span>
+                      <span className="trophyWho">
+                        <span className="trophyName">{winner.name || '—'}</span>
+                        {winner.college ? <span className="trophyCollege">{winner.college}</span> : null}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="trophyToggle"
+                  aria-pressed={isHanded}
+                  onClick={() => toggle(program.key)}
+                >
+                  <span aria-hidden="true">{isHanded ? '✓' : '☐'}</span>
+                  {isHanded ? 'Koduthu' : 'Koduthu?'}
+                </button>
+              </article>
+            )
+          })}
+        </main>
+      ) : (
+        <div className="trophyEmpty">
+          <b>{pendingOnly ? 'Nothing pending' : 'Awaiting results'}</b>
+          {pendingOnly
+            ? 'Every published program has been handed out.'
+            : 'Published programs appear here the moment the desk publishes a result.'}
+        </div>
+      )}
+
+      <footer className="trophyFoot">
+        <span>{pendingOnly ? 'Pending only' : 'All published programs'}</span>
+        <span>{updatedAt ? `Updated ${clockText(updatedAt)}` : 'Waiting for the first sync'}</span>
+      </footer>
+    </div>
+  )
+}
+
+document.title = 'Thanafus · Trophy desk'
+document.body.className = ''
+document.documentElement.style.background = '#EDF6FD'
+document.body.style.margin = '0'
+
+createRoot(document.getElementById('root')!).render(<TrophyDesk />)

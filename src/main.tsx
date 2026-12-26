@@ -1,7 +1,10 @@
 // Load one of three documents: the venue TV display, the authenticated workspace,
 // or the illustrated public site. Each has its own global CSS and lifecycle.
 const path = location.pathname
-if (/^\/tv\/standings(?:\/|$)/.test(path)) {
+if (/^\/trophy(?:\/|$)/.test(path)) {
+  // The pavilion desk that hands out the trophies for published places.
+  void import('./tv/trophyDesk')
+} else if (/^\/tv\/standings(?:\/|$)/.test(path)) {
   void import('./tv/standingsBoard')
 } else if (/^\/tv\/programs(?:\/|$)/.test(path)) {
   void import('./tv/tv')
