@@ -1,7 +1,10 @@
 // Load one of three documents: the venue TV display, the authenticated workspace,
 // or the illustrated public site. Each has its own global CSS and lifecycle.
 const path = location.pathname
-if (/^\/posters(?:\/|$)/.test(path)) {
+if (/^\/champions(?:\/|$)/.test(path)) {
+  // Junior and Senior champions, with the ranking under each.
+  void import('./tv/champions')
+} else if (/^\/posters(?:\/|$)/.test(path)) {
   // The General-category prize posters, open to everyone.
   void import('./posters/posters')
 } else if (/^\/trophy(?:\/|$)/.test(path)) {
