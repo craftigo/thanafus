@@ -482,7 +482,7 @@ export const MediaFrameStudio: React.FC<{ light: boolean }> = ({ light }) => {
       )
     }
   }
- = (mime: 'image/png' | 'image/jpeg', maxEdge?: number): string => {
+  const exportDataUrl = (mime: 'image/png' | 'image/jpeg', maxEdge?: number): string => {
     const out = document.createElement('canvas')
     let targetW = canvasW
     let targetH = canvasH
