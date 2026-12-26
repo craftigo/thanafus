@@ -15,9 +15,10 @@ import {
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { MediaFrameStudio } from '@/components/media/MediaFrameStudio'
+import { WinnerPostersPanel } from '@/components/media/WinnerPostersPanel'
 import { cn } from '@/utils/cn'
 
-type MediaTab = 'overview' | 'studio' | 'uploads'
+type MediaTab = 'overview' | 'winners' | 'studio' | 'uploads'
 
 export const MediaDashboardPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
@@ -79,6 +80,7 @@ export const MediaDashboardPage: React.FC = () => {
           >
             {[
               { id: 'overview', label: 'Overview' },
+              { id: 'winners', label: 'Winner Posters' },
               { id: 'studio', label: 'Frame Studio' },
               { id: 'uploads', label: `Uploads (${mediaPosts.length})` },
             ].map((t) => (
@@ -110,6 +112,8 @@ export const MediaDashboardPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {tab === 'winners' && <WinnerPostersPanel light={light} />}
 
       {tab === 'studio' && <MediaFrameStudio light={light} />}
 

@@ -8,6 +8,7 @@ import {
   Award,
   BarChart3,
   Crown,
+  Download,
   Medal,
   Minus,
   Search,
@@ -22,15 +23,58 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/gateways'
 import { codeLabel } from '@/utils/participantCodes'
+import { downloadWinnerPoster, type WinnerPlace } from '@/utils/winnerPoster'
 
 export const ResultsListPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
   const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
+  const registrations = useFestStore((s) => s.registrations)
+  const participants = useFestStore((s) => s.participants)
+  const showToast = useFestStore((s) => s.showToast)
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const published = events.filter((e) => e.resultsPublished)
   const resolveGw = (s: (typeof scores)[number]) =>
     s.gateway || colleges.find((c) => c.id === s.collegeId)?.district || 'Gateway 1 · Azhiyur'
+
+  const handlePosterDownload = async (
+    e: React.MouseEvent,
+    evTitle: string,
+    sc: (typeof scores)[number]
+  ) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (sc.position !== 1 && sc.position !== 2 && sc.position !== 3) return
+    setDownloadingId(sc.id)
+    try {
+      const reg = registrations.find((r) => r.id === sc.registrationId)
+      const col = colleges.find((c) => c.id === sc.collegeId)
+      const firstPid = reg?.participantIds?.[0]
+      const part = firstPid ? participants.find((p) => p.id === firstPid) : undefined
+      const studentName =
+        (reg?.participantIds || [])
+          .map((pid) => participants.find((p) => p.id === pid)?.fullName)
+          .filter(Boolean)
+          .join(', ') ||
+        reg?.teamName ||
+        col?.shortName ||
+        'Winner'
+      await downloadWinnerPoster({
+        place: sc.position as WinnerPlace,
+        studentName,
+        programName: evTitle,
+        collegeName: col?.shortName || col?.name,
+        participantId: firstPid,
+        photoUrl: part?.photoUrl,
+      })
+      showToast(`Downloaded #${sc.position} Winner Poster for ${studentName}`)
+    } catch {
+      showToast('Could not generate winner poster')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   return (
     <section className="mx-auto max-w-[1400px] px-4 sm:px-8 py-14 space-y-8">
@@ -93,14 +137,29 @@ export const ResultsListPage: React.FC = () => {
                 <div className="space-y-2 pt-2">
                   {evScores.slice(0, 3).map((s) => {
                     const col = colleges.find((c) => c.id === s.collegeId)
+                    const isPodium = s.position === 1 || s.position === 2 || s.position === 3
                     return (
-                      <div key={s.id} className="flex items-center justify-between rounded-xl bg-[#131216] px-4 py-2.5 text-sm">
-                        <span className="flex items-center gap-2">
+                      <div key={s.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#131216] px-4 py-2.5 text-sm">
+                        <span className="flex items-center gap-2 min-w-0">
                           <span className="font-display font-black text-[#F5A623]">#{s.position ?? '-'}</span>
-                          <span className="font-semibold">{col?.shortName ?? s.collegeId}</span>
+                          <span className="font-semibold truncate">{col?.shortName ?? s.collegeId}</span>
                         </span>
-                        <span className="text-xs text-slate-400">
-                          {codeLabel(s.codeLetter)} • {s.totalScore} pts • Grade {s.grade ?? '-'}
+                        <span className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs text-slate-400">
+                            {codeLabel(s.codeLetter)} • {s.totalScore} pts • Grade {s.grade ?? '-'}
+                          </span>
+                          {isPodium && (
+                            <button
+                              type="button"
+                              disabled={downloadingId === s.id}
+                              onClick={(e) => handlePosterDownload(e, ev.title, s)}
+                              title={`Download #${s.position} Winner Poster`}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#F4A629]/20 border border-[#F4A629]/40 px-2 py-1 text-[10px] font-bold text-[#F4A629] hover:bg-[#F4A629]/30 cursor-pointer disabled:opacity-50"
+                            >
+                              <Download className="w-3 h-3" />
+                              Poster
+                            </button>
+                          )}
                         </span>
                       </div>
                     )
@@ -121,6 +180,10 @@ export const EventResultDetailPage: React.FC = () => {
   const events = useFestStore((s) => s.events)
   const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
+  const registrations = useFestStore((s) => s.registrations)
+  const participants = useFestStore((s) => s.participants)
+  const showToast = useFestStore((s) => s.showToast)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const event = events.find((e) => e.id === eventId) ?? events[0]
   if (!event) {
     return (
@@ -129,7 +192,39 @@ export const EventResultDetailPage: React.FC = () => {
       </section>
     )
   }
-  const evScores = scores.filter((s) => s.eventId === event.id).sort((a, b) => b.totalScore - a.totalScore)
+  const evScores = scores.filter((s) => s.eventId === event.id).sort((a, b) => (a.position ?? 99) - (b.position ?? 99) || b.totalScore - a.totalScore)
+
+  const handleDownloadOne = async (sc: (typeof scores)[number]) => {
+    if (sc.position !== 1 && sc.position !== 2 && sc.position !== 3) return
+    setDownloadingId(sc.id)
+    try {
+      const reg = registrations.find((r) => r.id === sc.registrationId)
+      const col = colleges.find((c) => c.id === sc.collegeId)
+      const firstPid = reg?.participantIds?.[0]
+      const part = firstPid ? participants.find((p) => p.id === firstPid) : undefined
+      const studentName =
+        (reg?.participantIds || [])
+          .map((pid) => participants.find((p) => p.id === pid)?.fullName)
+          .filter(Boolean)
+          .join(', ') ||
+        reg?.teamName ||
+        col?.shortName ||
+        'Winner'
+      await downloadWinnerPoster({
+        place: sc.position as WinnerPlace,
+        studentName,
+        programName: event.title,
+        collegeName: col?.shortName || col?.name,
+        participantId: firstPid,
+        photoUrl: part?.photoUrl,
+      })
+      showToast(`Downloaded #${sc.position} Winner Poster for ${studentName}`)
+    } catch {
+      showToast('Could not generate winner poster')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   return (
     <section className="mx-auto max-w-[1100px] px-4 sm:px-8 py-14 space-y-8">
@@ -158,11 +253,24 @@ export const EventResultDetailPage: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-display text-2xl font-black text-[#38BDF8]">{s.totalScore} / 100</p>
-                  <p className="text-xs text-slate-400">
-                    Grade {s.grade ?? '-'} • +{s.pointsAwarded} College Pts
-                  </p>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="font-display text-2xl font-black text-[#38BDF8]">{s.totalScore} / 100</p>
+                    <p className="text-xs text-slate-400">
+                      Grade {s.grade ?? '-'} • +{s.pointsAwarded} College Pts
+                    </p>
+                  </div>
+                  {(s.position === 1 || s.position === 2 || s.position === 3) && event.resultsPublished && (
+                    <button
+                      type="button"
+                      disabled={downloadingId === s.id}
+                      onClick={() => handleDownloadOne(s)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F4A629] to-[#FCD34D] text-[#111015] px-3.5 py-2 text-xs font-extrabold cursor-pointer shadow hover:brightness-105 disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download Poster
+                    </button>
+                  )}
                 </div>
               </div>
             )
