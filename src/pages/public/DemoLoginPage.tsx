@@ -178,6 +178,16 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
       return
     }
 
+    // Fallback shared Judge login (User: Judges / Pass: TJUDGE@0000)
+    if (cleanInput.toLowerCase() === 'judges' && cleanPass === 'TJUDGE@0000') {
+      setLoginError(null)
+      loginJudgeSession('jdg-1', 'Judges Panel')
+      await syncFestStateFromSupabase(true)
+      showToast('Signed in as Judge Panel')
+      navigate('/judge')
+      return
+    }
+
     setLoginError('Invalid username/email or password.')
   }
 
