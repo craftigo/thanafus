@@ -110,7 +110,11 @@ function TvDisplay({ stage }: { stage: number | null }) {
     const body = bodyRef.current
     if (!body || !visible.length) return
     const singleCard = visible.length === 1
-    const base = singleCard ? { name: 8.2, title: 5.6 } : { name: 3.9, title: 3.5 }
+    const base = singleCard
+      ? { name: 8.2, title: 5.6 }
+      : visible.length === 2
+        ? { name: 5.2, title: 4.2 }
+        : { name: 3.9, title: 3.5 }
     const cards = () => Array.from(body.querySelectorAll<HTMLElement>('.tvCard'))
     const overflowing = () => cards().some((card) => card.scrollHeight > card.clientHeight + 1)
     let scale = 1
@@ -127,7 +131,6 @@ function TvDisplay({ stage }: { stage: number | null }) {
     }
   }, [visible])
   const single = visible.length === 1
-  const gateway = programs[0]?.gateway ?? null
   const stale = syncedAt !== null && now - syncedAt > STALE_MS
   const loading = !data
   const offline = data?.status === 'offline'
@@ -136,13 +139,15 @@ function TvDisplay({ stage }: { stage: number | null }) {
     <div className="tvDisplay">
       <header className="tvHead">
         <div className="tvBrand">
-          <b>
-            THANAFUS <i>7.0</i>
-          </b>
-          <small>
-            CDIC Inter-Collegiate Arts Fest
-            {gateway ? ` · ${gatewayShort(gateway)}` : ''}
-          </small>
+          <div className="tvBrandText">
+            <span className="tvWordmark">
+              THANAFUS <i>7.0</i>
+            </span>
+            <span className="tvEyebrow">
+              <i />
+              CDIC Inter-Collegiate Fest · 2026–27
+            </span>
+          </div>
         </div>
         <div className="tvHeadRight">
           <div className="tvStage">{stageLabel(stage)}</div>
@@ -163,7 +168,10 @@ function TvDisplay({ stage }: { stage: number | null }) {
           {visible.map((program) => (
             <article className="tvCard" key={program.key}>
               <header>
-                <span className="tvCode">{program.code}</span>
+                <div className="tvMeta">
+                  <span className="tvCode">{program.code}</span>
+                  <span className="tvGateway">{gatewayShort(program.gateway)}</span>
+                </div>
                 <h2 className="tvTitle">{program.title}</h2>
               </header>
               <div className="tvWinners">
@@ -180,7 +188,13 @@ function TvDisplay({ stage }: { stage: number | null }) {
         </main>
       ) : (
         <div className="tvIdle">
-          <h1>{loading ? 'Connecting' : 'Awaiting results'}</h1>
+          <h1>
+            {loading ? 'Connecting' : (
+              <>
+                Awaiting <em>results</em>
+              </>
+            )}
+          </h1>
           <p>{loading ? 'Reading the festival desk' : `${stageLabel(stage)} · no places published yet`}</p>
           <small>
             {offline
@@ -204,7 +218,7 @@ function TvDisplay({ stage }: { stage: number | null }) {
 const stage = stageFromPath()
 document.title = `Thanafus TV · ${stageLabel(stage)}`
 document.body.className = ''
-document.documentElement.style.background = '#0D0D0D'
+document.documentElement.style.background = '#EDF6FD'
 document.body.style.margin = '0'
 document.body.style.overflow = 'hidden'
 
