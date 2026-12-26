@@ -90,3 +90,162 @@
 }
 
 .standingsFootInfo{display:flex;align-items:center;gap:2vmin}
+
+/* A layout wrapper that keeps the title bar outside the grid. */
+.viewWrap{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  gap:1.4vmin;
+  padding:2vmin 3.2vmin;
+  overflow:hidden;
+}
+
+/* Chart: one ranked bar per college, names on the left, points at the end. */
+.chartBody{
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-auto-rows:minmax(0,1fr);
+  gap:1vmin;
+  overflow:hidden;
+}
+.chartRow{
+  display:grid;
+  grid-template-columns:6vmin 31vmin minmax(0,1fr) 9vmin;
+  align-items:center;
+  gap:1.6vmin;
+  min-width:0;
+  min-height:0;
+  padding:0 1.6vmin;
+  border:2px solid var(--outline);
+  border-radius:1.4vmin;
+  background:var(--cream);
+  box-shadow:0 .3vmin 0 var(--ice),0 .7vmin 0 var(--outline);
+}
+.chartRow[data-rank="1"]{background:linear-gradient(90deg,#FFF3D6,#FFFFFF 52%)}
+.chartRow[data-rank="2"]{background:linear-gradient(90deg,#EEF2F7,#FFFFFF 52%)}
+.chartRow[data-rank="3"]{background:linear-gradient(90deg,#FFE6D8,#FFFFFF 52%)}
+.chartRank{min-width:5.4vmin;font-size:2.2vmin}
+.chartRow[data-rank="1"] .chartRank{background:var(--gold);font-size:2.8vmin}
+.chartRow[data-rank="2"] .chartRank{background:#FFFFFF}
+.chartRow[data-rank="3"] .chartRank{background:var(--orange);color:#FFFFFF}
+.chartName{
+  min-width:0;
+  font:800 2.4vmin/1.06 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.01em;
+  text-transform:uppercase;
+  color:var(--ink);
+  overflow-wrap:break-word;
+}
+.chartBarTrack{
+  display:flex;
+  align-items:center;
+  height:3vmin;
+  min-width:0;
+  border:1.6px solid var(--outline);
+  border-radius:99px;
+  background:var(--ice);
+  overflow:hidden;
+}
+.chartBar{
+  height:100%;
+  border-radius:99px;
+  background:var(--blue);
+}
+.chartRow[data-rank="1"] .chartBar{background:var(--gold)}
+.chartRow[data-rank="2"] .chartBar{background:var(--sky)}
+.chartRow[data-rank="3"] .chartBar{background:var(--orange)}
+.chartPoints{
+  display:flex;
+  align-items:baseline;
+  justify-content:flex-end;
+  gap:.6vmin;
+  font:800 3.2vmin/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  color:var(--blue);
+  white-space:nowrap;
+}
+.chartPoints small{
+  font:800 1.4vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.6);
+}
+
+/* Podium: 2nd, 1st, 3rd across the top, the rest as a compact strip. */
+.podiumTop{
+  flex:1.6;
+  min-height:0;
+  display:grid;
+  grid-template-columns:1fr 1.18fr 1fr;
+  gap:2.2vmin;
+  align-items:end;
+}
+.podiumCard{
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  gap:1vmin;
+  height:78%;
+  min-height:0;
+  overflow:hidden;
+  padding:2.2vmin;
+  border:2px solid var(--outline);
+  border-radius:1.8vmin;
+  background:var(--cream);
+  box-shadow:0 .35vmin 0 var(--ice),0 .8vmin 0 var(--outline);
+}
+.podiumCard[data-rank="1"]{height:100%;background:linear-gradient(180deg,#FFF3D6,#FFFFFF 58%)}
+.podiumCard[data-rank="3"]{height:66%;background:linear-gradient(180deg,#FFE6D8,#FFFFFF 58%)}
+.podiumRank{
+  align-self:flex-start;
+  display:grid;
+  place-items:center;
+  min-width:7vmin;
+  padding:1vmin 0;
+  border-radius:99px;
+  border:1.6px solid var(--outline);
+  box-shadow:0 .35vmin 0 var(--outline);
+  background:var(--ice);
+  font:850 3vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  color:var(--outline);
+}
+.podiumCard[data-rank="1"] .podiumRank{background:var(--gold);font-size:3.8vmin}
+.podiumCard[data-rank="2"] .podiumRank{background:#FFFFFF}
+.podiumCard[data-rank="3"] .podiumRank{background:var(--orange);color:#FFFFFF}
+.podiumName{
+  font:800 3.1vmin/1.03 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.01em;
+  text-transform:uppercase;
+  color:var(--ink);
+  overflow-wrap:break-word;
+}
+.podiumCard[data-rank="1"] .podiumName{font-size:3.8vmin}
+.podiumPoints{
+  display:flex;
+  align-items:baseline;
+  gap:.7vmin;
+  font:800 6.4vmin/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  color:var(--blue);
+}
+.podiumCard[data-rank="1"] .podiumPoints{font-size:7.6vmin}
+.podiumPoints small{
+  font:800 1.6vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.6);
+}
+.podiumStrip{
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-auto-rows:minmax(0,1fr);
+  gap:.8vmin;
+  overflow:hidden;
+}
+.standingRow--slim{grid-template-columns:6.4vmin minmax(0,1fr) auto;padding:0 1.4vmin}
+.standingRow--slim .standingRank{min-width:4.6vmin;font-size:1.9vmin;padding:.5vmin 0;box-shadow:0 .25vmin 0 var(--outline)}
+.standingRow--slim .standingName{font-size:2.2vmin}
+.standingRow--slim .standingPoints{font-size:2.6vmin}
+.standingRow--slim .standingPoints small{font-size:1.3vmin}
