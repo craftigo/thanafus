@@ -38,6 +38,7 @@ import {
   X,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { supabase } from '@/utils/supabase'
 import { useCoordinatorSession } from '@/store/coordinatorSession'
 import type { DemoRole } from '@/types'
 import { Modal } from '@/components/ui/Modal'
@@ -197,7 +198,13 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const signedInRole: DemoRole | null = authenticatedRole ?? (coordinatorSession ? 'code_coordinator' : null)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const lockedParticipantId = useFestStore((s) => s.lockedParticipantId)
-  const logoutSession = useFestStore((s) => s.logoutSession)
+  const clearSession = useFestStore((s) => s.logoutSession)
+  const logoutSession = () => {
+    if (authenticatedRole === 'media_team' || authenticatedRole === 'super_admin') {
+      void supabase?.auth.signOut({ scope: 'local' })
+    }
+    clearSession()
+  }
   const announcements = useFestStore((s) => s.announcements)
 
   const [collapsed, setCollapsed] = useState(false)

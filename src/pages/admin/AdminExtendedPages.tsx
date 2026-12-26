@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import type { DemoRole, EventItem, ScoreEntry } from '@/types'
+import { galleryAccess, setGalleryCode } from '@/lib/galleryAccess'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Modal } from '@/components/ui/Modal'
@@ -40,7 +41,31 @@ export const AdminUsersPage: React.FC = () => {
   const showToast = useFestStore((s) => s.showToast)
   const mediaAccessCode = useFestStore((s) => s.mediaAccessCode)
   const setMediaAccessCode = useFestStore((s) => s.setMediaAccessCode)
-  const [codeDraft, setCodeDraft] = useState(mediaAccessCode)
+  const [codeDraft, setCodeDraft] = useState('')
+  const [access, setAccess] = useState<Awaited<ReturnType<typeof galleryAccess>> | 'loading'>('loading')
+  const [savingCode, setSavingCode] = useState(false)
+  useEffect(() => {
+    void galleryAccess().then(setAccess).catch(() => setAccess('unavailable'))
+  }, [])
+  const shared = access === 'enabled' || access === 'disabled'
+  const canChangeCode = !savingCode && (shared || access === 'local')
+  async function saveCode(value: string) {
+    if (!canChangeCode) return
+    if (shared) {
+      if (value && (value.length < 10 || new TextEncoder().encode(value).length > 72)) {
+        showToast('Use at least 10 characters and at most 72 bytes.')
+        return
+      }
+      setSavingCode(true)
+      try {
+        if (!await setGalleryCode(value)) throw Error()
+        setAccess(value ? 'enabled' : 'disabled')
+        showToast(value ? 'Media code updated. Sign in again on the media devices.' : 'Media access disabled.')
+      } catch { showToast('Could not change the media code. Check your admin session.') }
+      finally { setSavingCode(false) }
+    } else setMediaAccessCode(value)
+    setCodeDraft('')
+  }
 
   const [query, setQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState<'all' | DemoRole>('all')
@@ -89,12 +114,12 @@ export const AdminUsersPage: React.FC = () => {
           <h2 className="text-sm font-bold">Media team sign-in</h2>
           <p className="text-[11px] opacity-70 mt-0.5">
             The media team signs in on the login page with the username <span className="font-mono">media</span> and
-            this code. Leave it empty and the media login stays closed.
+            this code. Clear disables team access.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input
-            type="text"
+            type="password" autoComplete="new-password" disabled={!canChangeCode}
             value={codeDraft}
             onChange={(e) => setCodeDraft(e.target.value)}
             placeholder="Media team code"
@@ -102,23 +127,24 @@ export const AdminUsersPage: React.FC = () => {
           />
           <button
             type="button"
-            onClick={() => setMediaAccessCode(codeDraft)}
+            disabled={!canChangeCode || !codeDraft.trim()} onClick={() => void saveCode(codeDraft.trim())}
             className="rounded-xl bg-[#38BDF8] text-[#111015] px-4 py-2 text-xs font-bold cursor-pointer"
           >
             Save code
           </button>
           <button
             type="button"
-            onClick={() => {
-              setCodeDraft('')
-              setMediaAccessCode('')
-            }}
+            disabled={!canChangeCode} onClick={() => { if (window.confirm('Disable media team sign-in?')) void saveCode('') }}
             className="rounded-xl border border-current/25 px-3 py-2 text-xs font-semibold cursor-pointer"
           >
             Clear
           </button>
           <span className="text-[11px] opacity-60">
-            {mediaAccessCode ? 'A code is set.' : 'No code set - media login is closed.'}
+            {access === 'loading' ? 'Checking gallery access…' :
+              access === 'enabled' ? 'Media team access is active.' : access === 'disabled' ? 'Media team access is disabled.' :
+              access === 'local' ? (mediaAccessCode ? 'Local code set.' : 'Local sign-in disabled.') :
+              access === 'unconfigured' ? 'Complete the Supabase gallery setup to enable shared uploads.' :
+              'Could not check gallery access.'}
           </span>
         </div>
       </div>

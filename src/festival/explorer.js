@@ -4,6 +4,9 @@ import { homeSections, prepareHomeReload } from './homeNavigation.js'
 import './theme.css'
 import './connected.css'
 import './phone.css'
+import './gallery.css'
+import { gateways as galleryGates, albumById, albumName } from '@/lib/galleryFolders'
+import { mountGalleryPhotos } from './gallery'
 import { attachDock, attachSearchDock, createPhoneBook, phone as phoneMode } from './phone.js'
 import { initialFestival, loadFestival, escapeText, candidateDetails } from './data'
 import { mountBook } from './book'
@@ -1376,7 +1379,7 @@ function renderFinder(root){
   ['Kiosk','kiosk','verify','Find candidates, events and colleges'],
   ['Updates','updates','dish','Festival notices'],
   ['Downloads','downloads','books','Program guide and CSV templates'],
-  ['Gallery','gallery','nav-gallery','Artwork and festival identity'],
+  ['Gallery','gallery','nav-gallery','Festival photos and artwork'],
   ['Competition rules','rules','manuscript','Eligibility, points and appeals'],
   ['Road to the finale','route','trophy','How to qualify'],
   ['Festival theme','theme','infinity','Unlimited Data · 1G Support'],
@@ -1592,7 +1595,41 @@ function renderDownloads(root){
  ];
  root.querySelectorAll('[data-file]').forEach(b=>b.onclick=handlers[b.dataset.file]);
 }
-function renderGallery(root){
+function renderGallery(root,page,id=''){
+ if(page==='gallery')id=''
+ const album=albumById(id), nested=id==='gateways'
+ if(id&&!nested&&!album)return mountPage(root,'album',id,cdic,portalHeading)
+ const back=(path,title)=>'<a class="albumBack" href="#gallery'+path+'">'+portalIcon('arrow',17)+title+'</a>'
+ if(album){
+   const gateway=album.id.startsWith('gateway-')
+   root.innerHTML='<div class="pagewrap galleryWrap">'+(gateway?back('/gateways','Gateways'):back('','Gallery'))+
+     portalHeading(gateway?album.label:'FESTIVAL GALLERY',album.name,'','nav-gallery')+'<div id="folderPhotos"></div></div>'
+   return mountGalleryPhotos(root.querySelector('#folderPhotos'),album.id,albumName(album))
+ }
+ const folders=nested?galleryGates:[
+   {id:'gateways',name:'Gateways',label:'3 folders'},
+   {id:'pre-finale',name:'Pre-Finale',label:'Photo album'},
+   {id:'finale',name:'Finale',label:'Photo album'},
+ ]
+ function folderArt(i){
+   if(nested)return mast(i)
+   if(i===0)return mast(1)
+   const scene=i===1?0:2
+   return '<div class="galleryArt themeArt on scene'+scene+'">'+themeGraphics[scene]+'</div>'
+ }
+ const tiles=folders.map(({id,name,label},i)=>
+   '<a href="#gallery/'+id+'" class="photoFolder folderTone'+i+'">'+
+    '<div class="folderTab" aria-hidden="true"><span></span></div>'+
+    '<div class="folderBase"><div class="folderPrint posterArt" aria-hidden="true">'+
+     '<i class="folderStar"></i>'+folderArt(i)+'<i class="folderStar"></i></div>'+
+     '<div class="folderFront"><span><small>'+label+'</small><strong>'+name+'</strong></span>'+
+       '<span class="folderOpen">'+portalIcon('arrow',23)+'</span></div></div></a>').join('')
+ root.innerHTML='<div class="pagewrap galleryWrap">'+(nested?back('','Gallery'):'')+
+   portalHeading(nested?'FESTIVAL GALLERY':'THANAFUS 7.0',nested?'Gateways':'Festival Gallery',
+    nested?'Choose a gateway to view its photos.':'Open a folder to view and download festival photos.','nav-gallery')+
+   '<div class="folderShelf">'+tiles+'</div>'+
+   (nested?'':'<div id="albumList"></div><details class="originalArt"><summary>'+portalIcon('gallery',22)+'Festival artwork<span>+</span></summary><div class="artGrid"></div></details>')+'</div>'
+ if(nested)return Object.assign(()=>{}, {refresh:()=>{}})
  const shots=[
  ['Thanafus 7.0','Fest wordmark','brand-wordmark'],
  ['Unlimited Data','Theme artwork','open-book'],
@@ -1608,9 +1645,12 @@ function renderGallery(root){
   const [name,cat]=shots[i];
   return `<div class="posterArt poster${i}" aria-hidden="true">${artwork(i)}</div><div class="posterCaption"><div><small>${cat}</small>${name}</div>${portalIcon('arrow',22)}</div>`;
  }
- root.innerHTML=`<div class="pagewrap">${portalHeading('FESTIVAL ARTWORK','Festival Gallery','Explore the identity, three gateways and illustrated festival themes.','fountain-pen')}
- <div id="albumList"></div>
- <div class="artGrid">${shots.map((s,i)=>`<button type="button" aria-haspopup="dialog" class="posterTile" data-shot="${i}">${poster(i)}</button>`).join('')}</div></div>`;
+ const grid=root.querySelector('.originalArt .artGrid')
+ root.querySelector('.originalArt').addEventListener('toggle',()=>{
+   if(grid.childElementCount)return
+   grid.innerHTML=shots.map((_,i)=>'<button type="button" aria-haspopup="dialog" class="posterTile" data-shot="'+i+'">'+poster(i)+'</button>').join('')
+   grid.querySelectorAll('[data-shot]').forEach(b=>b.onclick=()=>open(+b.dataset.shot))
+ })
  function refresh(){
    root.querySelector('#albumList').innerHTML=cdic.albums.length?'<div class="resultGrid">'+cdic.albums.map(album=>
      '<a class="portalTile" href="#gallery/'+encodeURIComponent(album.id)+'"><small>'+escapeText(album.date)+'</small><h3>'+escapeText(album.title)+' →</h3></a>').join('')+'</div>':''
@@ -1631,7 +1671,6 @@ function renderGallery(root){
   if(e.key==='ArrowLeft')open(idx-1);
   if(e.key==='ArrowRight')open(idx+1);
  };
- root.querySelectorAll('[data-shot]').forEach(b=>b.onclick=()=>open(+b.dataset.shot));
  document.addEventListener('keydown',keys);
  return Object.assign(()=>document.removeEventListener('keydown',keys),{refresh});
 }
@@ -1651,10 +1690,10 @@ const publicPages={
  results:(root,page,index)=>mountPage(root,page,index<0?'':String(index),cdic,portalHeading),
  eventResult:(root,page,id,gate)=>mountPage(root,page,id,cdic,portalHeading,gate),
  candidate:root=>{const id=pendingChest;pendingChest='';return renderCandidate(root,id)},
- downloads:renderDownloads,gallery:renderGallery,about:renderAbout,contact:renderContact,
+ downloads:renderDownloads,gallery:renderGallery,album:renderGallery,about:renderAbout,contact:renderContact,
  login:renderLogin,'forgot-password':renderLogin,
  school:renderSchool,directory:renderFinder,
- ...Object.fromEntries(['kiosk','album','member','article'].map(name=>[name,
+ ...Object.fromEntries(['kiosk','member','article'].map(name=>[name,
    (root,page,id)=>mountPage(root,page,id,cdic,portalHeading)]))
 }
 const pageNames={...Object.fromEntries(publicLinks.map(n=>[n.toLowerCase(),n])),login:'Login',

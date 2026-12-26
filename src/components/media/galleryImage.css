@@ -1,0 +1,69 @@
+/* Keep the wave in step across each row in the public and media grids. */
+.galleryRegion { container-type: inline-size }
+.galleryGrid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.galleryGrid > :nth-child(even) { --photo-col: 1 }
+@container (min-width: 750px) {
+  .galleryGrid { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .galleryGrid > :nth-child(3n+1) { --photo-col: 0 }
+  .galleryGrid > :nth-child(3n+2) { --photo-col: 1 }
+  .galleryGrid > :nth-child(3n)   { --photo-col: 2 }
+}
+@container (min-width: 1100px) {
+  .galleryGrid { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .galleryGrid > :nth-child(4n+1) { --photo-col: 0 }
+  .galleryGrid > :nth-child(4n+2) { --photo-col: 1 }
+  .galleryGrid > :nth-child(4n+3) { --photo-col: 2 }
+  .galleryGrid > :nth-child(4n)   { --photo-col: 3 }
+}
+.galleryFrame {
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 4/3;
+  background: linear-gradient(122deg,#e4f0fa,#f4f6fb 62%,#fff3e3);
+  color: #2b388e;
+  font-size: 13px;
+  text-align: center;
+}
+.galleryGrid .galleryFrame { content-visibility: auto }
+.galleryFrame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.galleryFrame[data-phase="loading"] .galleryPrint { opacity: 0 }
+.galleryFrame[data-phase="error"] { padding: 10px }
+.galleryFrame button { border-radius: 30px; padding: 10px 16px; color: #231f20; background: #f5a21f }
+.galleryFrame[data-phase="loading"]::after {
+  content: "";
+  position: absolute;
+  /* Let the diagonal fade completely before either edge enters the frame. */
+  inset: 0 -40%;
+  pointer-events: none;
+  background: linear-gradient(116deg,transparent 23%,#bedaee70 38%,#fff 50%,#ffe2bc70 62%,transparent 77%);
+  transform: translateX(-70%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .galleryFrame[data-phase="loading"]::after {
+    animation: photoSweep 1.7s linear infinite;
+    animation-delay: calc(var(--photo-col,0) * .33s - .20s);
+  }
+  .galleryFrame[data-phase="ready"] .galleryPrint {
+    animation: photoDevelop .36s cubic-bezier(.17,.66,.27,1);
+  }
+}
+@keyframes photoSweep {
+  0% { transform: translateX(-70%) }
+  42%,100% { transform: translateX(70%) }
+}
+@keyframes photoDevelop {
+  from { opacity: 0; scale: 1.045 }
+  to { opacity: 1; scale: 1 }
+}

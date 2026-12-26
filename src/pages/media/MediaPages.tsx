@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { GalleryPublisher } from '@/components/media/GalleryPublisher'
 import { MediaFrameStudio } from '@/components/media/MediaFrameStudio'
 import { WinnerPostersPanel } from '@/components/media/WinnerPostersPanel'
 import { cn } from '@/utils/cn'
@@ -102,6 +103,9 @@ export const MediaDashboardPage: React.FC = () => {
             ))}
           </div>
 
+          <Link to="/media/gallery" className="inline-flex items-center gap-2 text-sm font-semibold">
+            <Camera size={16} /> Upload gallery photos
+          </Link>
           <button
             type="button"
             onClick={() => setTab('studio')}
@@ -344,7 +348,7 @@ export const MediaDashboardPage: React.FC = () => {
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-heading text-base font-semibold">Recent Posters &amp; Photos</h2>
               <Link
-                to="/media/gallery"
+                to="/media/gallery?studio"
                 className="text-xs font-semibold text-[#C4B5FD] hover:underline flex items-center gap-1"
               >
                 <Frame className="w-3.5 h-3.5" />
@@ -401,7 +405,17 @@ export const MediaDashboardPage: React.FC = () => {
 
 export const MediaGalleryPage: React.FC = () => {
   const { light } = useOutletContext<{ light: boolean }>()
-  return <MediaFrameStudio light={light} />
+  const [studio, setStudio] = useState(() => new URLSearchParams(location.search).has('studio'))
+  return <div className="space-y-5">
+    <div className="flex items-center flex-wrap gap-2">
+      {['Gallery uploads', 'Frame Studio'].map((label,i) =>
+        <button key={label} type="button" aria-pressed={studio === !!i} onClick={() => setStudio(!!i)}
+          className={cn('rounded-full px-4 py-2 font-semibold text-sm cursor-pointer',
+            studio === !!i ? 'bg-sky-400 text-slate-950' : 'border border-current/20')}>{label}</button>)}
+    </div>
+    <div hidden={studio}><GalleryPublisher /></div>
+    {studio && <MediaFrameStudio light={light} />}
+  </div>
 }
 
 export const MediaWinnerPostersPage: React.FC = () => {

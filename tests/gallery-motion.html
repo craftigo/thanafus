@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Gallery preview · Thanafus 7.0</title>
+  <style>
+    .previewHead{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-bottom:28px}
+    .previewHead h1{font:400 clamp(28px,4vw,58px)/1.1 var(--title);color:var(--navy)}
+    .previewHead small{font:850 11px var(--body);letter-spacing:.16em;color:var(--orange);text-transform:uppercase}
+    .previewHead button{display:flex;align-items:center;gap:8px;padding:10px 20px;border-radius:32px;background:var(--navy);color:white;box-shadow:0 3px #18225e}
+    .previewHead button:active{translate:0 2px}
+    .previewHead button svg{width:18px;height:18px}
+    .festivalPhotos .galleryFrame img{object-fit:contain;padding:6%}
+    .festivalPhotos figure:nth-child(3n+1) .galleryFrame[data-phase=ready]{background:#e6f5fe}
+    .festivalPhotos figure:nth-child(3n+2) .galleryFrame[data-phase=ready]{background:#fff2d9}
+    .festivalPhotos figure:nth-child(3n) .galleryFrame[data-phase=ready]{background:#ffe5dc}
+    .galleryWrap .viewerImage .galleryFrame{background:white}
+    @media(max-width:420px){.previewHead button{padding:9px 12px;font-size:14px}}
+  </style>
+</head>
+<body>
+  <main class="pagewrap galleryWrap">
+    <div class="previewHead">
+      <div><small>Thanafus 7.0</small><h1>Gallery preview</h1></div>
+      <button type="button" id="replay">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v6h6M3 9a9 9 0 1 1 0 6"/></svg>
+        Replay
+      </button>
+    </div>
+    <div class="galleryRegion" id="grid"></div>
+  </main>
+  <script type="module">
+    import {createElement} from 'react'
+    import {createRoot} from 'react-dom/client'
+    import '/src/festival/theme.css'
+    import '/src/festival/gallery.css'
+    import {PhotoGrid} from '/src/festival/PhotoGrid.tsx'
+
+    // Dev-only visual fixture. No reads from or writes to any gallery.
+    const photos = ['radio','tower-athinhal','books','trophy',
+      'open-book','campus','science','microphone'].map(id => ({
+        id, url: '/festival/assets/' + id + '.png', thumb: '/festival/assets/' + id + '.webp'
+      }))
+    const root = createRoot(document.getElementById('grid'))
+    let timer
+    function render(loading) {
+      root.render(createElement(PhotoGrid,{photos:loading ? [] : photos,loading,album:'finale',title:'Festival artwork'}))
+    }
+    function replay() {
+      clearTimeout(timer)
+      render(true)
+      timer = setTimeout(() => render(false), 1380)
+    }
+    document.getElementById('replay').onclick = replay
+    replay()
+  </script>
+</body>
+</html>

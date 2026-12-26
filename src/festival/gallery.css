@@ -1,0 +1,125 @@
+.galleryWrap{max-width:1280px}
+.galleryWrap .pageHeading{margin-bottom:clamp(24px,3vw,42px)}
+.galleryWrap .pageArt .pageSubject{object-fit:contain}
+.albumBack{display:inline-flex;align-items:center;gap:8px;color:var(--navy);font:800 15px var(--body);margin-bottom:16px}
+.albumBack svg{rotate:180deg}
+.folderShelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.2vw,36px)}
+.photoFolder{
+  --paper:#b4e3f5;--skyColor:#ebf8ff;--accent:#429dc5;
+  position:relative;display:block;color:var(--ink);isolation:isolate;
+  animation:folderAppear .5s cubic-bezier(.2,.7,.3,1.1) both;
+}
+.folderTone1{--paper:#ffcf75;--skyColor:#fff4da;--accent:#f39a0e;animation-delay:.08s}
+.folderTone2{--paper:#ffbca7;--skyColor:#ffe8df;--accent:#f35431;animation-delay:.16s}
+.folderTab{position:relative;width:43%;height:26px;background:var(--paper);border:var(--rim);border-bottom:0;border-radius:16px 14px 0 0;margin-bottom:-2px;margin-left:0;z-index:1}
+.folderTab:after{content:"";position:absolute;right:-10px;bottom:0;height:100%;width:22px;border-radius:0 10px 0 0;transform:skew(31deg);background:var(--paper);border:var(--rim);border-left:none;border-bottom:none}
+.folderTab span,.folderTab span:after,.folderTab span:before{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.folderTab span{left:20px;top:10px}
+.folderTab span:before,.folderTab span:after{content:"";left:12px}
+.folderTab span:after{left:24px}
+.folderBase{position:relative;border:var(--rim);background:var(--paper);border-radius:0 20px 20px 20px;box-shadow:0 5px var(--ink);padding:20px 15px 0;perspective:900px;transition:translate .3s}
+.folderBase:before,.folderPrint{border:var(--rim);border-radius:14px;background:#fff}
+.folderBase:before{content:"";position:absolute;inset:18px 19px 22%;rotate:-3deg;transform-origin:50% 90%;transition:rotate .45s}
+.folderPrint.posterArt{height:auto;aspect-ratio:1.28;background:linear-gradient(170deg,#fff 5%,var(--skyColor));transform-origin:50% 85%;transition:transform .44s cubic-bezier(.3,.75,.2,1.15)}
+.folderPrint.posterArt :is(.mast,.themeArt){height:auto;width:81%;max-height:94%;margin-top:-4%}
+.folderStar{position:absolute;width:18px;aspect-ratio:1;background:var(--accent);clip-path:polygon(50% 0,62% 36%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 36%);top:19%;left:13%;animation:albumGlimmer 3s ease-in-out infinite}
+.folderStar:last-child{top:32%;left:83%;width:13px;animation-delay:-1s}
+.folderFront{display:flex;position:relative;justify-content:space-between;align-items:center;gap:8px;padding:clamp(14px,1.45vw,22px);background:var(--paper);border-top:var(--rim);border-radius:14px 14px 17px 17px;margin:-14px -15px 0;transform-origin:bottom;transition:transform .44s;box-shadow:inset 0 5px #ffffff52}
+.folderFront small{font:850 11px var(--body);letter-spacing:.16em;text-transform:uppercase}
+.folderFront strong{display:block;font:400 clamp(26px,2.5vw,38px)/1.1 var(--title);margin-top:5px}
+.folderOpen{width:44px;height:44px;display:grid;place-items:center;border:var(--rim);border-radius:50%;background:white;box-shadow:0 2px var(--ink);flex:none;transition:background .2s,color .2s}
+.folderOpen svg{rotate:-40deg;transition:rotate .35s}
+.photoFolder:is(:hover,:focus-visible,:active) .folderPrint{transform:translateY(-6%) rotate(3deg)}
+.photoFolder:is(:hover,:focus-visible,:active) .folderBase:before{rotate:-6deg}
+.photoFolder:is(:hover,:focus-visible,:active) .folderFront{transform:rotateX(-12deg)}
+.photoFolder:is(:hover,:focus-visible,:active) .folderOpen{background:var(--navy);color:white}
+.photoFolder:is(:hover,:focus-visible,:active) .folderOpen svg{rotate:0deg}
+.galleryWrap details.originalArt{margin-top:clamp(36px,4vw,60px);border:0;border-block:1px solid #2b388e44;padding:0;border-radius:0;box-shadow:none;background:none}
+.originalArt summary::after{display:none}
+.originalArt summary{display:flex;align-items:center;gap:12px;padding:20px 0;font:800 18px var(--body);color:var(--navy);cursor:pointer}
+.originalArt summary::-webkit-details-marker{display:none}
+.originalArt summary span{font-size:26px;margin-left:auto}
+.originalArt[open] summary span{rotate:45deg}
+.originalArt .artGrid{padding-bottom:26px}
+.galleryWrap #albumList:not(:empty){margin-top:36px}
+.festivalPhotos{gap:24px}
+.photoLoadingText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.festivalPhotos .photoPlaceholder{border-color:#c8d6e3;box-shadow:0 4px #e2ebf3}
+.photoPlaceholder .galleryFrame{border-radius:10px}
+.photoPlaceholder figcaption:before,.photoPlaceholder figcaption:after{content:'';display:block;border-radius:50px;background:#e9eff6}
+.photoPlaceholder figcaption:before{width:32px;height:13px}
+.photoPlaceholder figcaption:after{width:126px;max-width:65%;height:42px;margin-left:auto}
+.festivalPhotos figure{background:white;margin:0;padding:10px;border:var(--rim);border-radius:17px;box-shadow:0 4px var(--ink);overflow:hidden}
+.openPhoto{position:relative;display:block;width:100%;aspect-ratio:4/3;background:var(--ice);border-radius:10px;overflow:hidden}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .openPhoto .galleryPrint{transition:transform .4s}
+ .openPhoto:hover .galleryPrint{transform:scale(1.05)}
+}
+.openPhoto .galleryFrame:not([data-phase="ready"])+svg{display:none}
+.openPhoto svg{position:absolute;right:8px;bottom:8px;background:white;border-radius:50%;padding:6px;width:32px;height:32px;color:var(--ink)}
+.festivalPhotos figcaption,.viewerBar{display:flex;align-items:center;gap:10px;font:800 14px var(--body)}
+.festivalPhotos figcaption{padding:10px 2px 2px}
+.gallerySave,.viewerBar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px;background:white;border:var(--rim);border-radius:50px;color:var(--ink)}
+button.gallerySave{margin-left:auto;min-height:42px;padding:9px 14px;background:var(--gold);font:800 14px/1.3 var(--body);box-shadow:0 2px var(--ink)}
+.gallerySave:active{translate:0 2px;box-shadow:none}
+.photoStatus{display:grid;gap:10px;justify-items:center;text-align:center;padding:52px 22px;background:#ffffffbd;border-radius:20px;border:2px dashed #2b388e56;color:var(--navy)}
+.photoStatus h2{font:400 30px var(--title)}
+.photoMore{display:flex;margin:34px auto 0}
+dialog.photoViewer{width:min(94vw,1100px);max-height:94dvh;margin:auto;padding:6px;overscroll-behavior:contain}
+.photoViewer::backdrop{background:#101128c9;backdrop-filter:blur(5px)}
+.photoSheet{background:white;border:var(--rim);border-radius:20px;overflow:hidden;animation:folderAppear .25s both}
+.viewerBar{padding:10px 16px}
+.viewerBar strong{font:800 18px var(--body);margin-right:auto}
+.viewerImage{touch-action:pan-y pinch-zoom}
+.viewerImage .galleryFrame{height:clamp(130px,calc(90dvh - 155px),850px);aspect-ratio:auto;background:#141325}
+.viewerImage .galleryFrame img{object-fit:contain}
+.viewerImage .galleryFrame:after{opacity:.18;mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}
+@media(prefers-reduced-motion:no-preference){
+ .festivalPhotos figure:not(.photoPlaceholder){animation:inkPhotoBorder .32s ease-out}
+ .festivalPhotos figure:not(.photoPlaceholder) figcaption,.openPhoto svg{animation:inkPhotoLabel .26s ease-out}
+}
+@keyframes inkPhotoBorder{from{border-color:#c8d6e3;box-shadow:0 4px #e2ebf3}}
+@keyframes inkPhotoLabel{from{opacity:0}}
+.viewerImage .galleryProxy{opacity:.8}
+.viewerImage .galleryFrame[data-phase="ready"] .galleryProxy{visibility:hidden;transition:visibility 0s .36s}
+body:has(.photoViewer[open]){overflow:hidden}
+.galleryWrap :is(a,summary,button):focus-visible{outline:3px solid var(--navy);outline-offset:4px}
+@keyframes albumGlimmer{0%,100%{transform:scale(.65) rotate(0deg)}50%{transform:scale(1) rotate(45deg)}}
+@keyframes folderAppear{from{opacity:0;translate:0 15px}to{opacity:1;translate:0 0}}
+@media(max-width:850px) and (min-width:731px){
+ .folderOpen{width:35px;height:35px}
+ .folderFront strong{font-size:22px}
+ .folderFront{padding-inline:10px}
+}
+@media(max-width:730px){
+ .folderShelf{grid-template-columns:1fr;gap:24px}
+ .photoFolder{width:100%;max-width:510px;justify-self:center}
+ .folderBase{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:0 16px 16px 16px}
+ .folderTab{height:20px;width:35%}
+ .folderTab span{top:7px;left:14px}
+ .folderBase:before{inset:10px auto 11px 13px;width:39%}
+ .folderPrint.posterArt{width:41%;flex:none;aspect-ratio:1.13;overflow:hidden}
+ .folderPrint.posterArt :is(.mast,.themeArt){width:95%;margin:0}
+ .folderFront{margin:0;padding:2px;flex:1;align-items:flex-start;flex-direction:column;gap:10px;border:0;box-shadow:none}
+ .folderFront small{font-size:10px}
+ .folderFront strong{font-size:clamp(23px,6vw,30px)}
+ .folderOpen{width:38px;height:30px;border-radius:24px}
+ .folderOpen svg{max-width:18px}
+ .viewerBar{padding:9px;gap:6px}
+ .viewerBar button{padding:6px}
+ button.gallerySave{padding:9px 10px;font-size:13px}
+ .festivalPhotos{gap:16px 12px}
+ .festivalPhotos figure{padding:6px;border-radius:14px}
+ .festivalPhotos figcaption{gap:3px;font-size:12px;padding:7px 0 2px}
+ .festivalPhotos .gallerySave{min-height:36px;padding:8px;gap:4px;font-size:12px}
+ .photoPlaceholder figcaption:after{height:36px}
+ .openPhoto svg{width:26px;height:26px;padding:5px;right:6px;bottom:6px}
+}
+@container (max-width:365px){
+ .festivalPhotos figcaption>span{display:none}
+ .festivalPhotos .gallerySave,.photoPlaceholder figcaption:after{margin:auto;width:100%;max-width:none}
+ .photoPlaceholder figcaption:before{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .photoFolder,.photoFolder *,.photoSheet{animation:none!important;transition:none!important}
+}

@@ -5,6 +5,7 @@ import { INITIAL_COLLEGES } from '@/data/mock/colleges'
 import { isSupabaseConfigured } from '@/utils/supabase'
 import { useCoordinatorSession } from '@/store/coordinatorSession'
 import { hasSupabaseSession, resolveParticipantSignIn, signInAdmin, signInCollege, signInCoordinator, signInJudge, signOutSupabase } from '@/lib/supabaseAuth'
+import { loginMedia } from '@/lib/galleryAccess'
 import { participantForSignIn } from '@/utils/participantCodes'
 
 const ADMIN_USERNAME = 'admin'
@@ -76,11 +77,11 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
       return
     }
 
-    // Media team and participants never need a database account: the media code and a
-    // chest number plus college code are checked here, before anything else runs.
-    // 4. Media team: the shared code (default TMEDIA@1, or updated by admin in Users & Roles).
-    const expectedMediaCode = (mediaAccessCode || 'TMEDIA@1').trim()
-    if (cleanInput.toLowerCase() === 'media' && cleanPass === expectedMediaCode) {
+    if (cleanInput.toLowerCase() === 'media') {
+      if (!await loginMedia(cleanPass, mediaAccessCode)) {
+        setLoginError('Media sign-in failed. Check the team code and connection.')
+        return
+      }
       setLoginError(null)
       loginMediaSession('Media Team')
       showToast('Signed in as Media Team')
@@ -266,8 +267,8 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
     ['College leader','college','#ffd463','College code','Password'],
     ['Judge','trophy','#c9b6ff','Registered email','Password'],
     ['Code letters','verify','#9fe6c7','Username','Password'],
-    ['Media team','radio','#ffb9cc','Username','Team code'],
-    ['Admin','verify','#ffac8b','Username','Password']
+    ['Media team','nav-gallery','#ffb9cc','Username','Team code','media'],
+    ['Admin','verify','#ffac8b','Username','Password',ADMIN_USERNAME]
   ]
   const [choice, setChoice] = useState(0)
   const [role,art,color,userLabel,passLabel] = roles[choice]
@@ -283,13 +284,13 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
     {!reset && !active && <div className="ac-roles" role="group" aria-label="Choose your role">
       {roles.map(([name,img,hue],i)=><button key={name} style={{'--hue':hue,'--order':i} as React.CSSProperties}
         aria-pressed={i===choice} onClick={()=>{
-          setChoice(i); setIdentifier(i===4?'admin':i===3?'media':''); setPassword(''); setLoginError(null);setShowPwd(false)
+          setChoice(i); setIdentifier(roles[i][5] || ''); setPassword(''); setLoginError(null);setShowPwd(false)
         }} disabled={busy}>{picture(img,'')}{name}</button>)}
     </div>}
     <section className="ac-ticket" style={{'--hue':color} as React.CSSProperties}>
       <div className="ac-stub" aria-hidden="true">
         <div className="ac-scene">{picture('sun','ac-sun')}{picture('cloud','ac-cloud')}{picture('leaf-cluster','ac-leaf')}
-          {picture('leaf-cluster','ac-leaf ac-mirror')}{picture(art,'ac-main')}{picture('sparkle','ac-spark')}</div>
+          {picture('leaf-cluster','ac-leaf ac-mirror')}{picture(active && authenticatedRole === 'media_team' ? 'nav-gallery' : art,'ac-main')}{picture('sparkle','ac-spark')}</div>
         <span>Thanafus 7.0</span>
       </div>
       <div className="ac-copy">
