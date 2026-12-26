@@ -16,6 +16,7 @@ if (/^\/posters(?:\/|$)/.test(path)) {
   // venue TVs are already pointed at /tv. ?view= pins one board instead.
   const view = new URLSearchParams(location.search).get('view')
   if (view === 'programs') void import('./tv/tv')
+  else if (view === 'champions') void import('./tv/tvStage')
   else if (view) void import('./tv/standingsBoard')
   else void import('./tv/tvStage')
 } else if (/^\/tv\/\d+\/?$/.test(path)) {
