@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Crown, Medal, Trophy } from 'lucide-react'
+import { Crown, Download, Medal, Trophy } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
+import { buildTablePdf, downloadBlob } from '@/utils/schedulePdf'
 import { useFestStore } from '@/store/useFestStore'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
@@ -224,6 +225,52 @@ export const AdminChampionsPage: React.FC = () => {
 
   const podium = table.overall.slice(0, 3)
 
+  /*
+   * The printable sheet: the same three blocks, each ranked first to last, built
+   * from the very rows the page shows and through the same gateway filter. It
+   * uses the dashboard's own table PDF, the one the published-results export
+   * uses, so a printed champions sheet looks like every other sheet the fest
+   * prints.
+   */
+  const exportChampionsPdf = () => {
+    const scope = gateway === 'all' ? 'All colleges' : gatewayShort(gateway)
+    const printedOn = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    const placingOf = (rank: number) => PLACINGS[rank - 1] ?? ''
+    const section = (heading: string, rows: Row[]) => ({
+      heading,
+      emptyNote: 'No published points yet.',
+      columns: [
+        { label: 'Rank', width: 40 },
+        { label: 'Placing', width: 104 },
+        { label: 'College', width: 246 },
+        { label: 'G', width: 24 },
+        { label: 'S', width: 24 },
+        { label: 'B', width: 24 },
+        { label: 'Pts', width: 40 },
+      ],
+      rows: rows.map((row) => [
+        String(row.rank),
+        placingOf(row.rank),
+        row.name,
+        String(row.gold),
+        String(row.silver),
+        String(row.bronze),
+        String(row.points),
+      ]),
+    })
+    const blob = buildTablePdf({
+      title: 'THANAFUS 7.0 - CHAMPIONS',
+      subtitle: `${scope} - Overall, Senior and Junior`,
+      meta: `CDIC Inter-Collegiate Fest 2026-27 - GATE WAY 1 - Printed ${printedOn}`,
+      sections: [
+        section('Overall Championship', table.overall),
+        section('Senior Champion', table.senior),
+        section('Junior Champion', table.junior),
+      ],
+    })
+    downloadBlob(blob, 'thanafus-champions.pdf')
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -235,6 +282,14 @@ export const AdminChampionsPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={exportChampionsPdf}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF4D2E] text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export PDF
+          </button>
           <Medal className="w-4 h-4 opacity-60" />
           <select
             value={gateway}
