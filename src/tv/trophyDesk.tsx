@@ -22,7 +22,10 @@ import { tvPrograms, type TvProgram } from './winners'
 
 const POLL_MS = 15000
 const MAX_BACKOFF_MS = 120000
-const STORE_KEY = 'thanafus.trophy.handed.v1'
+const STORE_KEY = 'thanafus.trophy.handed.v2'
+
+/** One tick per winner, because each place is handed out to its own student. */
+const winnerKey = (programKey: string, place: number): string => `${programKey}::${place}`
 
 /*
  * The desk's sign-in. This is a door on the page, not a lock on the data: the
@@ -240,9 +243,15 @@ function TrophyDesk() {
     })
   }, [data])
 
-  const handedCount = programs.filter((program) => handed[program.key]).length
-  const pendingCount = programs.length - handedCount
-  const shown = pendingOnly ? programs.filter((program) => !handed[program.key]) : programs
+  const winnersOf = (program: TvProgram) => program.winners.length
+  const handedIn = (program: TvProgram) =>
+    program.winners.filter((winner) => handed[winnerKey(program.key, winner.place)]).length
+
+  const totalWinners = programs.reduce((sum, program) => sum + winnersOf(program), 0)
+  const handedCount = programs.reduce((sum, program) => sum + handedIn(program), 0)
+  const pendingCount = totalWinners - handedCount
+  const donePrograms = programs.filter((program) => handedIn(program) === winnersOf(program)).length
+  const shown = pendingOnly ? programs.filter((program) => handedIn(program) < winnersOf(program)) : programs
 
   const toggle = (key: string) => {
     setHanded((current) => {
@@ -287,13 +296,16 @@ function TrophyDesk() {
 
         <div className="trophyCounters">
           <span className="trophyCount">
-            Published <b>{programs.length}</b>
+            Winners <b>{totalWinners}</b>
           </span>
           <span className="trophyCount" data-kind="handed">
             Handed <b>{handedCount}</b>
           </span>
           <span className="trophyCount" data-kind="pending">
             Pending <b>{pendingCount}</b>
+          </span>
+          <span className="trophyCount trophyCountSmall">
+            {donePrograms}/{programs.length} programs
           </span>
         </div>
 
@@ -316,34 +328,53 @@ function TrophyDesk() {
       {shown.length ? (
         <main className="trophyList">
           {shown.map((program) => {
-            const isHanded = Boolean(handed[program.key])
+            const done = handedIn(program)
+            const total = winnersOf(program)
+            const complete = total > 0 && done === total
+            const started = done > 0 && !complete
             return (
-              <article className="trophyCard" data-handed={isHanded ? 'true' : 'false'} key={program.key}>
+              <article
+                className="trophyCard"
+                data-state={complete ? 'done' : started ? 'started' : 'pending'}
+                key={program.key}
+              >
                 <div className="trophyCardTop">
                   <span className="trophyCode">{program.code}</span>
                   <span className="trophyGateway">{gatewayShort(program.gateway)}</span>
+                  <span className="trophyState" data-state={complete ? 'done' : started ? 'started' : 'pending'}>
+                    {complete ? 'Done' : started ? `${done} of ${total} handed` : 'Pending'}
+                  </span>
                 </div>
                 <h2 className="trophyProgram">{program.title}</h2>
                 <div className="trophyWinners">
-                  {program.winners.map((winner) => (
-                    <div className="trophyWinner" data-place={winner.place} key={`${program.key}-${winner.place}`}>
-                      <span className="trophyPlace">{placeLabel(winner.place)}</span>
-                      <span className="trophyWho">
-                        <span className="trophyName">{winner.name || '—'}</span>
-                        {winner.college ? <span className="trophyCollege">{winner.college}</span> : null}
-                      </span>
-                    </div>
-                  ))}
+                  {program.winners.map((winner) => {
+                    const key = winnerKey(program.key, winner.place)
+                    const isHanded = Boolean(handed[key])
+                    return (
+                      <div
+                        className="trophyWinner"
+                        data-place={winner.place}
+                        data-handed={isHanded ? 'true' : 'false'}
+                        key={key}
+                      >
+                        <span className="trophyPlace">{placeLabel(winner.place)}</span>
+                        <span className="trophyWho">
+                          <span className="trophyName">{winner.name || '—'}</span>
+                          {winner.college ? <span className="trophyCollege">{winner.college}</span> : null}
+                        </span>
+                        <button
+                          type="button"
+                          className="trophyRowTick"
+                          aria-pressed={isHanded}
+                          aria-label={`${isHanded ? 'Handed' : 'Not handed'}: ${winner.name || placeLabel(winner.place)}`}
+                          onClick={() => toggle(key)}
+                        >
+                          {isHanded ? '✓' : '☐'}
+                        </button>
+                      </div>
+                    )
+                  })}
                 </div>
-                <button
-                  type="button"
-                  className="trophyToggle"
-                  aria-pressed={isHanded}
-                  onClick={() => toggle(program.key)}
-                >
-                  <span aria-hidden="true">{isHanded ? '✓' : '☐'}</span>
-                  {isHanded ? 'Koduthu' : 'Koduthu?'}
-                </button>
               </article>
             )
           })}
