@@ -8,7 +8,7 @@ import { attachDock, attachSearchDock, createPhoneBook, phone as phoneMode } fro
 import { initialFestival, loadFestival, escapeText, candidateDetails } from './data'
 import { mountBook } from './book'
 import { chestNumber } from './scores'
-import { mountHomeResults, mountPage } from './pages'
+import { mountPage } from './pages'
 import { isHomePageEnabled } from '@/utils/hostGuard'
 
 prepareHomeReload(window)
@@ -121,10 +121,7 @@ function programIcon(p,fallback){
  // The same event can appear at different positions in the preview and full guide.
  return /\b(?:vaank|adhan|azaan|azan)\b/i.test(p.title)?'program-adhan':fallback
 }
-const latestPanel=$('#homeLatest')
-const updateLatest=mountHomeResults(latestPanel)
 function updateHome(){
- updateLatest(cdic)
 all('.gateways .gate').forEach((button,i)=>{
  const g=gateways[i]
  button.setAttribute('aria-label',g.name+' gateway, explore '+g.colleges.length+' colleges')
@@ -251,7 +248,7 @@ function layout(){
  waiting=false;
  // Read geometry before changing the header and parallax styles.
  const home=!$('#homePage').hidden;
- const H=innerHeight,Y=scrollY,amount=paused?0:clamp((Y-latestPanel.offsetHeight)/H)*H;
+ const H=innerHeight,Y=scrollY,amount=paused?0:Math.min(Y,H);
  const t=home?tracks.getBoundingClientRect():null;
  const height=home?Math.max(1,document.documentElement.scrollHeight-H):1;
  if(home)chapterUpdate();

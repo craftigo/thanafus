@@ -392,41 +392,6 @@ export async function downloadPoster(entry: PosterEntry, template?: PosterTempla
   return savePng(await posterBlob(entry, template), posterFileName(entry))
 }
 
-/** Save this program's published places together, using the same artwork as the individual posters. */
-export async function downloadProgramPosters(entries: PosterEntry[], filename: string): Promise<boolean> {
-  if (!entries.length) return false
-  const tile = document.createElement('canvas')
-  await paintPoster(tile, entries[0])
-  const columns = Math.min(entries.length, 3)
-  const rows = Math.ceil(entries.length / columns)
-  // Limit the backing canvas on phones even if multiple places are tied.
-  const width = Math.min(tile.width, 1080, Math.floor(3840 * tile.width / tile.height / rows))
-  const height = Math.round(width * tile.height / tile.width)
-  const banner = Math.round(width * .095)
-  const sheet = document.createElement('canvas')
-  sheet.width = columns * width
-  sheet.height = rows * height + banner
-  const ctx = sheet.getContext('2d')
-  if (!ctx) return false
-  ctx.fillStyle = '#0B0D18'
-  ctx.fillRect(0, 0, sheet.width, sheet.height)
-  ctx.fillStyle = '#fff4d8'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = '800 '+ Math.round(banner * .44) +'px Nunito, sans-serif'
-  ctx.fillText(entries[0].gateway, sheet.width / 2, banner / 2, sheet.width * .9)
-  for (const [i, entry] of entries.entries()) {
-    if (i) await paintPoster(tile, entry)
-    const row = Math.floor(i / columns)
-    const offset = (columns - Math.min(columns, entries.length - row * columns)) / 2
-    const scale = Math.min(width / tile.width, height / tile.height)
-    const w = tile.width * scale, h = tile.height * scale
-    ctx.drawImage(tile, (i % columns + offset) * width + (width - w)/2, banner + row * height + (height - h)/2, w, h)
-  }
-  const blob = await new Promise<Blob | null>(resolve => sheet.toBlob(resolve, 'image/png'))
-  return savePng(blob, filename)
-}
-
 function savePng(blob: Blob | null, filename: string): boolean {
   if (!blob) return false
   const url = URL.createObjectURL(blob)

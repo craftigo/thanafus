@@ -1,181 +1,251 @@
-import { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import type { Festival } from './data'
-import { gatewayResults } from './resultFeed'
-import { downloadProgramPosters, posterEntryFrom, type PosterEntry } from './poster'
+import { posterEntryFrom, type PosterEntry, type PosterPlace } from './poster'
 import { PosterThumb } from '@/components/ui/PosterThumb'
 import { fetchParticipantPhoto } from '@/lib/participantPhotos'
-import { attachSearchDock } from './phone.js'
+import { GATEWAYS, gatewayOrder, gatewayShort } from '@/utils/gateways'
+import type { EventItem, ScoreEntry } from '@/types'
 
-type Feed = ReturnType<typeof gatewayResults>[number]
-type Item = Feed['items'][number]
-type Entry = Item['group']['entries'][number]
-const places = ['1st', '2nd', '3rd']
+/**
+ * The public results page: a search bar over every published program, and that
+ * program's first, second and third place posters underneath.
+ *
+ * A program is one item on one gateway's day. Nothing here decides what is public:
+ * the page prints only the score rows the admin published, and a program with two
+ * entries prints two posters.
+ */
 
-function winnerName({ score, people }: Entry) {
-  const names = people.map(p => p.fullName).filter(Boolean)
-  return score.teamName || names.slice(0,2).join(' & ') + (names.length > 2 ? ' + '+(names.length-2) : '')
+interface Winner {
+  place: PosterPlace
+  score: ScoreEntry
+  entry: PosterEntry
+  participantId?: string
 }
 
-// Resolve photos only on download or when opening a full result, not for every
-// program in the archive. The public photo reader caches and shares requests.
-async function winnerPosters(item: Item) {
-  const entries = item.group.entries.filter(e => e.score.position && places[e.score.position-1])
-  return Promise.all(entries.map(async ({score, college, people}) => {
-    const id = score.participantIds?.[0]
-    const photo = (id && await fetchParticipantPhoto(id)) || people[0]?.photoUrl
-    const poster = posterEntryFrom({
-      place: score.position!, program: item.event.title, gateway: item.group.gateway,
-      teamName: score.teamName, codeLetter: score.codeLetter, collegeName: college?.name,
-    }, people, photo)
-    return { ...poster, participantId: id }
-  }))
+interface ProgramGroup {
+  key: string
+  event: EventItem
+  gateway: string
+  winners: Winner[]
 }
 
-function PosterActions({item, detail}: {item: Item, detail: boolean}) {
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState(false)
-  const [posters, setPosters] = useState<(PosterEntry & {participantId?: string})[]>([])
+const flat = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+function placeOf(score: ScoreEntry): PosterPlace | null {
+  return score.position === 1 || score.position === 2 || score.position === 3 ? score.position : null
+}
+
+function groupResults(data: Festival): ProgramGroup[] {
+  const groups = new Map<string, ProgramGroup>()
+  data.scores.forEach((score) => {
+    const place = placeOf(score)
+    if (!place) return
+    const event = data.events.find((e) => e.id === score.eventId)
+    if (!event) return
+    const college = data.colleges.find((c) => c.id === score.collegeId)
+    const gateway = score.gateway || college?.district || GATEWAYS[0]
+    const key = `${score.eventId}::${gateway}`
+    const group = groups.get(key) ?? { key, event, gateway, winners: [] }
+    const people = (score.participantIds ?? [])
+      .map((id) => data.participants.find((person) => person.id === id))
+      .filter((person): person is NonNullable<typeof person> => Boolean(person))
+    group.winners.push({
+      place,
+      score,
+      participantId: score.participantIds?.[0],
+      entry: posterEntryFrom(
+        {
+          place,
+          program: event.title,
+          gateway,
+          teamName: score.teamName,
+          codeLetter: score.codeLetter,
+          collegeName: college?.name,
+        },
+        people,
+      ),
+    })
+    groups.set(key, group)
+  })
+  groups.forEach((group) => group.winners.sort((a, b) => a.place - b.place))
+  return [...groups.values()].sort(
+    (a, b) =>
+      a.event.code.localeCompare(b.event.code, undefined, { numeric: true }) ||
+      gatewayOrder(a.gateway) - gatewayOrder(b.gateway),
+  )
+}
+
+/** The winners' photos, one small read per student, kept for the page load. */
+function useWinnerPhotos(ids: string[]): Record<string, string> {
+  const [photos, setPhotos] = useState<Record<string, string>>({})
+  const key = [...new Set(ids.filter(Boolean))].sort().join(',')
   useEffect(() => {
-    if (!detail) return
+    if (!key) return
     let live = true
-    void winnerPosters(item).then(entries => { if (live) setPosters(entries) })
-    return () => { live = false }
-  }, [detail, item])
-  async function save() {
-    setSaving(true)
-    setError(false)
-    try {
-      const entries = await winnerPosters(item)
-      const name = item.event.code.replace(/[^\w-]+/g,'-')
-      const ok = await downloadProgramPosters(entries, 'thanafus-'+name+'-gateway-'+(item.group.index+1)+'.png')
-      setError(!ok)
-    } catch {
-      setError(true)
-    } finally {
-      setSaving(false)
+    key.split(',').forEach((id) => {
+      void fetchParticipantPhoto(id).then((url) => {
+        if (live && url) setPhotos((current) => (current[id] ? current : { ...current, [id]: url }))
+      })
+    })
+    return () => {
+      live = false
     }
-  }
-  return <>
-    <button type="button" className="rpDownload" disabled={saving} onClick={save}
-      aria-label={'Download '+item.event.title+' · '+item.group.gateway}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
-      </svg>
-      {saving?'Saving…':error?'Try again':'Download'}
-    </button>
-    {error && <p role="alert">Could not save the poster. Please try again.</p>}
-    {detail && <div className="rpRow">{posters.map((p,i)=>
-      <PosterThumb key={i} participantId={p.participantId} entry={p}/>)}</div>}
-  </>
+  }, [key])
+  return photos
 }
 
-function GatewayCard({data,feed,position,detail,home}: {
-  data: Festival, feed: Feed, position: number, detail: boolean, home: boolean
-}) {
-  const {index} = feed
-  const {name, img} = data.gateways[index]
-  const item = feed.items[position]
-  const href = item && '#results/'+encodeURIComponent(item.event.id)+'/'+index
-  const entries = item?.group.entries.filter(e => detail || item.group.matchesOnly ||
-    places[(e.score.position ?? 0)-1]) ?? []
-  const hasWinners = entries.some(e=>places[(e.score.position ?? 0)-1])
-  return <article className="rpCard" data-region={index}>
-    <h3>
-      <a href={'#results/'+index}>
-        <img src={'/festival/assets/'+img+'.webp'} width="48" height="48" alt="" />
-        <span><small>Gateway {index+1}</small>{name}</span><span aria-hidden="true">↗</span>
-      </a>
-    </h3>
-    {!item ? <p className="rpWaiting">No results published yet</p> :
-      <div className="rpProgram">
-        <div className="rpTitle">
-          <span>{item.event.code}</span>
-          <h4>{detail ? item.event.title : <a href={href}>{item.event.title}</a>}</h4>
-        </div>
-        {entries.length ? <ol>{entries.map(entry => {
-          const {score, college} = entry
-          const winner = winnerName(entry)
-          return <li key={score.id} data-place={score.position}>
-            <strong>{places[(score.position ?? 0)-1] || '–'}</strong>
-            <div>
-              <b>{winner || college?.name || score.codeLetter}</b>
-              {winner && college && <small>{college.name}</small>}
-              {!home && <small>{[score.codeLetter,score.grade && 'Grade '+score.grade].filter(Boolean).join(' · ')}</small>}
-            </div>
-            <span>{score.pointsAwarded} pts{!home && <small>Score {score.totalScore}</small>}</span>
-          </li>
-        })}</ol> : <p>Places have not been announced.</p>}
-        {!detail && <a href={href} className="rpFull">Full result →</a>}
-        {hasWinners && <PosterActions item={item} detail={detail}/>}
-      </div>}
-  </article>
-}
+export const ResultsPostersPage: React.FC<{ data: Festival; initialGateway?: number }> = ({ data, initialGateway }) => {
+  const [query, setQuery] = useState('')
+  const [gateway, setGateway] = useState<string>(
+    typeof initialGateway === 'number' && initialGateway >= 0 && initialGateway < GATEWAYS.length
+      ? GATEWAYS[initialGateway]
+      : 'all',
+  )
+  const groups = useMemo(() => groupResults(data), [data])
 
-interface Props { data: Festival; initialGateway?: number; home?: boolean; eventId?: string }
+  const matching = useMemo(() => {
+    const term = flat(query)
+    return groups.filter((group) => {
+      if (gateway !== 'all' && group.gateway !== gateway) return false
+      if (!term) return true
+      const haystack = [
+        group.event.title,
+        group.event.code,
+        gatewayShort(group.gateway),
+        ...group.winners.flatMap((winner) => [winner.entry.name, winner.entry.chest, winner.entry.college]),
+      ]
+        .map(flat)
+        .join(' ')
+      return haystack.includes(term)
+    })
+  }, [groups, query, gateway])
 
-export function ResultsPostersPage({data,initialGateway=-1,home=false,eventId}: Props) {
-  const [query,setQuery] = useState('')
-  const [gateway,setGateway] = useState(initialGateway)
-  const field = useRef<HTMLInputElement>(null)
-  const detail = !!eventId
-  const searching = !!query.trim()
-  useEffect(() => {
-    const dock = document.querySelector<HTMLElement>('.quickNav')
-    if (field.current && dock) return attachSearchDock(field.current, dock)
-  }, [])
-  const results = detail ? data.results.filter(r=>r.event.id===eventId) : data.results
-  const feeds = gatewayResults(results,gateway,query).filter(f=>f.items.length || (!searching && !detail))
-  const latest = !detail && !searching && feeds.some(f=>f.items.length) && feeds.every(f=>!f.items.length || f.hasLatest)
-  const title = latest ? 'Latest results' : searching ? 'Search results' : 'Gateway results'
-  const card = (feed: Feed, position: number) =>
-    <GatewayCard key={feed.index+':'+(feed.items[position]?.event.id || 'empty')} data={data}
-      feed={feed} position={position} detail={detail} home={home}/>
-  // Render the first result of every gateway before the second of any gateway.
-  const archive = []
-  if (!home) {
-    const count = Math.max(0,...feeds.map(f=>f.items.length))
-    for (let i=1; i<count; i++) {
-      for (const feed of feeds) if (feed.items[i]) archive.push(card(feed,i))
-    }
-  }
-  function changeGateway(index: number) {
-    setGateway(index)
-    history.replaceState(history.state,'','#results'+(index<0?'':'/'+index))
-  }
-  return <div className={'resultsPosters'+(detail?' rpDetail':'')}>
-    {detail ? <a className="rpBack" href={'#results'+(gateway<0?'':'/'+gateway)}>← Back to results</a> :
-      !home && <div className="rpControls">
-        <label className="rpSearch resultSearch">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-          </svg>
-          <input ref={field} type="search" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)}
-            placeholder="Search program, candidate or college" aria-label="Search published results by program, code, candidate, chest number or college"/>
+  const photos = useWinnerPhotos(
+    matching.flatMap((group) =>
+      group.winners.map((winner) => winner.participantId).filter((id): id is string => Boolean(id)),
+    ),
+  )
+  const storedPhotos = useMemo(() => {
+    const map: Record<string, string> = {}
+    data.participants.forEach((person) => {
+      if (person.photoUrl) map[person.id] = person.photoUrl
+    })
+    return map
+  }, [data.participants])
+
+  const gatewayCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    groups.forEach((group) => {
+      counts[group.gateway] = (counts[group.gateway] ?? 0) + 1
+    })
+    return counts
+  }, [groups])
+
+  const posterCount = matching.reduce((sum, group) => sum + group.winners.length, 0)
+
+  return (
+    <div className="resultsPosters">
+      <div className="rpControls">
+        <label className="rpSearch">
+          <span aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search a program — Qiraath, Burda, Sanghaganam…"
+            aria-label="Search a program, a student, a chest number or a college"
+            autoComplete="off"
+          />
         </label>
         <div className="rpGateways" role="group" aria-label="Filter results by gateway">
-          <button type="button" aria-pressed={gateway===-1} onClick={()=>changeGateway(-1)}>All<span> gateways</span></button>
-          {data.gateways.map(({name},i)=><button type="button" key={name} aria-pressed={gateway===i}
-            aria-label={'Gateway '+(i+1)+' · '+name} onClick={()=>changeGateway(i)}>
-            <span>Gateway {i+1} · </span>{name}
-          </button>)}
+          <button type="button" aria-pressed={gateway === 'all'} onClick={() => setGateway('all')}>
+            All gateways
+          </button>
+          {GATEWAYS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={gateway === name}
+              onClick={() => setGateway(gateway === name ? 'all' : name)}
+            >
+              {gatewayShort(name)}
+              <b>{gatewayCounts[name] ?? 0}</b>
+            </button>
+          ))}
         </div>
-      </div>}
-    {data.status!=='ready' ? <p className="rpEmpty" role="status">{data.status==='loading'?'Loading festival results…':'The festival service is unavailable. Please try again.'}</p>
-      : !feeds.length ? <div className="rpEmpty" role="status">
-        <strong>{searching?'No matching published results':'No results published yet'}</strong>
-        {searching && <button className="cta" onClick={()=>{setQuery('');field.current?.focus()}}>Clear search</button>}
-      </div> : <>
-        <section className="rpPanel">
-          <div className="rpHead">
-            <img src="/festival/assets/trophy.webp" alt="" width="42" height="38" />
-            <h2>{title}</h2>
-            {home && <a href="#results">All results →</a>}
+      </div>
+
+      {data.status === 'loading' ? (
+        <p className="rpEmpty" role="status">
+          Loading festival results…
+        </p>
+      ) : data.status === 'offline' ? (
+        <p className="rpEmpty" role="status">
+          The festival service is unavailable. Refresh in a moment.
+        </p>
+      ) : !groups.length ? (
+        <div className="rpEmpty" role="status">
+          <strong>No results published yet</strong>
+          <p>
+            Every program appears here the moment the festival desk publishes its first, second and third places.
+            Gateway 1 results arrive through the day.
+          </p>
+          <a className="cta" href="#scoreboard">
+            Championship standings →
+          </a>
+        </div>
+      ) : !matching.length ? (
+        <div className="rpEmpty" role="status">
+          <strong>No program matches “{query.trim()}”</strong>
+          <p>
+            Try the program name as it appears in the program guide, or clear the search to see all {groups.length}{' '}
+            published {groups.length === 1 ? 'program' : 'programs'}.
+          </p>
+          <button type="button" className="cta" onClick={() => setQuery('')}>
+            Show all results
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="rpCount" role="status">
+            {posterCount} {posterCount === 1 ? 'poster' : 'posters'} from {matching.length}{' '}
+            {matching.length === 1 ? 'program' : 'programs'}
+            {gateway === 'all' ? '' : ` · ${gatewayShort(gateway)}`}
+          </p>
+          <div className="rpPrograms">
+            {matching.map((group) => (
+              <article className="rpProgram" key={group.key}>
+                <header>
+                  <div className="rpMeta">
+                    <span className="rpCode">{group.event.code}</span>
+                    <span className="rpGateway">{gatewayShort(group.gateway)}</span>
+                  </div>
+                  <h2>{group.event.title}</h2>
+                </header>
+                <div className="rpRow">
+                  {group.winners.map((winner) => (
+                    <PosterThumb
+                      key={winner.score.id}
+                      participantId={winner.participantId}
+                      entry={{
+                        ...winner.entry,
+                        photoUrl:
+                          (winner.participantId &&
+                            (photos[winner.participantId] || storedPhotos[winner.participantId])) ||
+                          undefined,
+                      }}
+                    />
+                  ))}
+                </div>
+              </article>
+            ))}
           </div>
-          <div className="rpGrid">{feeds.map(f=>card(f,0))}</div>
-        </section>
-        {!!archive.length && <section className="rpArchive">
-          <h2>{latest?'Earlier results':'More results'}</h2><div className="rpGrid">{archive}</div>
-        </section>}
-      </>}
-  </div>
+          <p className="rpFoot">
+            Every poster downloads as a full-size image. Places are counted inside each gateway, and a program shows
+            only the places it has. <a href="#scoreboard">Championship standings →</a>
+          </p>
+        </>
+      )}
+    </div>
+  )
 }
