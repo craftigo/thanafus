@@ -24,6 +24,33 @@ const POLL_MS = 15000
 const MAX_BACKOFF_MS = 120000
 const STORE_KEY = 'thanafus.trophy.handed.v1'
 
+/*
+ * The desk's sign-in. This is a door on the page, not a lock on the data: the
+ * results on it are public already, so this only keeps the pavilion page from
+ * being opened by whoever finds the link. To change the password, change the one
+ * line below.
+ */
+const DESK_USER = 'Trophy'
+const DESK_PASSWORD = 'Trophy@123'
+const SESSION_KEY = 'thanafus.trophy.session.v1'
+
+const isSignedIn = (): boolean => {
+  try {
+    return localStorage.getItem(SESSION_KEY) === 'in'
+  } catch {
+    return false
+  }
+}
+
+const rememberSignIn = (value: boolean): void => {
+  try {
+    if (value) localStorage.setItem(SESSION_KEY, 'in')
+    else localStorage.removeItem(SESSION_KEY)
+  } catch {
+    // A browser that refuses storage simply asks again next time.
+  }
+}
+
 const clockText = (at: number): string =>
   new Date(at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
 
@@ -71,6 +98,76 @@ function publishTimes(data: Festival): Map<string, number> {
   return times
 }
 
+const SignIn: React.FC<{ onSignedIn: () => void }> = ({ onSignedIn }) => {
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [wrong, setWrong] = useState(false)
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (username.trim().toLowerCase() === DESK_USER.toLowerCase() && password === DESK_PASSWORD) {
+      rememberSignIn(true)
+      onSignedIn()
+      return
+    }
+    setWrong(true)
+    setPassword('')
+  }
+
+  return (
+    <div className="tvDisplay trophyPage">
+      <main className="trophySignIn">
+        <div className="trophyBrand">
+          <span className="trophyWordmark">
+            THANAFUS <i>7.0</i>
+          </span>
+          <span className="trophyEyebrow">
+            <i />
+            Trophy desk · CDIC Inter-Collegiate Fest
+          </span>
+        </div>
+        <form className="trophySignInCard" onSubmit={submit}>
+          <h1>Trophy desk</h1>
+          <p>Sign in to see what still needs a trophy.</p>
+          <label>
+            Username
+            <input
+              type="text"
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value)
+                setWrong(false)
+              }}
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="username"
+              spellCheck={false}
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                setWrong(false)
+              }}
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          {wrong ? <p className="trophySignInError">That username and password do not match.</p> : null}
+          <button type="submit" className="trophyToggle trophySignInButton">
+            Sign in
+          </button>
+        </form>
+      </main>
+    </div>
+  )
+}
+
 function TrophyDesk() {
   const [data, setData] = useState<Festival | null>(null)
   const [updatedAt, setUpdatedAt] = useState<number | null>(null)
@@ -78,6 +175,7 @@ function TrophyDesk() {
   const [now, setNow] = useState(() => Date.now())
   const [handed, setHanded] = useState<Record<string, boolean>>(() => readHanded())
   const [pendingOnly, setPendingOnly] = useState(false)
+  const [signedIn, setSignedIn] = useState(() => isSignedIn())
 
   useEffect(() => {
     let live = true
@@ -156,6 +254,8 @@ function TrophyDesk() {
     })
   }
 
+  if (!signedIn) return <SignIn onSignedIn={() => setSignedIn(true)} />
+
   return (
     <div className="tvDisplay trophyPage">
       <header className="trophyHead">
@@ -172,6 +272,16 @@ function TrophyDesk() {
           <div className="trophyClock">
             {clockText(now)}
             <span>{dayText(now)}</span>
+            <button
+              type="button"
+              className="trophySignOut"
+              onClick={() => {
+                rememberSignIn(false)
+                setSignedIn(false)
+              }}
+            >
+              Sign out
+            </button>
           </div>
         </div>
 

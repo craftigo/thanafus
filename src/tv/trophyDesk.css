@@ -246,3 +246,66 @@
   .trophyProgram{font-size:1.15rem}
   .trophyName{font-size:1.05rem}
 }
+
+/* The sign-in door. */
+.trophySignIn{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:1.4rem;
+  padding:1.6rem 1rem 2.4rem;
+  max-width:26rem;
+  width:100%;
+  margin:0 auto;
+}
+.trophySignInCard{
+  display:flex;
+  flex-direction:column;
+  gap:.8rem;
+  padding:1.2rem;
+  border:2px solid var(--outline);
+  border-radius:1rem;
+  background:var(--cream);
+  box-shadow:0 .25rem 0 var(--ice),0 .55rem 0 var(--outline);
+}
+.trophySignInCard h1{
+  font:400 1.7rem/1.1 "Yatra One","Baloo Chettan 2",Georgia,serif;
+  color:var(--blue);
+}
+.trophySignInCard p{font:700 .82rem/1.4 Nunito,"Baloo Chettan 2",Arial,sans-serif;color:rgba(43,56,142,.75)}
+.trophySignInCard label{
+  display:flex;
+  flex-direction:column;
+  gap:.35rem;
+  font:850 .68rem/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.75);
+}
+.trophySignInCard input{
+  min-height:2.9rem;
+  padding:.55rem .8rem;
+  border:1.6px solid var(--outline);
+  border-radius:.7rem;
+  background:#FFFFFF;
+  font:700 1rem/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  color:var(--ink);
+}
+.trophySignInCard input:focus{outline:3px solid rgba(43,56,142,.35);outline-offset:1px}
+.trophySignInError{
+  font:700 .78rem/1.4 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  color:#B3261E;
+}
+.trophySignInButton{margin-top:.4rem;background:var(--blue);color:#FFFFFF}
+.trophySignOut{
+  margin-top:.4rem;
+  padding:.3rem .6rem;
+  border:1.4px solid var(--outline);
+  border-radius:99px;
+  background:var(--cream);
+  font:800 .58rem/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.8);
+}
