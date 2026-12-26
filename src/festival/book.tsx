@@ -6,12 +6,16 @@ import {
   generateQrDataUrl, generateIdCardDataUrl, generateWinnerPosterDataUrl,
   generateCertificateDataUrl, triggerPngDownload,
 } from '@/utils/candidateDownloads'
+import { generateGatewayIdCardDataUrl } from '@/utils/gatewayCard'
 import type { Participant } from '@/types'
 import type { Festival, candidateDetails } from './data'
 import { scoreSummary } from './scores'
 
 type Details = Awaited<ReturnType<typeof candidateDetails>>
 const decimal = (value: number | null) => value == null ? '—' : Number(value.toFixed(1)).toString()
+/** The card prints Junior or Senior; anything else prints nothing. */
+const JUNIOR_CATEGORIES = new Set(['kids','sub_junior','junior'])
+const cardCategory = (value: string) => JUNIOR_CATEGORIES.has(value) ? 'Junior' : value === 'senior' ? 'Senior' : ''
 
 function RecordPages({ left, data, person, request, reset }: {
   left: HTMLElement, data: Festival, person: Participant, request: Promise<Details>, reset: () => void
@@ -40,6 +44,17 @@ function RecordPages({ left, data, person, request, reset }: {
     return ()=>{cancelled=true}
   },[person.id,person.photoUrl,base.profileUrl])
   const summary = scoreSummary(details?.registrations || [],data.events,data.scores,data.slots,college?.district)
+  // The Item field on the ID card: every program the student is entered in, once each.
+  const programItems = [...new Set(summary.lines.map(line=>line.event.title))].join(', ')
+  // The card's Category: the student's own category, else what their items say.
+  const cardCategoryOf = () => {
+    const own = cardCategory(person.ageCategory || '')
+    if (own) return own
+    const cats = summary.lines.flatMap(line=>line.event.ageCategories || [])
+    if (cats.some(c=>c==='senior')) return 'Senior'
+    if (cats.length && cats.every(c=>JUNIOR_CATEGORIES.has(c))) return 'Junior'
+    return ''
+  }
   // Keep totals for the entire record. Each sheet has room for one award or two entries.
   const perPage = summary.count ? 1 : 2
   const sheets = Array.from({length:Math.ceil(summary.lines.length/perPage)}, (_, i) =>
@@ -52,7 +67,19 @@ function RecordPages({ left, data, person, request, reset }: {
     try {
       const filename='THANAFUS-'+kind+'-'+person.chestNumber
       if (!line?.score) {
-        triggerPngDownload(await generateIdCardDataUrl(base),filename+'.png')
+        // The official Gateway card the admin prints, drawn for this student; the older
+        // navy card stays as the fallback when the artwork cannot be loaded.
+        const card = await generateGatewayIdCardDataUrl({
+          fullName:person.fullName,
+          category:cardCategoryOf(),
+          codeLetter:person.codeLetter || '',
+          chestNumber:person.chestNumber,
+          collegeShort:college?.shortName || '',
+          collegeName:college?.name || '',
+          items:programItems,
+          photoUrl:photo || null,
+        })
+        triggerPngDownload(card ?? await generateIdCardDataUrl(base),filename+'.png')
       } else {
         const {score,event}=line
         const asset={...base,eventCode:event.code,eventTitle:event.title,position:score.position,grade:score.grade,
