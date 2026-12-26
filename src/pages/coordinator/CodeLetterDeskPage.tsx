@@ -39,7 +39,17 @@ interface DeskSnapshot {
   participants: DeskStudent[]
 }
 
-export const CodeLetterDeskPage: React.FC = () => {
+interface DeskProps {
+  /**
+   * 'own' - the separate code-letter account: the database pins it to its gateway.
+   * 'staff' - the Coordinator panel in the dashboard: the desk asks which gateway.
+   */
+  mode?: 'own' | 'staff'
+}
+
+const GATEWAYS = ['Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'] as const
+
+export const CodeLetterDeskPage: React.FC<DeskProps> = ({ mode = 'own' }) => {
   const session = useCoordinatorSession((s) => s.session)
   const [toast, setToast] = useState<string | null>(null)
   const showToast = (message: string) => {
@@ -55,6 +65,7 @@ export const CodeLetterDeskPage: React.FC = () => {
   const [saved, setSaved] = useState<Record<string, string>>({})
   const [query, setQuery] = useState('')
   const [openCollege, setOpenCollege] = useState<string | null>(null)
+  const [gateway, setGateway] = useState<string>(GATEWAYS[0])
 
   useEffect(() => {
     let live = true
@@ -64,7 +75,9 @@ export const CodeLetterDeskPage: React.FC = () => {
         setLoading(false)
         return
       }
-      const { data, error: rpcError } = await supabase.rpc('coordinator_snapshot')
+      const { data, error: rpcError } = await supabase.rpc('code_letter_snapshot', {
+        p_gateway: mode === 'staff' ? gateway : null,
+      })
       if (!live) return
       if (rpcError || !data) {
         setError(rpcError?.message || 'Could not load the students of your gateway.')
@@ -80,7 +93,7 @@ export const CodeLetterDeskPage: React.FC = () => {
     return () => {
       live = false
     }
-  }, [])
+  }, [gateway, mode])
 
   const byCollege = useMemo(() => {
     if (!snapshot) return []
@@ -116,6 +129,7 @@ export const CodeLetterDeskPage: React.FC = () => {
       const { data, error: rpcError } = await supabase.rpc('set_student_code_letter', {
         p_participant_id: person.id,
         p_code_letter: letter,
+        p_gateway: mode === 'staff' ? gateway : null,
       })
       if (rpcError) {
         showToast(`Not saved: ${rpcError.message}`)
@@ -178,6 +192,24 @@ export const CodeLetterDeskPage: React.FC = () => {
             {snapshot?.gateway || session?.gateway} · {session?.name || 'Coordinator'}
           </p>
         </div>
+        {mode === 'staff' && (
+          <select
+            value={gateway}
+            onChange={(event) => {
+              setGateway(event.target.value)
+              setSnapshot(null)
+              setLoading(true)
+              setError(null)
+            }}
+            className="rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs font-semibold"
+          >
+            {GATEWAYS.map((each) => (
+              <option key={each} value={each} className="text-black">
+                {each}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="flex items-center gap-2 text-xs">
           <span className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10">
             {total} student{total === 1 ? '' : 's'}
