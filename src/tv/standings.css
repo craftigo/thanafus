@@ -1,0 +1,91 @@
+@import './tv.css';
+
+/* The standings board, drawn in the same language as the program board. */
+
+.standingsBody{
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-auto-rows:minmax(0,1fr);
+  gap:1.1vmin;
+  padding:2vmin 3.2vmin;
+  overflow:hidden;
+}
+
+.standingsTitle{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:2vmin;
+  padding-bottom:.8vmin;
+  border-bottom:1.6px solid var(--outline);
+}
+.standingsTitle b{
+  font:400 3.4vmin/1 "Yatra One","Baloo Chettan 2",Georgia,serif;
+  color:var(--outline);
+}
+.standingsTitle span{
+  font:800 1.8vmin/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  color:var(--blue);
+}
+
+.standingRow{
+  display:grid;
+  grid-template-columns:8vmin minmax(0,1fr) auto;
+  align-items:center;
+  gap:2vmin;
+  min-height:0;
+  padding:0 1.6vmin;
+  border:2px solid var(--outline);
+  border-radius:1.4vmin;
+  background:var(--cream);
+  box-shadow:0 .3vmin 0 var(--ice),0 .7vmin 0 var(--outline);
+}
+.standingRow[data-rank="1"]{background:linear-gradient(90deg,#FFF3D6,#FFFFFF 55%)}
+.standingRow[data-rank="2"]{background:linear-gradient(90deg,#EEF2F7,#FFFFFF 55%)}
+.standingRow[data-rank="3"]{background:linear-gradient(90deg,#FFE6D8,#FFFFFF 55%)}
+
+.standingRank{
+  display:grid;
+  place-items:center;
+  min-width:6.4vmin;
+  padding:.9vmin 0;
+  border-radius:99px;
+  border:1.6px solid var(--outline);
+  box-shadow:0 .35vmin 0 var(--outline);
+  background:var(--ice);
+  color:var(--outline);
+  font:850 2.6vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+}
+.standingRow[data-rank="1"] .standingRank{background:var(--gold);font-size:3vmin}
+.standingRow[data-rank="2"] .standingRank{background:#FFFFFF}
+.standingRow[data-rank="3"] .standingRank{background:var(--orange);color:#FFFFFF}
+
+.standingName{
+  min-width:0;
+  font:800 3.4vmin/1.02 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.012em;
+  text-transform:uppercase;
+  color:var(--ink);
+  overflow-wrap:break-word;
+}
+.standingRow[data-rank="1"] .standingName{font-size:4.2vmin}
+
+.standingPoints{
+  display:flex;
+  align-items:baseline;
+  gap:.7vmin;
+  font:800 4vmin/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  color:var(--blue);
+  white-space:nowrap;
+}
+.standingPoints small{
+  font:800 1.7vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.6);
+}
+
+.standingsFootInfo{display:flex;align-items:center;gap:2vmin}
