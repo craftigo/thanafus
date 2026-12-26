@@ -1,0 +1,47 @@
+@import './standings.css';
+
+/*
+ * The /tv loop. The venue TV is already pointed at this address and cannot be
+ * changed, so the two boards take turns here: the college standings, then the
+ * program board, twelve seconds each, with the header and the LIVE footer
+ * staying put while the body changes.
+ */
+.boardEnter{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  animation:boardIn .45s cubic-bezier(.16,.87,.24,1) both;
+}
+@keyframes boardIn{
+  from{opacity:0;transform:translateY(1.8vmin)}
+  to{opacity:1;transform:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .boardEnter{animation:none !important}
+}
+.boardBody{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.boardHint{
+  flex:none;
+  display:flex;
+  align-items:center;
+  gap:1.4vmin;
+  padding:.4vmin 3.2vmin 0;
+  font:800 1.5vmin/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.65);
+}
+.boardHint i{
+  width:1.2vmin;
+  height:1.2vmin;
+  border-radius:50%;
+  background:var(--gold);
+  box-shadow:0 0 0 .4vmin rgba(245,162,31,.25);
+}

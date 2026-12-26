@@ -6,8 +6,12 @@ if (/^\/tv\/standings(?:\/|$)/.test(path)) {
 } else if (/^\/tv\/programs(?:\/|$)/.test(path)) {
   void import('./tv/tv')
 } else if (/^\/tv\/?$/.test(path)) {
-  // The front door is the college standings board now.
-  void import('./tv/standingsBoard')
+  // The front door alternates the standings and the program board, because the
+  // venue TVs are already pointed at /tv. ?view= pins one board instead.
+  const view = new URLSearchParams(location.search).get('view')
+  if (view === 'programs') void import('./tv/tv')
+  else if (view) void import('./tv/standingsBoard')
+  else void import('./tv/tvStage')
 } else if (/^\/tv\/\d+\/?$/.test(path)) {
   // Stage screens already set up on the venue TVs keep the program board.
   void import('./tv/tv')
