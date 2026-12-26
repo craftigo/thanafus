@@ -1,0 +1,115 @@
+/* The champions screen, drawn in the same language as the other TV boards. */
+
+.championsTvBody{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  gap:1.4vmin;
+  padding:1.4vmin 3.2vmin 1.6vmin;
+  overflow:hidden;
+}
+
+.championsTvTitle{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:2vmin;
+  padding-bottom:.7vmin;
+  border-bottom:1.6px solid var(--outline);
+  flex:none;
+}
+.championsTvTitle b{
+  font:400 3.6vmin/1 "Yatra One","Baloo Chettan 2",Georgia,serif;
+  color:var(--outline);
+}
+.championsTvTitle span{
+  font:800 1.8vmin/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  color:var(--blue);
+}
+
+.championsTvOverall{
+  flex:1.25 1 0;
+  min-height:0;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:1.8vmin;
+}
+.championsTvCategories{
+  flex:1 1 0;
+  min-height:0;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:1.8vmin;
+}
+
+.championTvCard{
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:.6vmin;
+  padding:1.6vmin 1.8vmin;
+  overflow:hidden;
+  text-align:center;
+  border:2px solid var(--outline);
+  border-radius:1.6vmin;
+  background:var(--cream);
+  box-shadow:0 .3vmin 0 var(--ice),0 .8vmin 0 var(--outline);
+}
+.championTvCard[data-kind="overall"][data-index="0"]{
+  background:linear-gradient(170deg,#FFF3D2,var(--gold) 88%);
+}
+.championTvCard[data-kind="category"]{
+  background:linear-gradient(170deg,#FFFFFF,#EDF6FD 92%);
+}
+
+.championTvLabel{
+  font:800 1.7vmin/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--blue);
+  padding:.55vmin 1.2vmin;
+  border:1.6px solid var(--outline);
+  border-radius:99px;
+  background:var(--cream);
+  white-space:nowrap;
+}
+.championTvCard[data-kind="overall"][data-index="0"] .championTvLabel{
+  background:var(--outline);
+  color:var(--cream);
+}
+
+.championTvName{
+  font:800 var(--name-size,4.6vmin)/.98 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  text-transform:uppercase;
+  letter-spacing:.005em;
+  color:var(--ink);
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.championTvPoints{
+  font:800 var(--points-size,6.4vmin)/1 "Big Shoulders","Baloo Chettan 2",Arial,sans-serif;
+  color:var(--outline);
+  display:flex;
+  align-items:baseline;
+  gap:.5vmin;
+}
+.championTvPoints small{
+  font:800 1.5vmin/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--blue);
+}
+
+.championsTvEmpty{
+  grid-column:1 / -1;
+  display:grid;
+  place-items:center;
+  margin:0;
+  font:400 4vmin/1 "Yatra One","Baloo Chettan 2",Georgia,serif;
+  color:var(--outline);
+}

@@ -7,13 +7,15 @@ import { supabase } from '@/utils/supabase'
 import { gatewayShort } from '@/utils/gateways'
 import { busiestGateway, standingsFor, type Standing } from './standings'
 import { tvPrograms, type TvProgram } from './winners'
+import { championTable } from './champions'
+import { ChampionsBoard } from './championsBoard'
 
 /**
- * What a bare /tv shows: the two boards taking turns.
+ * What a bare /tv shows: the boards taking turns.
  *
  * The venue TVs are already pointed at /tv and the link cannot be changed, so
- * this document rotates between the college standings (list) and the program
- * board every 12 seconds. Each board keeps its own page: the standings page 1,
+ * this document rotates between the champions, the college standings (list) and
+ * the program board every 12 seconds. Each board keeps its own page: the standings page 1,
  * then the program page 1, then the standings page 2, and so on, so nothing
  * published is ever unreachable. One poll, one header, one LIVE footer.
  *
@@ -197,19 +199,36 @@ function TvStage() {
   const standings = useMemo(() => (data && gateway ? standingsFor(data, gateway) : []), [data, gateway])
   const programs = useMemo(() => (data ? tvPrograms(data, null) : []), [data])
 
+  const champions = useMemo(() => {
+    if (!data) return { overall: [] as ReturnType<typeof championTable>, senior: [] as ReturnType<typeof championTable>, junior: [] as ReturnType<typeof championTable> }
+    return {
+      overall: championTable(data, 'all', gateway),
+      senior: championTable(data, 'senior', gateway),
+      junior: championTable(data, 'junior', gateway),
+    }
+  }, [data, gateway])
+
   const standingsPages = chunk(standings, STANDINGS_PER_PAGE)
   const programPages = chunk(programs, PROGRAMS_PER_PAGE)
-  const round = Math.floor(tick / 2)
-  const onStandings = tick % 2 === 0
+
+  // Only the boards that have something on them take a turn, so a board with
+  // nothing published never holds the screen for twelve seconds.
+  const slots: Array<'standings' | 'programs' | 'champions'> = []
+  if (standings.length) slots.push('standings')
+  if (programs.length) slots.push('programs')
+  if (champions.overall.length) slots.push('champions')
+  const pinned = new URLSearchParams(location.search).get('view')
+  const activeSlot = pinned === 'champions' ? 'champions' : (slots[tick % Math.max(slots.length, 1)] ?? 'standings')
+  const round = Math.floor(tick / Math.max(slots.length, 1))
+  const onStandings = activeSlot === 'standings'
   const standingsPage = standingsPages.length ? round % standingsPages.length : 0
   const programPage = programPages.length ? round % programPages.length : 0
 
   const visibleStandings = standingsPages[standingsPage] ?? []
   const visiblePrograms = programPages[programPage] ?? []
-  // If one board has nothing on it, the other keeps the screen instead of showing
-  // an empty page for twelve seconds.
-  const showStandings = visibleStandings.length > 0 && (onStandings || !visiblePrograms.length)
-  const empty = !standings.length && !programs.length
+  const showStandings = onStandings && visibleStandings.length > 0
+  const showChampionBoard = activeSlot === 'champions' && champions.overall.length > 0
+  const empty = !standings.length && !programs.length && !champions.overall.length
   const loading = !data
 
   return (
@@ -228,7 +247,11 @@ function TvStage() {
         </div>
         <div className="tvHeadRight">
           <div className="tvStage">
-            {showStandings ? `${gateway ? gatewayShort(gateway) : 'Festival'} standings` : 'Program results'}
+            {showChampionBoard
+              ? `${gateway ? gatewayShort(gateway) : 'Festival'} champions`
+              : showStandings
+                ? `${gateway ? gatewayShort(gateway) : 'Festival'} standings`
+                : 'Program results'}
           </div>
           <div className="tvClock">
             {clockText(now)}
@@ -256,9 +279,19 @@ function TvStage() {
           </small>
         </div>
       ) : (
-        <div className="boardBody" key={showStandings ? `s-${standingsPage}` : `p-${programPage}`}>
+        <div
+          className="boardBody"
+          key={showChampionBoard ? `c-${tick}` : showStandings ? `s-${standingsPage}` : `p-${programPage}`}
+        >
           <div className="boardEnter">
-            {showStandings ? (
+            {showChampionBoard ? (
+              <ChampionsBoard
+                overall={champions.overall}
+                senior={champions.senior}
+                junior={champions.junior}
+                gatewayLabel={gateway ? gatewayShort(gateway) : 'All colleges'}
+              />
+            ) : showStandings ? (
               <StandingsRows
                 standings={visibleStandings}
                 from={standingsPage * STANDINGS_PER_PAGE + 1}
@@ -278,13 +311,17 @@ function TvStage() {
         </span>
         <span className="standingsFootInfo">
           <span>
-            {showStandings
-              ? `${standings.length} ${standings.length === 1 ? 'college' : 'colleges'} scored${
-                  standingsPages.length > 1 ? ` · page ${standingsPage + 1} of ${standingsPages.length}` : ''
+            {showChampionBoard
+              ? `Overall, senior and junior champions from ${champions.overall.length} ${
+                  champions.overall.length === 1 ? 'college' : 'colleges'
                 }`
-              : `${programs.length} ${programs.length === 1 ? 'program' : 'programs'} published${
-                  programPages.length > 1 ? ` · page ${programPage + 1} of ${programPages.length}` : ''
-                }`}
+              : showStandings
+                ? `${standings.length} ${standings.length === 1 ? 'college' : 'colleges'} scored${
+                    standingsPages.length > 1 ? ` · page ${standingsPage + 1} of ${standingsPages.length}` : ''
+                  }`
+                : `${programs.length} ${programs.length === 1 ? 'program' : 'programs'} published${
+                    programPages.length > 1 ? ` · page ${programPage + 1} of ${programPages.length}` : ''
+                  }`}
           </span>
           <span>{updatedAt ? `Updated ${clockText(updatedAt)}` : 'Waiting for the first sync'}</span>
         </span>
