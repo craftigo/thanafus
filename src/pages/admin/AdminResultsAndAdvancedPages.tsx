@@ -31,6 +31,8 @@ export const AdminResultsPage: React.FC = () => {
   const unlockEventScores = useFestStore((s) => s.unlockEventScores)
   const updateScoreEntry = useFestStore((s) => s.updateScoreEntry)
   const deleteScoreEntry = useFestStore((s) => s.deleteScoreEntry)
+  const judgeScoringOpen = useFestStore((s) => s.judgeScoringOpen)
+  const toggleJudgeScoringOpen = useFestStore((s) => s.toggleJudgeScoringOpen)
 
   const [filter, setFilter] = useState<'all' | 'scored' | 'published' | 'unpublished'>('all')
   const [gatewayFilter, setGatewayFilter] = useState<string>('all')
@@ -174,7 +176,22 @@ export const AdminResultsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 rounded-xl bg-white/[0.04] border border-white/10 p-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={toggleJudgeScoringOpen}
+            className={cn(
+              'px-3.5 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition shadow-sm',
+              judgeScoringOpen
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                : 'bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/25'
+            )}
+          >
+            {judgeScoringOpen ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+            <span>Judge Mark Edit: {judgeScoringOpen ? 'ON' : 'OFF'}</span>
+          </button>
+
+          <div className="flex flex-wrap gap-1.5 rounded-xl bg-white/[0.04] border border-white/10 p-1">
           {([
             { id: 'all', label: `All (${events.length})` },
             { id: 'scored', label: `Has Scores (${events.filter((e) => scores.some((s) => s.eventId === e.id)).length})` },
@@ -193,6 +210,7 @@ export const AdminResultsPage: React.FC = () => {
               {tab.label}
             </button>
           ))}
+          </div>
         </div>
       </div>
 

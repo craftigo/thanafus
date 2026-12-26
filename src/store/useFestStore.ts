@@ -462,6 +462,7 @@ interface FestState {
   currentParticipantId: string
   dashboardTheme: 'dark' | 'light'
   registrationOpen: boolean
+  judgeScoringOpen: boolean
   registrationDeadline: string
   participationLimits: ParticipationLimits
   toastMessage: string | null
@@ -524,6 +525,7 @@ interface FestState {
   deleteJudge: (id: string) => void
   setDashboardTheme: (theme: 'dark' | 'light') => void
   toggleRegistrationOpen: () => void
+  toggleJudgeScoringOpen: () => void
   updateParticipationLimits: (patch: Partial<ParticipationLimits>) => void
   showToast: (msg: string) => void
   clearToast: () => void
@@ -814,11 +816,12 @@ const getInitialState = () => ({
   currentCollegeId: 'col-1',
   lockedCollegeSession: null as string | null,
   lockedParticipantId: null as string | null,
-  mediaAccessCode: '',
+  mediaAccessCode: 'TMEDIA@1',
   currentJudgeId: 'jdg-1',
   currentParticipantId: 'part-1',
   dashboardTheme: 'dark' as const,
   registrationOpen: true,
+  judgeScoringOpen: true,
   registrationDeadline: '2026-12-18',
   participationLimits: DEFAULT_PARTICIPATION_LIMITS,
   toastMessage: null,
@@ -1039,6 +1042,13 @@ export const useFestStore = create<FestState>()(
         set((state) => ({
           registrationOpen: !state.registrationOpen,
           toastMessage: !state.registrationOpen ? 'Registration window opened (Demo)' : 'Registration window closed (Demo)',
+        })),
+      toggleJudgeScoringOpen: () =>
+        set((state) => ({
+          judgeScoringOpen: !state.judgeScoringOpen,
+          toastMessage: !state.judgeScoringOpen
+            ? 'Judge grade & prize editing enabled'
+            : 'Judge grade & prize editing locked by Admin',
         })),
       updateParticipationLimits: (patch) =>
         set((state) => ({
@@ -1990,6 +2000,10 @@ export const useFestStore = create<FestState>()(
           })
         const clear = () => set({ pendingScores: get().pendingScores.filter((p) => p.id !== scoreId) })
         if (!findScore()) return { ok: false, message: 'That score is no longer on this device.' }
+        if (get().authenticatedRole === 'super_admin') {
+          clear()
+          return { ok: true }
+        }
         mark('Sending to the shared database...', 0)
         let last = { ok: false, message: 'The score has not reached the shared database yet.' }
         for (let attempt = 0; attempt <= SCORE_RETRY_DELAYS_MS.length; attempt += 1) {
@@ -2818,6 +2832,7 @@ export const useFestStore = create<FestState>()(
           currentJudgeId: state.currentJudgeId,
           dashboardTheme: state.dashboardTheme,
           registrationOpen: state.registrationOpen,
+          judgeScoringOpen: state.judgeScoringOpen,
           participationLimits: state.participationLimits,
           colleges: state.colleges,
           judges: state.judges,
@@ -2954,6 +2969,7 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     incidents: state.incidents,
     participationLimits: state.participationLimits,
     registrationOpen: state.registrationOpen,
+    judgeScoringOpen: state.judgeScoringOpen,
     mediaAccessCode: state.mediaAccessCode,
   }
 }
@@ -3278,6 +3294,9 @@ async function syncOnce(force: boolean): Promise<void> {
             ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0
               ? { judges: snapshot.judges as Judge[] }
               : {}),
+            ...(typeof snapshot.judgeScoringOpen === 'boolean'
+              ? { judgeScoringOpen: snapshot.judgeScoringOpen }
+              : {}),
           }))
         } finally {
           isHydratingFromRemote = false
@@ -3430,6 +3449,7 @@ async function syncOnce(force: boolean): Promise<void> {
           ...(Array.isArray(remote.incidents) ? { incidents: remote.incidents as IncidentReport[] } : {}),
           ...(remote.participationLimits ? { participationLimits: remote.participationLimits as ParticipationLimits } : {}),
           ...(typeof remote.registrationOpen === 'boolean' ? { registrationOpen: remote.registrationOpen } : {}),
+          ...(typeof remote.judgeScoringOpen === 'boolean' ? { judgeScoringOpen: remote.judgeScoringOpen } : {}),
         }
       })
     } finally {
@@ -3549,7 +3569,8 @@ useFestStore.subscribe((state, prevState) => {
     state.appeals !== prevState.appeals ||
     state.replacements !== prevState.replacements ||
     state.participationLimits !== prevState.participationLimits ||
-    state.registrationOpen !== prevState.registrationOpen
+    state.registrationOpen !== prevState.registrationOpen ||
+    state.judgeScoringOpen !== prevState.judgeScoringOpen
   if (!changed) return
   if (syncTimer) clearTimeout(syncTimer)
   syncTimer = setTimeout(async () => {

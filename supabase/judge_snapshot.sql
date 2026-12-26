@@ -58,6 +58,7 @@ begin
 
   return jsonb_build_object(
     'events', v_events,
+    'judgeScoringOpen', coalesce(v_data -> 'judgeScoringOpen', 'true'::jsonb),
     'updatedAt', v_data -> 'updatedAt',
     'clearedAt', to_jsonb(v_cleared),
     'judges', (

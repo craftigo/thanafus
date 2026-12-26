@@ -76,8 +76,9 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
 
     // Media team and participants never need a database account: the media code and a
     // chest number plus college code are checked here, before anything else runs.
-    // 4. Media team: the shared code the admin sets in Users & Roles.
-    if (mediaAccessCode && cleanInput.toLowerCase() === 'media' && cleanPass === mediaAccessCode) {
+    // 4. Media team: the shared code (default TMEDIA@1, or updated by admin in Users & Roles).
+    const expectedMediaCode = (mediaAccessCode || 'TMEDIA@1').trim()
+    if (cleanInput.toLowerCase() === 'media' && cleanPass === expectedMediaCode) {
       setLoginError(null)
       loginMediaSession('Media Team')
       showToast('Signed in as Media Team')

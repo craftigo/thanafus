@@ -27,6 +27,7 @@ export interface SyncableFestData {
   incidents?: unknown[]
   participationLimits?: unknown
   registrationOpen?: boolean
+  judgeScoringOpen?: boolean
   mediaAccessCode?: string
   updatedAt?: number
   clearedAt?: number

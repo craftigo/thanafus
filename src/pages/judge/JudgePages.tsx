@@ -24,6 +24,7 @@ const JudgeCommandCenter: React.FC = () => {
   // A score the shared database has not accepted yet: shown on the row, never dropped.
   const pendingScores = useFestStore((s) => s.pendingScores)
   const venues = useFestStore((s) => s.venues)
+  const judgeScoringOpen = useFestStore((s) => s.judgeScoringOpen)
   const saveScore = useFestStore((s) => s.saveScore)
   const showToast = useFestStore((s) => s.showToast)
 
@@ -71,6 +72,7 @@ const JudgeCommandCenter: React.FC = () => {
   )
   const entryIds = new Set(entries.map((e) => e.id))
   const isLocked =
+    !judgeScoringOpen ||
     event.resultsPublished ||
     (entries.length > 0 &&
       scores.some(
@@ -94,6 +96,10 @@ const JudgeCommandCenter: React.FC = () => {
   const hasJudgeName = currentJudgeName.trim().length > 0
 
   const handleSaveAll = () => {
+    if (!judgeScoringOpen) {
+      showToast('Judge mark editing is currently turned OFF by Admin')
+      return
+    }
     if (!hasJudgeName) {
       showToast('Please enter Judge Name before saving scores')
       return
@@ -294,21 +300,15 @@ const JudgeCommandCenter: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isLocked ? (
+            {!judgeScoringOpen ? (
+              <span className="px-4 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs font-bold inline-flex items-center gap-1.5">
+                Judge Mark Edit OFF by Admin (Read-only)
+              </span>
+            ) : isLocked ? (
               <span className="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" /> Published &amp; live! Read-only for judges.
               </span>
-            ) : (
-              <button
-                type="button"
-                disabled={entries.length === 0 || !hasJudgeName}
-                onClick={handleSaveAll}
-                title={!hasJudgeName ? 'Enter Judge Name to save scores' : undefined}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Save className="w-3.5 h-3.5" /> Save Official Scores
-              </button>
-            )}
+            ) : null}
           </div>
         </motion.div>
 
