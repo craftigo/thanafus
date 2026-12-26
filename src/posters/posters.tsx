@@ -47,6 +47,15 @@ const PROGRAMS: Program[] = [
     ],
   },
   {
+    code: 'TF-24',
+    name: 'Burda Alapanam',
+    entries: [
+      { place: 1, slug: 'tf-24-1', college: 'Darul Furqan Islamic Academy Kakkad', names: ['ZAINUL ABID T', 'Muhammed Shehroze Raoof', 'Muhammed Imran N', 'Muhammed Shezin PV', 'Muhammed Rayyan K'] },
+      { place: 2, slug: 'tf-24-2', college: 'Al Ihsan Hifz College Karuvanpoyl', names: ['MUHAMMAD FADHIL P', 'MUHAMMAD SHAYAN EK', 'MUHAMMAD MUFEED AK', 'MUHAMMAD SAHAL TS', 'MUHAMMAD ZAYAN P'] },
+      { place: 3, slug: 'tf-24-3', college: 'Thanveerul Islam Hifz College Villyapalli', names: ['Muhammed Zayan k', 'Muhammed Zayan pp', 'Muhammed Razin Ep', 'Muhammed Afnan Vt', 'Muhammed Muzammil'] },
+    ],
+  },
+  {
     code: 'TF-25',
     name: 'Quran Talent / Quiz',
     entries: [
