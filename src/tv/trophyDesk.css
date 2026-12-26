@@ -330,6 +330,16 @@
 .trophyState[data-state="done"]{background:#2FA36B;color:#FFFFFF;border-color:var(--outline)}
 .trophyState[data-state="started"]{background:var(--gold);color:var(--ink)}
 
+/* When the desk published this result: the newest sits at the top of the list. */
+.trophyPublished{
+  display:inline-block;
+  margin:0 0 .35rem;
+  font:800 .58rem/1 Nunito,"Baloo Chettan 2",Arial,sans-serif;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+  color:rgba(43,56,142,.66);
+}
+
 /* One thumb-sized tick per winner. */
 .trophyRowTick{
   display:grid;

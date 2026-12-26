@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './trophyDesk.css'
 import { festivalData, loadFestival, type Festival } from '@/festival/data'
@@ -23,9 +23,21 @@ import { tvPrograms, type TvProgram } from './winners'
 const POLL_MS = 15000
 const MAX_BACKOFF_MS = 120000
 const STORE_KEY = 'thanafus.trophy.handed.v2'
+/** The keys the desk used before it kept one tick per winner. Read once, then retired. */
+const LEGACY_KEYS = ['thanafus.trophy.handed.v1']
+/** Supabase table that holds the hand-outs, so a cleared phone cannot lose them. */
+const TABLE = 'trophy_handouts'
+const SEP = '\u0001'
 
-/** One tick per winner, because each place is handed out to its own student. */
-const winnerKey = (programKey: string, place: number): string => `${programKey}::${place}`
+/**
+ * One tick per winner: the program, the place and the student's name.
+ *
+ * The name is always part of the key so a place shared by two entries (a tie)
+ * still has a tick of its own, and so the same tick means the same student on
+ * every device.
+ */
+const tickKey = (programKey: string, place: number, name: string): string =>
+  `${programKey}${SEP}${place}${SEP}${name}`
 
 /*
  * The desk's sign-in. This is a door on the page, not a lock on the data: the
@@ -87,16 +99,152 @@ function writeHanded(handed: Record<string, boolean>): void {
   }
 }
 
-/** When each program's published rows last changed, as minutes of the day. */
-function publishTimes(data: Festival): Map<string, number> {
-  const times = new Map<string, number>()
+/** Everything this browser recorded under the keys earlier versions of the desk used. */
+function readLegacyHanded(): Record<string, boolean> {
+  const out: Record<string, boolean> = {}
+  LEGACY_KEYS.forEach((key) => {
+    try {
+      const raw = localStorage.getItem(key)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as unknown
+      if (!parsed || typeof parsed !== 'object') return
+      Object.entries(parsed as Record<string, unknown>).forEach(([name, value]) => {
+        if (value === true) out[name] = true
+      })
+    } catch {
+      // An unreadable legacy record is simply skipped.
+    }
+  })
+  return out
+}
+
+/**
+ * Rewrite whatever an older desk stored into one tick per winner.
+ *
+ * The first desk ticked a whole program (key = program). The second ticked a
+ * place (key = program::place). Both are still on the device that made them, so
+ * they are read back and spread over the winners they cover instead of being
+ * thrown away.
+ */
+function expandLegacy(handed: Record<string, boolean>, programs: TvProgram[]): Record<string, boolean> {
+  const next: Record<string, boolean> = {}
+  const covered = new Set<string>()
+  Object.keys(handed).forEach((key) => {
+    if (key.includes(SEP)) {
+      next[key] = true
+      return
+    }
+    const program = programs.find((item) => item.key === key)
+    if (program) {
+      program.winners.forEach((winner) => {
+        next[tickKey(program.key, winner.place, winner.name)] = true
+        covered.add(program.key)
+      })
+      return
+    }
+    const cut = key.lastIndexOf('::')
+    if (cut > 0) {
+      const programKey = key.slice(0, cut)
+      const place = Number(key.slice(cut + 2))
+      const owner = programs.find((item) => item.key === programKey)
+      const winners = owner ? owner.winners.filter((winner) => winner.place === place) : []
+      if (winners.length) {
+        winners.forEach((winner) => {
+          next[tickKey(owner!.key, winner.place, winner.name)] = true
+          covered.add(owner!.key)
+        })
+        return
+      }
+    }
+    next[key] = true
+  })
+  if (covered.size) writeHanded(next)
+  return next
+}
+
+/** The hand-outs the desk has saved on the server, keyed the same way. */
+async function fetchRemoteHanded(): Promise<Record<string, boolean> | null> {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.from(TABLE).select('program_key, place, winner_name')
+    if (error || !Array.isArray(data)) return null
+    const out: Record<string, boolean> = {}
+    data.forEach((row) => {
+      const record = row as { program_key?: string; place?: number; winner_name?: string }
+      if (!record.program_key || !Number.isFinite(record.place)) return
+      out[tickKey(record.program_key, Number(record.place), record.winner_name ?? '')] = true
+    })
+    return out
+  } catch {
+    return null
+  }
+}
+
+/** Save one hand-out on the server. The desk never waits for this to paint. */
+async function saveRemoteHanded(
+  program: TvProgram,
+  winner: TvProgram['winners'][number],
+  handed: boolean,
+): Promise<void> {
+  if (!supabase) return
+  try {
+    if (handed) {
+      await supabase.from(TABLE).upsert(
+        [
+          {
+            program_key: program.key,
+            place: winner.place,
+            winner_name: winner.name ?? '',
+            college: winner.college ?? '',
+            handed_at: new Date().toISOString(),
+          },
+        ],
+        { onConflict: 'program_key,place,winner_name' },
+      )
+    } else {
+      await supabase
+        .from(TABLE)
+        .delete()
+        .match({ program_key: program.key, place: winner.place, winner_name: winner.name ?? '' })
+    }
+  } catch {
+    // Offline at the pavilion: the tick is already safe on this device and goes
+    // up with the next successful save.
+  }
+}
+
+/**
+ * Minutes past midnight for a stored clock time.
+ *
+ * The desk's rows carry a 12-hour clock ("5:47:56 PM") next to the 24-hour one
+ * ("15:43:24"), so the meridian has to be read: without it an afternoon result
+ * counts as a morning one and the program the desk has just published sorts
+ * below everything published before noon instead of to the top.
+ */
+export function publishMinutes(raw?: string | null): number {
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp])?\.?\s*([Mm])?/.exec((raw ?? '').trim())
+  if (!match) return -1
+  let hours = Number(match[1])
+  const minutes = Number(match[2])
+  const meridian = (match[4] ?? '').toLowerCase()
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return -1
+  if (meridian === 'p' && hours < 12) hours += 12
+  if (meridian === 'a' && hours === 12) hours = 0
+  if (hours > 23 || minutes > 59) return -1
+  return hours * 60 + minutes
+}
+
+/** When each program's published rows last changed, and the clock time as stored. */
+function publishTimes(data: Festival): Map<string, { minutes: number; label: string }> {
+  const times = new Map<string, { minutes: number; label: string }>()
   data.scores.forEach((score) => {
     const college = data.colleges.find((item) => item.id === score.collegeId)
     const gateway = score.gateway || college?.district || ''
     const key = `${score.eventId}::${gateway}`
-    const match = /^(\d{1,2}):(\d{2})/.exec(score.updatedAt ?? '')
-    const minutes = match ? Number(match[1]) * 60 + Number(match[2]) : -1
-    if (minutes > (times.get(key) ?? -1)) times.set(key, minutes)
+    const minutes = publishMinutes(score.updatedAt)
+    if (minutes > (times.get(key)?.minutes ?? -1)) {
+      times.set(key, { minutes, label: (score.updatedAt ?? '').trim() })
+    }
   })
   return times
 }
@@ -179,6 +327,8 @@ function TrophyDesk() {
   const [handed, setHanded] = useState<Record<string, boolean>>(() => readHanded())
   const [pendingOnly, setPendingOnly] = useState(false)
   const [signedIn, setSignedIn] = useState(() => isSignedIn())
+  const [serverSaved, setServerSaved] = useState<boolean | null>(null)
+  const merged = useRef(false)
 
   useEffect(() => {
     let live = true
@@ -221,9 +371,22 @@ function TrophyDesk() {
     }
 
     void tick()
+
+    // A phone that has been in a pocket comes back to a suspended timer. Read
+    // again as soon as the desk is looked at, instead of waiting out the beat.
+    const wake = () => {
+      if (document.visibilityState !== 'visible') return
+      window.clearTimeout(timer)
+      void tick()
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('focus', wake)
+
     return () => {
       live = false
       window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('focus', wake)
     }
   }, [])
 
@@ -235,17 +398,51 @@ function TrophyDesk() {
   const programs = useMemo(() => {
     if (!data) return [] as TvProgram[]
     const times = publishTimes(data)
-    return [...tvPrograms(data, null)].sort((a, b) => {
-      const at = times.get(a.key) ?? -1
-      const bt = times.get(b.key) ?? -1
-      if (at !== bt) return bt - at
-      return b.code.localeCompare(a.code, undefined, { numeric: true })
-    })
+    return [...tvPrograms(data, null)]
+      .map((program) => ({ ...program, published: times.get(program.key)?.label ?? '' }))
+      .sort((a, b) => {
+        const at = times.get(a.key)?.minutes ?? -1
+        const bt = times.get(b.key)?.minutes ?? -1
+        if (at !== bt) return bt - at
+        return b.code.localeCompare(a.code, undefined, { numeric: true })
+      })
   }, [data])
+
+  /*
+   * Bring back what this browser already ticked, then add what the server holds.
+   * Anything only this device knows is pushed up, so a phone that was offline all
+   * morning does not leave its hand-outs behind. Runs once, when the first
+   * snapshot lands.
+   */
+  useEffect(() => {
+    if (!data || merged.current) return
+    merged.current = true
+    let cancelled = false
+    const run = async () => {
+      const local = expandLegacy({ ...readHanded(), ...readLegacyHanded() }, programs)
+      const remote = await fetchRemoteHanded()
+      if (cancelled) return
+      setServerSaved(remote !== null)
+      const next: Record<string, boolean> = { ...local }
+      if (remote) Object.keys(remote).forEach((key) => { next[key] = true })
+      setHanded(next)
+      writeHanded(next)
+      if (remote) {
+        programs.forEach((program) => {
+          program.winners.forEach((winner) => {
+            const key = tickKey(program.key, winner.place, winner.name)
+            if (next[key] && !remote[key]) void saveRemoteHanded(program, winner, true)
+          })
+        })
+      }
+    }
+    void run()
+    return () => { cancelled = true }
+  }, [data, programs])
 
   const winnersOf = (program: TvProgram) => program.winners.length
   const handedIn = (program: TvProgram) =>
-    program.winners.filter((winner) => handed[winnerKey(program.key, winner.place)]).length
+    program.winners.filter((winner) => handed[tickKey(program.key, winner.place, winner.name)]).length
 
   const totalWinners = programs.reduce((sum, program) => sum + winnersOf(program), 0)
   const handedCount = programs.reduce((sum, program) => sum + handedIn(program), 0)
@@ -253,14 +450,17 @@ function TrophyDesk() {
   const donePrograms = programs.filter((program) => handedIn(program) === winnersOf(program)).length
   const shown = pendingOnly ? programs.filter((program) => handedIn(program) < winnersOf(program)) : programs
 
-  const toggle = (key: string) => {
+  const toggle = (program: TvProgram, winner: TvProgram['winners'][number]) => {
+    const key = tickKey(program.key, winner.place, winner.name)
+    const nowHanded = !handed[key]
     setHanded((current) => {
       const next = { ...current }
-      if (next[key]) delete next[key]
-      else next[key] = true
+      if (nowHanded) next[key] = true
+      else delete next[key]
       writeHanded(next)
       return next
     })
+    void saveRemoteHanded(program, winner, nowHanded)
   }
 
   if (!signedIn) return <SignIn onSignedIn={() => setSignedIn(true)} />
@@ -330,6 +530,7 @@ function TrophyDesk() {
           {shown.map((program) => {
             const done = handedIn(program)
             const total = winnersOf(program)
+            const published = (program as TvProgram & { published?: string }).published ?? ''
             const complete = total > 0 && done === total
             const started = done > 0 && !complete
             return (
@@ -345,10 +546,11 @@ function TrophyDesk() {
                     {complete ? 'Done' : started ? `${done} of ${total} handed` : 'Pending'}
                   </span>
                 </div>
+                {published ? <span className="trophyPublished">Published {published}</span> : null}
                 <h2 className="trophyProgram">{program.title}</h2>
                 <div className="trophyWinners">
                   {program.winners.map((winner) => {
-                    const key = winnerKey(program.key, winner.place)
+                    const key = tickKey(program.key, winner.place, winner.name)
                     const isHanded = Boolean(handed[key])
                     return (
                       <div
@@ -367,7 +569,7 @@ function TrophyDesk() {
                           className="trophyRowTick"
                           aria-pressed={isHanded}
                           aria-label={`${isHanded ? 'Handed' : 'Not handed'}: ${winner.name || placeLabel(winner.place)}`}
-                          onClick={() => toggle(key)}
+                          onClick={() => toggle(program, winner)}
                         >
                           {isHanded ? '✓' : '☐'}
                         </button>
@@ -390,7 +592,10 @@ function TrophyDesk() {
 
       <footer className="trophyFoot">
         <span>{pendingOnly ? 'Pending only' : 'All published programs'}</span>
-        <span>{updatedAt ? `Updated ${clockText(updatedAt)}` : 'Waiting for the first sync'}</span>
+        <span>
+          {serverSaved === false ? 'Ticks saved on this device only' : 'Ticks saved for every device'}
+          {updatedAt ? ` · Updated ${clockText(updatedAt)}` : ' · Waiting for the first sync'}
+        </span>
       </footer>
     </div>
   )
