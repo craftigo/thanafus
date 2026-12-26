@@ -37,6 +37,7 @@ import {
   X,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import { useCoordinatorSession } from '@/store/coordinatorSession'
 import type { DemoRole } from '@/types'
 import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
@@ -107,6 +108,9 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
     { label: 'Check-In', to: '/coordinator/checkin', icon: QrCode, section: 'Ground Ops' },
     { label: 'Stages', to: '/coordinator/stages', icon: Calendar, section: 'Ground Ops' },
   ],
+  code_coordinator: [
+    { label: 'Code Letters', to: '/letters', icon: QrCode, section: 'Gateway desk' },
+  ],
   participant: [
     { label: 'My Card', to: '/participant', icon: UserCheck, section: 'Portal' },
     { label: 'Schedule', to: '/participant/schedule', icon: Calendar, section: 'Portal' },
@@ -120,6 +124,7 @@ const ROLE_LABELS: Record<DemoRole, { title: string; home: string }> = {
   judge: { title: 'Judge', home: '/judge' },
   media_team: { title: 'Media Team', home: '/media' },
   coordinator: { title: 'Coordinator', home: '/coordinator' },
+  code_coordinator: { title: 'Code Letters', home: '/letters' },
   participant: { title: 'Participant', home: '/participant' },
 }
 
@@ -147,6 +152,9 @@ const MOBILE_BOTTOM_TABS: Record<DemoRole, NavItem[]> = {
     { label: 'Winners', to: '/media/winners', icon: Award },
     { label: 'Gallery', to: '/media/gallery', icon: Camera },
     { label: 'News', to: '/media/news', icon: FileText },
+  ],
+  code_coordinator: [
+    { label: 'Letters', to: '/letters', icon: QrCode },
   ],
   coordinator: [
     { label: 'Home', to: '/coordinator', icon: LayoutDashboard },
@@ -179,6 +187,11 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const setDashboardTheme = useFestStore((s) => s.setDashboardTheme)
   const setRole = useFestStore((s) => s.setRole)
   const authenticatedRole = useFestStore((s) => s.authenticatedRole)
+  const coordinatorSession = useCoordinatorSession((s) => s.session)
+  const coordinatorSignOut = useCoordinatorSession((s) => s.signOut)
+  // A code-letter coordinator is signed in without the fest store: their session lives
+  // in its own small store and every other panel refuses them.
+  const signedInRole: DemoRole | null = authenticatedRole ?? (coordinatorSession ? 'code_coordinator' : null)
   const lockedCollegeSession = useFestStore((s) => s.lockedCollegeSession)
   const lockedParticipantId = useFestStore((s) => s.lockedParticipantId)
   const logoutSession = useFestStore((s) => s.logoutSession)
@@ -200,7 +213,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const currentNav = navItems.find((item) => item.to === pathname)
 
   useEffect(() => {
-    if (!authenticatedRole) {
+    if (!signedInRole) {
       navigate('/login', { replace: true })
       return
     }
@@ -212,12 +225,12 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
       navigate('/participant', { replace: true })
       return
     }
-    if (authenticatedRole !== 'super_admin' && role !== authenticatedRole) {
-      navigate(ROLE_LABELS[authenticatedRole].home, { replace: true })
+    if (signedInRole !== 'super_admin' && role !== signedInRole) {
+      navigate(ROLE_LABELS[signedInRole].home, { replace: true })
       return
     }
-    setRole(role)
-  }, [role, setRole, authenticatedRole, lockedCollegeSession, lockedParticipantId, navigate])
+    if (!coordinatorSession) setRole(role)
+  }, [role, setRole, signedInRole, coordinatorSession, lockedCollegeSession, lockedParticipantId, navigate])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -237,7 +250,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
   const filteredCmd = navItems.filter((n) => n.label.toLowerCase().includes(cmdQuery.toLowerCase()))
 
   // Keep the workspace hidden until the role redirect above is resolved.
-  if (!authenticatedRole || (authenticatedRole !== 'super_admin' && authenticatedRole !== role) ||
+  if (!signedInRole || (signedInRole !== 'super_admin' && signedInRole !== role) ||
     (lockedCollegeSession && role !== 'college_leader') || (lockedParticipantId && role !== 'participant')) return null
 
   return (
@@ -360,6 +373,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
               type="button"
               onClick={() => {
                 logoutSession()
+                coordinatorSignOut()
                 navigate('/login')
               }}
               className={cn(
@@ -465,6 +479,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
                 type="button"
                 onClick={() => {
                   logoutSession()
+                  coordinatorSignOut()
                   navigate('/login')
                 }}
                 className="rounded-full border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-500 cursor-pointer transition"
@@ -637,6 +652,7 @@ export const DashboardLayout: React.FC<{ role: DemoRole }> = ({ role }) => {
                 onClick={() => {
                   setMobileMenu(false)
                   logoutSession()
+                  coordinatorSignOut()
                   navigate('/login')
                 }}
                 className="mt-2 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
