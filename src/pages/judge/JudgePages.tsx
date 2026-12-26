@@ -94,6 +94,7 @@ const JudgeCommandCenter: React.FC = () => {
   const currentJudgeName = judgeNameByEvent[event.id] ?? ''
   const currentJudgePhone = judgePhoneByEvent[event.id] ?? ''
   const hasJudgeName = currentJudgeName.trim().length > 0
+  const canSaveScores = entries.length > 0 && hasJudgeName
 
   const handleSaveAll = () => {
     if (!judgeScoringOpen) {
@@ -109,6 +110,8 @@ const JudgeCommandCenter: React.FC = () => {
       const grade = gradeDraft[entry.id] ?? ((existing?.grade as GradeVal) || '')
       const posStr = posDraft[entry.id] ?? (existing?.position ? (String(existing.position) as '1' | '2' | '3') : '')
       const pts = calcPoints(grade, posStr)
+      // Never create empty 0-point score rows for students with no grade or position.
+      if (!existing && !grade && !posStr && pts === 0) return
       const judgeMeta =
         currentJudgeName.trim() || currentJudgePhone.trim()
           ? `[Judge: ${currentJudgeName.trim() || 'N/A'}${currentJudgePhone.trim() ? ` | ${currentJudgePhone.trim()}` : ''}]`
@@ -240,16 +243,33 @@ const JudgeCommandCenter: React.FC = () => {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold text-white truncate">{ev.title}</span>
-                  <span
-                    className={cn(
-                      'px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0',
-                      ev.resultsPublished
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-[#F5A623]/15 text-[#F5A623] border border-[#F5A623]/30'
-                    )}
-                  >
-                    {ev.resultsPublished ? 'Published' : ev.status}
-                  </span>
+                  {(() => {
+                    const evEntries = registrations.filter(
+                      (r) =>
+                        r.eventId === ev.id &&
+                        r.status !== 'rejected' &&
+                        (gatewayFilter === 'all' || resolveRegGateway(r) === gatewayFilter)
+                    )
+                    const hasScores = evEntries.some((entry) => {
+                      const s = scores.find((sc) => sc.eventId === ev.id && sc.registrationId === entry.id)
+                      return Boolean(s && (Boolean(s.grade) || Boolean(s.position) || (s.pointsAwarded ?? 0) > 0))
+                    })
+                    const displayStatus = ev.resultsPublished ? 'Published' : hasScores ? 'pending_results' : 'upcoming'
+                    return (
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0',
+                          ev.resultsPublished
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                            : hasScores
+                              ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                              : 'bg-[#F5A623]/15 text-[#F5A623] border border-[#F5A623]/30'
+                        )}
+                      >
+                        {displayStatus}
+                      </span>
+                    )
+                  })()}
                 </div>
                 <div className="text-[10px] text-slate-400 mt-1">
                   {ev.code} • {ev.ageCategories.join(', ')} • {ev.stageType === 'stage' ? 'Stage' : 'Off-Stage'} •{' '}
@@ -284,14 +304,27 @@ const JudgeCommandCenter: React.FC = () => {
               <span className="px-2.5 py-0.5 rounded-full bg-[#F5A623]/20 text-[#F5A623] text-[10px] font-extrabold">
                 {entries.length} Entries
               </span>
-              <span
-                className={cn(
-                  'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase',
-                  event.resultsPublished ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'
-                )}
-              >
-                {event.resultsPublished ? 'Published' : event.status}
-              </span>
+              {(() => {
+                const hasEventScores = entries.some((entry) => {
+                  const s = scores.find((sc) => sc.eventId === event.id && sc.registrationId === entry.id)
+                  return Boolean(s && (Boolean(s.grade) || Boolean(s.position) || (s.pointsAwarded ?? 0) > 0))
+                })
+                const headerStatus = event.resultsPublished ? 'Published' : hasEventScores ? 'pending_results' : 'upcoming'
+                return (
+                  <span
+                    className={cn(
+                      'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase',
+                      event.resultsPublished
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : hasEventScores
+                          ? 'bg-sky-500/15 text-sky-300'
+                          : 'bg-white/10 text-slate-300'
+                    )}
+                  >
+                    {headerStatus}
+                  </span>
+                )
+              })()}
             </div>
             <p className="text-xs text-slate-400">
               Code: {event.code} | Category Level: {event.ageCategories.join(', ')} | Venue:{' '}
@@ -542,10 +575,16 @@ const JudgeCommandCenter: React.FC = () => {
               type="button"
               disabled={entries.length === 0}
               onClick={() => {
-                setGradeDraft({})
-                setPosDraft({})
+                const clearedGrades: Record<string, GradeVal> = {}
+                const clearedPos: Record<string, '' | '1' | '2' | '3'> = {}
+                entries.forEach((e) => {
+                  clearedGrades[e.id] = ''
+                  clearedPos[e.id] = ''
+                })
+                setGradeDraft(clearedGrades)
+                setPosDraft(clearedPos)
                 setFeedback('')
-                showToast('Draft scores reset')
+                showToast('All scores cleared in draft — click Save Official Scores to apply')
               }}
               className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
             >
@@ -553,7 +592,7 @@ const JudgeCommandCenter: React.FC = () => {
             </button>
             <button
               type="button"
-              disabled={entries.length === 0 || !hasJudgeName}
+              disabled={!canSaveScores}
               onClick={handleSaveAll}
               title={!hasJudgeName ? 'Enter Judge Name to save scores' : undefined}
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1E2A78] to-[#1D9FD8] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
