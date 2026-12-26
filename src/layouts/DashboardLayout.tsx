@@ -107,6 +107,7 @@ const ROLE_NAV: Record<DemoRole, NavItem[]> = {
     { label: 'Tasks', to: '/coordinator/tasks', icon: CheckSquare, section: 'Ground Ops' },
     { label: 'Check-In', to: '/coordinator/checkin', icon: QrCode, section: 'Ground Ops' },
     { label: 'Stages', to: '/coordinator/stages', icon: Calendar, section: 'Ground Ops' },
+    { label: 'Code Letters', to: '/coordinator/code-letters', icon: QrCode, section: 'Ground Ops' },
   ],
   code_coordinator: [
     { label: 'Code Letters', to: '/letters', icon: QrCode, section: 'Gateway desk' },

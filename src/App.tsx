@@ -165,6 +165,7 @@ export function App() {
             <Route path="tasks" element={<CoordinatorKanbanPage />} />
             <Route path="checkin" element={<CoordinatorCheckInPage />} />
             <Route path="stages" element={<CoordinatorStagesPage />} />
+            <Route path="code-letters" element={<CodeLetterDeskPage mode="staff" />} />
           </Route>
 
           {/* Participant Panel */}

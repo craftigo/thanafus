@@ -265,7 +265,7 @@ function FestivalLogin({ reset, visitors }: {reset: boolean, visitors: ReturnTyp
     ['Participant','open-book','#83e1bf','Chest number','College code'],
     ['College leader','college','#ffd463','College code','Password'],
     ['Judge','trophy','#c9b6ff','Registered email','Password'],
-    ['Code letters','verify','#9fe6c7','Coordinator email','Password'],
+    ['Code letters','verify','#9fe6c7','Username','Password'],
     ['Media team','radio','#ffb9cc','Username','Team code'],
     ['Admin','verify','#ffac8b','Username','Password']
   ]
