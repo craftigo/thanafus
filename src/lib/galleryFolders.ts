@@ -4,19 +4,31 @@ export const gateways = [
   { id: 'gateway-3', name: 'Alakkode', label: 'Gateway 3' },
 ] as const
 
-export const albums = [
-  ...gateways,
-  { id: 'pre-finale', name: 'Pre-Finale', label: 'Pre-Finale' },
-  { id: 'finale', name: 'Finale', label: 'Finale' },
+const finals = [
+  { id: 'hifz-finale', name: 'Hifz Finale', label: 'Hifz Finale' },
+  { id: 'dawa-finale', name: 'Da’wa Finale', label: 'Da’wa Finale' },
 ] as const
 
-export type AlbumId = typeof albums[number]['id']
+// Public shelves and media destinations use the same five writable albums.
+export const galleryGroups = [
+  { id: 'pre-finale', name: 'Pre-Finale', albums: gateways },
+  { id: 'finale', name: 'Finale', albums: finals },
+] as const
+
+export const albums = [...gateways, ...finals] as const
+export type Album = typeof albums[number]
+export type AlbumId = Album['id']
 export const albumById = (id: string) => albums.find(a => a.id === id)
+export const galleryGroupById = (id: string) =>
+  galleryGroups.find(group => group.id === (id === 'gateways' ? 'pre-finale' : id))
+export const groupForAlbum = (id: AlbumId) =>
+  galleryGroups.find(group => group.albums.some(album => album.id === id))!
+
 export function photoPaths(album: AlbumId, id: string) {
   if (!albumById(album) || !/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid gallery photo')
   return { full: album + '/full/' + id + '.jpg', thumb: album + '/thumb/' + id + '.jpg' }
 }
-export const albumName = (album: typeof albums[number]) =>
+export const albumName = (album: Album) =>
   album.name === album.label ? album.name : album.label + ' · ' + album.name
 
 export function photoSize(width: number, height: number, limit: number) {

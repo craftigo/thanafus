@@ -80,7 +80,7 @@ drop policy if exists "Festival gallery publish" on storage.objects;
 create policy "Festival gallery publish" on storage.objects for insert to authenticated
   with check (
     bucket_id = 'festival-gallery'
-    and name ~ '^(gateway-[123]|pre-finale|finale)/(full|thumb)/[a-f0-9-]{36}\.jpg$'
+    and name ~ '^(gateway-[123]|hifz-finale|dawa-finale)/(full|thumb)/[a-f0-9-]{36}\.jpg$'
     and (select public.gallery_can_publish())
   );
 drop policy if exists "Festival gallery remove" on storage.objects;

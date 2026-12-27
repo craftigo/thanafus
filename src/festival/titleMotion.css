@@ -1,0 +1,138 @@
+/* The title keeps its original dimensions throughout the entrance and the loop. */
+#gateways .eyebrow { animation:none; white-space:nowrap }
+#heading .themePart, #heading .themeLight { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  .festName > span, .festYear {
+    display:inline-block;
+    transform-origin:50% 95%;
+    animation:festTypeIn .62s cubic-bezier(.2,.8,.22,1.2) var(--cue,0s) backwards;
+  }
+  .festName > :nth-child(2) { --cue:.09s; --sweep:.26s }
+  .festName > :nth-child(3) { --cue:.20s; --sweep:.85s }
+  .festYear { --cue:.4s; --sweep:1.33s }
+  @supports (background-clip:text) {
+    .festName > span, .festYear {
+      background:linear-gradient(105deg,var(--navy) 35%,var(--sky) 44%,#d85a23 50%,var(--sky) 56%,var(--navy) 65%) 100% 0/320% 100% no-repeat;
+      background-clip:text;
+      color:transparent;
+      animation:festTypeIn .62s cubic-bezier(.2,.8,.22,1.2) var(--cue,0s) backwards,
+        festTypeLight 6.8s ease-in-out calc(1.7s + var(--sweep,0s)) infinite;
+    }
+    @media (forced-colors:active) {
+      .festName > span, .festYear { color:CanvasText; background:none }
+    }
+  }
+  #gateways .eyebrow i {
+    position:relative;
+    animation:festGemIn .58s .28s backwards,festGem 6.8s 2.77s ease-in-out infinite;
+  }
+  #gateways .eyebrow i::before, #gateways .eyebrow i::after {
+    position:absolute;
+    content:"";
+    inset:24%;
+    background:var(--gold);
+    opacity:0;
+    animation:festSplit 6.8s 2.77s ease-out infinite;
+  }
+  #gateways .eyebrow i::after { --side:-1; background:var(--sky) }
+  @supports (clip-path:polygon(0 0,100% 0,0 100%)) {
+    /* All four pieces reuse the same preloaded image. Clip only through
+       the gaps in its 1696 × 725 artwork, including the loop below the U. */
+    #heading .themeMark {
+      clip-path:polygon(var(--emblem-width) 0,100% 0,100% 40.8%,68.7% 40.8%,68.7% 65%,var(--emblem-width) 65%);
+      transform-origin:60% 44%;
+      animation:unlimitedIn .85s .13s cubic-bezier(.18,.77,.19,1.1) backwards;
+    }
+    #heading .themePart, #heading .themeLight {
+      position:absolute;
+      display:block;
+      inset:0;
+      width:100%;
+      height:100%;
+      pointer-events:none;
+    }
+    #heading .themeData {
+      clip-path:inset(40.8% 0 33% 68.7%);
+      transform-origin:84% 54%;
+      animation:dataIn .65s .43s cubic-bezier(.18,.8,.23,1.25) backwards,
+        signalBeat 6.8s 4.46s ease-in-out infinite;
+    }
+    #heading .themeOne {
+      clip-path:inset(65% 43.3% 0 var(--emblem-width));
+      transform-origin:47% 81%;
+      animation:oneIn .57s .6s cubic-bezier(.2,.73,.23,1.31) backwards,
+        signalBeat 6.8s 4.82s ease-in-out infinite;
+    }
+    #heading .themeSupport {
+      clip-path:inset(67% 0 0 56.7%);
+      transform-origin:58% 80%;
+      animation:supportIn .63s .75s cubic-bezier(.23,.74,.2,1) backwards,
+        signalBeat 6.8s 5.02s ease-in-out infinite;
+    }
+    #heading .themeLight { animation:none; overflow:visible }
+    .loopLight {
+      stroke:#fff6be;
+      stroke-width:15;
+      stroke-linecap:round;
+      stroke-dasharray:.08 1.2;
+      opacity:0;
+      animation:followLoop 6.8s 3.28s ease-in-out infinite;
+    }
+    .lightBurst path {
+      transform-box:fill-box;
+      transform-origin:center;
+      opacity:0;
+      animation:signalStar 6.8s 4.33s ease-out infinite;
+    }
+    .lightBurst:last-child path { animation-delay:4.76s }
+  }
+}
+@keyframes festTypeIn {
+  from { opacity:0; transform:perspective(9em) translateY(.45em) rotateX(-78deg) }
+  to { opacity:1; transform:perspective(9em) translateY(0) rotateX(0deg) }
+}
+@keyframes festTypeLight {
+  0% { background-position:100% 0 }
+  13%,100% { background-position:0% 0 }
+}
+@keyframes festGemIn {
+  from { opacity:0; transform:rotate(-180deg) scale(.05) }
+  66% { transform:rotate(8deg) scale(1.4) }
+}
+@keyframes festGem {
+  0% { transform:rotate(0) }
+  5% { transform:rotate(90deg) scale(1.26); background:var(--gold) }
+  11%,100% { transform:rotate(180deg) }
+}
+@keyframes festSplit {
+  0%,4% { opacity:0; transform:scale(.1) }
+  6% { opacity:1 }
+  14%,100% { opacity:0; transform:translate(calc(var(--side,1) * 1.15em),calc(var(--side,1) * 1.15em)) scale(.55) }
+}
+@keyframes unlimitedIn {
+  from { transform:translate(-3%,4%) rotate(-4deg) scale(.91); opacity:0 }
+}
+@keyframes dataIn {
+  from { transform:translateX(8%) scale(.8); opacity:0 }
+}
+@keyframes oneIn {
+  from { transform:translateY(5%) rotate(-12deg) scale(.6); opacity:0 }
+}
+@keyframes supportIn {
+  from { transform:translateX(-3%); opacity:0; clip-path:inset(67% 43.3% 0 56.7%) }
+}
+@keyframes followLoop {
+  0% { stroke-dashoffset:.085; opacity:0 }
+  2%,15% { opacity:1 }
+  19%,100% { stroke-dashoffset:-1; opacity:0 }
+}
+@keyframes signalStar {
+  0% { opacity:0; transform:scale(.1) rotate(-35deg) }
+  4% { opacity:1; transform:scale(1.23) rotate(0deg) }
+  10%,100% { opacity:0; transform:scale(.05) rotate(65deg) }
+}
+@keyframes signalBeat {
+  0%,10%,100% { scale:1 }
+  4% { scale:1.047 }
+  7% { scale:.991 }
+}

@@ -1,0 +1,103 @@
+.folderPrint .folderScene {
+  display:block;
+  width:93%;
+  height:100%;
+  position:absolute;
+  inset:0;
+  margin:auto;
+  pointer-events:none;
+}
+.folderPrint .prizeSpark, .folderPrint .awardLift,
+.folderPrint .voiceLevel, .folderPrint .prizeShine {
+  transform-box:fill-box;
+  transform-origin:center;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .snapPrint { animation:fanPrints 5.4s cubic-bezier(.4,0,.2,1) var(--print-delay) infinite }
+  .snapButton { animation:pressShutter 5.4s ease-in-out infinite }
+  .snapIris { animation:focusLens 5.4s ease-in-out infinite }
+  .snapFlash { animation:snapLight 5.4s ease-in-out infinite }
+  .snapSpark { animation:lensSpark 2.7s ease-in-out infinite }
+  .snapSpark:last-child { animation-delay:-1.35s }
+  .awardLift { animation:liftCup 4.8s ease-in-out infinite }
+  .prizeShine { animation:polishStar 4.8s ease-in-out infinite }
+  .prizeSpark { animation:prizeShower 4s ease-in-out var(--spark-delay) infinite }
+  .hifzLamp { animation:lanternSwing 4.4s ease-in-out infinite; transform-origin:0 6px }
+  .lampGlass { animation:lampLight 2.5s ease-in-out infinite alternate }
+  .turnLeaf { transform-origin:200px 170px; animation:turnLeaf 5.3s ease-in-out infinite }
+  .micSwing { transform-origin:200px 118px; animation:speak 4.8s ease-in-out infinite }
+  .voiceLevel { animation:voiceLevel 1.24s ease-in-out calc(-.39s * var(--tone)) infinite }
+  .soundRipple { animation:sendSound 2.1s ease-in-out infinite }
+  .soundRipple:nth-child(2) { animation-delay:.21s }
+  .soundRipple:nth-child(3) { animation-delay:.42s }
+}
+.snapCoast { --print-x:134px; --print-y:163px; --print-turn:-21deg; --print-delay:.12s }
+.snapSail { --print-x:266px; --print-y:163px; --print-turn:21deg; --print-delay:.25s }
+.snapCampus { --print-x:200px; --print-y:154px; --print-turn:0deg; --print-delay:0s }
+.snapPrint {
+  transform:translate(var(--print-x),var(--print-y)) rotate(var(--print-turn));
+}
+.snapFlash, .snapIris, .snapSpark { transform-box:fill-box; transform-origin:center }
+@keyframes fanPrints {
+  0%,74%,100% { transform:translate(var(--print-x),var(--print-y)) rotate(var(--print-turn)) }
+  82%,86% { transform:translate(200px,214px) rotate(0deg) scale(.83) }
+  96% { transform:translate(var(--print-x),calc(var(--print-y) - 6px)) rotate(var(--print-turn)) }
+}
+@keyframes pressShutter {
+  0%,78%,87%,100% { transform:translateY(0) }
+  82%,84% { transform:translateY(8px) }
+}
+@keyframes focusLens {
+  0%,76%,94%,100% { transform:scale(1) }
+  82% { transform:scale(.35) }
+  88% { transform:scale(1.27) }
+}
+@keyframes snapLight {
+  0%,82%,96%,100% { opacity:0; transform:scale(.1) rotate(-22deg) }
+  86% { opacity:1; transform:scale(1) rotate(0) }
+  90% { opacity:0; transform:scale(1.22) rotate(16deg) }
+}
+@keyframes lensSpark {
+  0%,100% { transform:scale(.65) }
+  50% { transform:scale(1) rotate(18deg) }
+}
+@keyframes liftCup {
+  0%,46%,100% { transform:translateY(0) }
+  22% { transform:translateY(-14px) rotate(-3deg) }
+  34% { transform:translateY(-6px) rotate(2deg) }
+}
+@keyframes polishStar {
+  0%,8% { transform:rotate(0deg) scale(1) }
+  22% { transform:rotate(90deg) scale(1.22) }
+  44%,100% { transform:rotate(180deg) scale(1) }
+}
+@keyframes prizeShower {
+  0%,100% { transform:translateY(-7px) rotate(-10deg) scale(.72) }
+  50% { transform:translateY(7px) rotate(85deg) scale(1) }
+}
+@keyframes lanternSwing {
+  0%,100% { transform:rotate(-7deg) }
+  50% { transform:rotate(7deg) }
+}
+@keyframes lampLight { to { fill:#fff } }
+@keyframes turnLeaf {
+  0%,22% { transform:scaleX(1) skewY(0);opacity:1 }
+  40% { transform:scaleX(.36) skewY(-23deg) }
+  55% { transform:scaleX(-.43) skewY(-19deg) }
+  73%,82% { transform:scaleX(-1) skewY(0);opacity:1 }
+  89%,100% { transform:scaleX(-1);opacity:0 }
+}
+@keyframes speak {
+  0%,100% { transform:rotate(-6deg) }
+  47% { transform:rotate(6deg) }
+}
+@keyframes voiceLevel {
+  0%,100% { transform:scaleY(.55) }
+  27% { transform:scaleY(1.1) }
+  50% { transform:scaleY(.4) }
+  78% { transform:scaleY(.93) }
+}
+@keyframes sendSound {
+  0%,75%,100% { opacity:.22 }
+  32% { opacity:1 }
+}

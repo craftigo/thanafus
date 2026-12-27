@@ -1,14 +1,27 @@
 import test from 'node:test'
 import { readFolder, savePhotoPair, deletePhotoPair } from '../src/lib/galleryStorage.ts'
 import assert from 'node:assert/strict'
-import { albumById, albums, gateways, albumName, photoPaths, photoSize } from '../src/lib/galleryFolders.ts'
+import { readFileSync } from 'node:fs'
+import { albumById, albums, gateways, galleryGroups, galleryGroupById, groupForAlbum, albumName, photoPaths, photoSize } from '../src/lib/galleryFolders.ts'
 
 const id = 'f4ad67e2-e3b9-439e-8b98-ce2640f05b06'
 
 test('Public folders and media upload destinations match', () => {
   assert.deepEqual(gateways.map(albumName), ['Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'])
-  assert.deepEqual(albums.map(a => a.id), ['gateway-1','gateway-2','gateway-3','pre-finale','finale'])
-  for (const a of albums) assert.equal(albumById(a.id), a)
+  assert.deepEqual(galleryGroups.map(g => g.name), ['Pre-Finale','Finale'])
+  assert.equal(galleryGroupById('gateways'), galleryGroupById('pre-finale'))
+  assert.equal(galleryGroupById('pre-finale').albums, gateways)
+  assert.deepEqual(galleryGroupById('finale').albums.map(albumName), ['Hifz Finale','Da’wa Finale'])
+  assert.deepEqual(galleryGroups.flatMap(g => g.albums), albums)
+  assert.deepEqual(albums.map(a => a.id), ['gateway-1','gateway-2','gateway-3','hifz-finale','dawa-finale'])
+  for (const group of galleryGroups) {
+    assert.equal(albumById(group.id), undefined)
+    assert.throws(() => photoPaths(group.id, id))
+    for (const a of group.albums) {
+      assert.equal(albumById(a.id), a)
+      assert.equal(groupForAlbum(a.id), group)
+    }
+  }
   assert.equal(albumById('gateways'), undefined)
 })
 
@@ -20,8 +33,12 @@ test('Thumbnails and downloads stay in their selected gallery folder', () => {
     return [paths.full, paths.thumb]
   })
   assert.equal(new Set(all).size, 10)
+  const sql = readFileSync(new URL('../supabase/festival_gallery.sql', import.meta.url), 'utf8')
+  const pathRule = new RegExp(sql.match(/and name ~ '([^']+)'/)[1])
+  assert.ok(all.every(path => pathRule.test(path)))
+  for (const stage of galleryGroups) assert.equal(pathRule.test(stage.id + '/full/' + id + '.jpg'), false)
   assert.throws(() => photoPaths('gateway-4', id))
-  assert.throws(() => photoPaths('finale', '../pre-finale'))
+  assert.throws(() => photoPaths('hifz-finale', '../pre-finale'))
 })
 
 test('Large uploads keep their aspect ratio and small photos are never upscaled', () => {
@@ -52,13 +69,13 @@ function bucket() {
 test('Publishing makes the preview and its matching download available in only the chosen album', async () => {
   const store = bucket()
   const image = new Blob(['full']), preview = new Blob(['thumbnail'])
-  await savePhotoPair(store, 'pre-finale', id, image, preview)
-  const [photo] = await readFolder(store, 'pre-finale', 0)
+  await savePhotoPair(store, 'hifz-finale', id, image, preview)
+  const [photo] = await readFolder(store, 'hifz-finale', 0)
   assert.equal(store.files.get(new URL(photo.url).pathname.slice(1)), image)
   assert.equal(store.files.get(new URL(photo.thumb).pathname.slice(1)), preview)
   assert.deepEqual(await readFolder(store, 'gateway-1', 0), [])
-  assert.deepEqual(await readFolder(store, 'finale', 0), [])
-  await deletePhotoPair(store, 'pre-finale', id)
+  assert.deepEqual(await readFolder(store, 'dawa-finale', 0), [])
+  await deletePhotoPair(store, 'hifz-finale', id)
   assert.equal(store.files.size, 0)
 })
 
@@ -67,7 +84,7 @@ test('A failed thumbnail upload rolls back the full photo', async () => {
   const original = store.upload
   store.upload = async (path, blob) => path.includes('/thumb/')
     ? { error: new Error('failed preview') } : original(path, blob)
-  await assert.rejects(savePhotoPair(store, 'finale', id, new Blob(), new Blob()), /failed preview/)
+  await assert.rejects(savePhotoPair(store, 'dawa-finale', id, new Blob(), new Blob()), /failed preview/)
   assert.equal(store.files.size, 0)
 })
 

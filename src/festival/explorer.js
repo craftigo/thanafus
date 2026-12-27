@@ -4,8 +4,10 @@ import { homeSections, prepareHomeReload } from './homeNavigation.js'
 import './theme.css'
 import './connected.css'
 import './phone.css'
+import './titleMotion.css'
 import './gallery.css'
-import { gateways as galleryGates, albumById, albumName } from '@/lib/galleryFolders'
+import { folderIllustrations } from './folderArt.js'
+import { galleryGroups, galleryGroupById, groupForAlbum, albumById, albumName } from '@/lib/galleryFolders'
 import { mountGalleryPhotos } from './gallery'
 import { attachDock, attachSearchDock, createPhoneBook, phone as phoneMode } from './phone.js'
 import { initialFestival, loadFestival, escapeText, candidateDetails } from './data'
@@ -1597,39 +1599,30 @@ function renderDownloads(root){
 }
 function renderGallery(root,page,id=''){
  if(page==='gallery')id=''
- const album=albumById(id), nested=id==='gateways'
- if(id&&!nested&&!album)return mountPage(root,'album',id,cdic,portalHeading)
+ const album=albumById(id), group=galleryGroupById(id)
+ if(id&&!group&&!album)return mountPage(root,'album',id,cdic,portalHeading)
  const back=(path,title)=>'<a class="albumBack" href="#gallery'+path+'">'+portalIcon('arrow',17)+title+'</a>'
  if(album){
-   const gateway=album.id.startsWith('gateway-')
-   root.innerHTML='<div class="pagewrap galleryWrap">'+(gateway?back('/gateways','Gateways'):back('','Gallery'))+
-     portalHeading(gateway?album.label:'FESTIVAL GALLERY',album.name,'','nav-gallery')+'<div id="folderPhotos"></div></div>'
+   const parent=groupForAlbum(album.id)
+   root.innerHTML='<div class="pagewrap galleryWrap">'+back('/'+parent.id,parent.name)+
+     portalHeading(album.name===album.label?'FESTIVAL GALLERY':album.label,album.name,'','nav-gallery')+
+     '<div id="folderPhotos"></div></div>'
    return mountGalleryPhotos(root.querySelector('#folderPhotos'),album.id,albumName(album))
  }
- const folders=nested?galleryGates:[
-   {id:'gateways',name:'Gateways',label:'3 folders'},
-   {id:'pre-finale',name:'Pre-Finale',label:'Photo album'},
-   {id:'finale',name:'Finale',label:'Photo album'},
- ]
- function folderArt(i){
-   if(nested)return mast(i)
-   if(i===0)return mast(1)
-   const scene=i===1?0:2
-   return '<div class="galleryArt themeArt on scene'+scene+'">'+themeGraphics[scene]+'</div>'
- }
- const tiles=folders.map(({id,name,label},i)=>
+ const folders=group?group.albums:galleryGroups
+ const tiles=folders.map(({id,name,label,albums},i)=>
    '<a href="#gallery/'+id+'" class="photoFolder folderTone'+i+'">'+
     '<div class="folderTab" aria-hidden="true"><span></span></div>'+
     '<div class="folderBase"><div class="folderPrint posterArt" aria-hidden="true">'+
-     '<i class="folderStar"></i>'+folderArt(i)+'<i class="folderStar"></i></div>'+
-     '<div class="folderFront"><span><small>'+label+'</small><strong>'+name+'</strong></span>'+
+     '<i class="folderStar"></i>'+(group?.id==='pre-finale'?mast(i):folderIllustrations[id]())+'<i class="folderStar"></i></div>'+
+     '<div class="folderFront"><span><small>'+(albums?albums.length+' folders':name===label?'Photo album':label)+'</small><strong>'+name+'</strong></span>'+
        '<span class="folderOpen">'+portalIcon('arrow',23)+'</span></div></div></a>').join('')
- root.innerHTML='<div class="pagewrap galleryWrap">'+(nested?back('','Gallery'):'')+
-   portalHeading(nested?'FESTIVAL GALLERY':'THANAFUS 7.0',nested?'Gateways':'Festival Gallery',
-    nested?'Choose a gateway to view its photos.':'Open a folder to view and download festival photos.','nav-gallery')+
+ root.innerHTML='<div class="pagewrap galleryWrap'+(folders.length===2?' galleryPair':'')+'">'+(group?back('','Gallery'):'')+
+   portalHeading(group?'FESTIVAL GALLERY':'THANAFUS 7.0',group?group.name:'Festival Gallery',
+    group?.id==='pre-finale'?'Choose a gateway to view its photos.':'Open a folder to view and download festival photos.','nav-gallery')+
    '<div class="folderShelf">'+tiles+'</div>'+
-   (nested?'':'<div id="albumList"></div><details class="originalArt"><summary>'+portalIcon('gallery',22)+'Festival artwork<span>+</span></summary><div class="artGrid"></div></details>')+'</div>'
- if(nested)return Object.assign(()=>{}, {refresh:()=>{}})
+   (group?'':'<details class="originalArt"><summary>'+portalIcon('gallery',22)+'Festival artwork<span>+</span></summary><div id="albumList"></div><div class="artGrid"></div></details>')+'</div>'
+ if(group)return Object.assign(()=>{}, {refresh:()=>{}})
  const shots=[
  ['Thanafus 7.0','Fest wordmark','brand-wordmark'],
  ['Unlimited Data','Theme artwork','open-book'],

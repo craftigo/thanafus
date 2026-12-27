@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, ImagePlus, RefreshCw, Trash2, UploadCloud } from 'lucide-react'
-import { albums, albumName, type AlbumId } from '@/lib/galleryFolders'
+import { galleryGroups, groupForAlbum, albumName, type Album, type AlbumId } from '@/lib/galleryFolders'
 import { galleryPreview, publishPhoto, removePhoto } from '@/lib/galleryPhotos'
 import { canPublishGallery } from '@/lib/galleryAccess'
 import { GalleryImage } from './GalleryImage'
@@ -65,12 +65,17 @@ export function GalleryPublisher() {
     window.addEventListener('focus', check)
     return () => { mounted = false; window.removeEventListener('focus', check) }
   }, [])
-  const [folder, setFolder] = useState<typeof albums[number]>(albums[0])
+  const [folder, setFolder] = useState<Album>(galleryGroups[0].albums[0])
+  const group = groupForAlbum(folder.id)
   const [files, setFiles] = useState<File[]>([])
   const [progress, setProgress] = useState('')
   const [busy, setBusy] = useState(false)
   const [version, setVersion] = useState(0)
   const stop = useRef(false)
+  function selectFolder(next: Album) {
+    setFolder(next)
+    setProgress('')
+  }
   const selectFiles = (list: FileList | null) => {
     if (!list?.length || busy) return
     setFiles(Array.from(list))
@@ -114,15 +119,25 @@ export function GalleryPublisher() {
     {galleryPreview && <p className="rounded-xl p-3 bg-amber-400/15 text-sm" role="status">
       Local preview only. Photos stay in this browser and are never published to the live site.
     </p>}
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" role="group" aria-label="Destination folder">
-      {albums.map(a => <button key={a.id} disabled={busy} type="button" aria-pressed={a.id === folder.id}
-        onClick={() => { setFolder(a); setProgress('') }}
-        className={'flex items-center justify-between gap-2 rounded-2xl border p-3 text-left text-sm cursor-pointer ' +
-          (folder.id === a.id ? 'bg-sky-400 text-slate-950 border-sky-400' : 'border-current/20 hover:bg-sky-400/10')}>
-        <span>{a.name !== a.label && <small className="block text-xs mb-1">{a.label}</small>}
-          <strong>{a.name}</strong></span>
-        {a.id === folder.id && <Check size={16} />}
-      </button>)}
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-current/5" role="group" aria-label="Festival stage">
+        {galleryGroups.map(stage => <button key={stage.id} type="button" disabled={busy}
+          aria-pressed={stage.id === group.id}
+          onClick={() => { if (stage !== group) selectFolder(stage.albums[0]) }}
+          className={'rounded-xl px-3 py-2 text-sm font-semibold cursor-pointer ' +
+            (stage.id === group.id ? 'bg-sky-400/20 text-sky-500' : 'hover:bg-current/5')}>{stage.name}</button>)}
+      </div>
+      <div className={group.albums.length === 3 ? 'grid gap-2 sm:grid-cols-3' : 'grid gap-2 sm:grid-cols-2'}
+        role="group" aria-label={group.name + ' destination folder'}>
+        {group.albums.map(a => <button key={a.id} disabled={busy} type="button" aria-pressed={a.id === folder.id}
+          onClick={() => selectFolder(a)}
+          className={'flex items-center justify-between gap-2 rounded-2xl border p-3 text-left text-sm cursor-pointer ' +
+            (folder.id === a.id ? 'bg-sky-400 text-slate-950 border-sky-400' : 'border-current/20 hover:bg-sky-400/10')}>
+          <span>{a.name !== a.label && <small className="block text-xs mb-1">{a.label}</small>}
+            <strong>{a.name}</strong></span>
+          {a.id === folder.id && <Check size={16} />}
+        </button>)}
+      </div>
     </div>
 
     <section className="space-y-4 rounded-2xl border border-current/15 p-4 md:p-6">

@@ -1,5 +1,18 @@
 .galleryWrap{max-width:1280px}
+.galleryWrap.galleryPair{max-width:900px}
 .galleryWrap .pageHeading{margin-bottom:clamp(24px,3vw,42px)}
+@media(min-width:731px){
+ .galleryPair .folderShelf{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .galleryPair .folderPrint.posterArt{width:100%;margin-inline:auto;aspect-ratio:1.42;max-height:clamp(180px,calc(100svh - 465px),320px)}
+}
+@media(min-width:731px) and (max-height:840px){
+ .galleryWrap.pagewrap{padding-top:24px}
+ .galleryWrap .pageHeading{margin-bottom:20px}
+ .galleryWrap .pageArt{width:196px;height:100px}
+ .galleryWrap .albumBack{margin-bottom:8px}
+ .galleryWrap .folderFront{padding-block:13px}
+ .galleryWrap .folderFront strong{font-size:clamp(23px,2.2vw,32px)}
+}
 .galleryWrap .pageArt .pageSubject{object-fit:contain}
 .albumBack{display:inline-flex;align-items:center;gap:8px;color:var(--navy);font:800 15px var(--body);margin-bottom:16px}
 .albumBack svg{rotate:180deg}
