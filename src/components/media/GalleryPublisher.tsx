@@ -3,10 +3,11 @@ import { ArrowUpRight, Check, ImagePlus, RefreshCw, Trash2, UploadCloud } from '
 import { galleryGroups, groupForAlbum, albumName, type Album, type AlbumId } from '@/lib/galleryFolders'
 import { galleryPreview, publishPhoto, removePhoto } from '@/lib/galleryPhotos'
 import { canPublishGallery } from '@/lib/galleryAccess'
+import { setFinaleOpen, watchFinaleRelease } from '@/lib/galleryRelease'
 import { GalleryImage } from './GalleryImage'
 import { useGallery } from '@/lib/useGallery'
 
-function PhotoLibrary({ album }: { album: AlbumId }) {
+function PhotoLibrary({ album, closed }: { album: AlbumId; closed: boolean }) {
   const { photos, status, more, next, refresh } = useGallery(album)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -23,7 +24,7 @@ function PhotoLibrary({ album }: { album: AlbumId }) {
 
   return <section className="galleryRegion space-y-4">
     <div className="flex items-center justify-between gap-3">
-      <h2 className="font-heading font-semibold text-lg">{galleryPreview ? 'Preview photos' : 'Published photos'}</h2>
+      <h2 className="font-heading font-semibold text-lg">{galleryPreview ? 'Preview photos' : closed ? 'Uploaded photos' : 'Published photos'}</h2>
       <button onClick={refresh} disabled={busy || status === 'loading'} className="flex items-center gap-1.5 cursor-pointer text-xs">
         <RefreshCw size={14} /> Refresh
       </button>
@@ -67,14 +68,38 @@ export function GalleryPublisher() {
   }, [])
   const [folder, setFolder] = useState<Album>(galleryGroups[0].albums[0])
   const group = groupForAlbum(folder.id)
+  const finale = group.id === 'finale'
+  const [open, setOpen] = useState<boolean | null>()
+  const [saving, setSaving] = useState(false)
+  const [releaseError, setReleaseError] = useState(false)
+  const closed = finale && open !== true
+  useEffect(() => {
+    if (!finale || saving) return
+    return watchFinaleRelease(setOpen)
+  }, [finale, saving])
   const [files, setFiles] = useState<File[]>([])
   const [progress, setProgress] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const busy = uploading || saving
   const [version, setVersion] = useState(0)
   const stop = useRef(false)
   function selectFolder(next: Album) {
+    if (groupForAlbum(next.id) !== group) {
+      setOpen(undefined)
+      setReleaseError(false)
+    }
     setFolder(next)
     setProgress('')
+  }
+  async function changeRelease() {
+    if (!allowed || !finale || busy || typeof open !== 'boolean') return
+    setSaving(true)
+    setReleaseError(false)
+    try {
+      await setFinaleOpen(!open)
+      setOpen(!open)
+    } catch { setReleaseError(true) }
+    finally { setSaving(false) }
   }
   const selectFiles = (list: FileList | null) => {
     if (!list?.length || busy) return
@@ -83,7 +108,7 @@ export function GalleryPublisher() {
   }
   async function publish() {
     if (!allowed || busy || !files.length) return
-    setBusy(true)
+    setUploading(true)
     stop.current = false
     let count = 0
     const failed: File[] = []
@@ -97,11 +122,11 @@ export function GalleryPublisher() {
         reason = error instanceof Error ? error.message : 'Check your media team access.'
       }
     }
-    const report = count + ' of ' + files.length + (galleryPreview ? ' saved in preview' : ' published') + ' · ' + albumName(folder)
+    const report = count + ' of ' + files.length + (galleryPreview ? ' saved in preview' : closed ? ' uploaded' : ' published') + ' · ' + albumName(folder)
     setProgress(report + (failed.length ? '. Remaining files are selected. ' + reason : ''))
     setFiles(failed)
     if (count) setVersion(v => v + 1)
-    setBusy(false)
+    setUploading(false)
   }
 
   return <div className="space-y-6">
@@ -110,8 +135,8 @@ export function GalleryPublisher() {
         <h1 className="text-2xl font-heading font-semibold">Festival Gallery</h1>
         <p className="text-sm opacity-75 mt-1">Select the folder where visitors will see these photos.</p>
       </div>
-      <a className="inline-flex items-center gap-1 text-sm font-bold" href={'/#gallery/' + folder.id}
-        target="_blank" rel="noopener noreferrer">View folder <ArrowUpRight size={17} /></a>
+      {!closed && <a className="inline-flex items-center gap-1 text-sm font-bold" href={'/#gallery/' + folder.id}
+            target="_blank" rel="noopener noreferrer">View folder <ArrowUpRight size={17} /></a>}
     </div>
     {allowed === false && <p className="rounded-xl p-3 bg-amber-400/15 text-sm" role="alert">
       Uploads require a verified media or admin session. Sign in again after the gallery is configured.
@@ -140,6 +165,20 @@ export function GalleryPublisher() {
       </div>
     </div>
 
+    {finale && <section className="rounded-2xl border border-current/15 p-4 space-y-2" aria-label="Finale visibility">
+      <div className="flex flex-wrap gap-3 items-center justify-between">
+        <strong className="text-sm" role="status">Finale · {open === undefined ? 'Checking…' : open === null ? 'Status unavailable' : open ? 'Open' : 'Coming soon'}</strong>
+        <button type="button" disabled={!allowed || busy || typeof open !== 'boolean'} onClick={changeRelease}
+          className="text-sm font-bold rounded-xl px-4 py-2 cursor-pointer disabled:opacity-50 bg-sky-400 text-slate-950">
+          {saving ? 'Saving…' : open ? 'Close Finale' : 'Approve & open Finale'}
+        </button>
+      </div>
+      <p className="text-sm opacity-80">{open
+        ? 'Closing Finale hides both albums from the gallery. Uploaded photos are kept.'
+        : 'Approval opens Hifz Finale and Da’wa Finale together. Uploading photos alone keeps Finale closed.'}</p>
+      {releaseError && <p role="alert" className="text-sm text-red-500">Could not save. Check your media access and try again.</p>}
+    </section>}
+
     <section className="space-y-4 rounded-2xl border border-current/15 p-4 md:p-6">
       <label onDragOver={event => event.preventDefault()} onDrop={event => {
           event.preventDefault(); selectFiles(event.dataTransfer.files)
@@ -159,13 +198,13 @@ export function GalleryPublisher() {
       <div className="flex flex-wrap gap-3 items-center">
         <button disabled={!allowed || !files.length || busy} onClick={publish}
           className="cursor-pointer disabled:cursor-default disabled:opacity-50 bg-sky-400 text-slate-950 font-bold text-sm rounded-xl px-4 py-3 inline-flex gap-2 items-center">
-          <UploadCloud size={18} /> {busy ? 'Uploading…' : (galleryPreview ? 'Preview in ' : 'Publish to ') + albumName(folder)}
+          <UploadCloud size={18} /> {uploading ? 'Uploading…' : (galleryPreview ? 'Preview in ' : closed ? 'Upload to ' : 'Publish to ') + albumName(folder)}
         </button>
-        {busy && <button className="underline text-xs cursor-pointer" onClick={() => { stop.current = true }}>Stop after this photo</button>}
-        {!galleryPreview && <span className="text-xs opacity-75">Published photos are public and downloadable.</span>}
+        {uploading && <button className="underline text-xs cursor-pointer" onClick={() => { stop.current = true }}>Stop after this photo</button>}
+        {!galleryPreview && !closed && <span className="text-xs opacity-75">Published photos are public and downloadable.</span>}
       </div>
       {progress && <p role="status" className="text-sm break-words">{progress}</p>}
     </section>
-    {allowed && <PhotoLibrary key={folder.id + ':' + version} album={folder.id} />}
+    {allowed && <PhotoLibrary key={folder.id + ':' + version} album={folder.id} closed={closed} />}
   </div>
 }

@@ -24,6 +24,10 @@ export const galleryGroupById = (id: string) =>
 export const groupForAlbum = (id: AlbumId) =>
   galleryGroups.find(group => group.albums.some(album => album.id === id))!
 
+export const isFinaleFolder = (id: string) => id === 'finale' || finals.some(album => album.id === id)
+export const galleryComingSoon = (id: string, approved: boolean | null = false) =>
+  isFinaleFolder(id) && approved !== true
+
 export function photoPaths(album: AlbumId, id: string) {
   if (!albumById(album) || !/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid gallery photo')
   return { full: album + '/full/' + id + '.jpg', thumb: album + '/thumb/' + id + '.jpg' }

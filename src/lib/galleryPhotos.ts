@@ -1,10 +1,9 @@
 import { supabase } from '@/utils/supabase'
 import { photoSize, type AlbumId } from './galleryFolders'
 
-import { deletePhotoPair, readFolder, savePhotoPair, pageSize, type GalleryPhoto } from './galleryStorage'
+import { deletePhotoPair, galleryBucket, readFolder, savePhotoPair, pageSize, type GalleryPhoto } from './galleryStorage'
 
 export const galleryPreview = import.meta.env.DEV && (!supabase || import.meta.env.VITE_GALLERY_PREVIEW === 'true')
-const bucket = 'festival-gallery'
 export { pageSize, type GalleryPhoto } from './galleryStorage'
 interface LocalPhoto { id: string; album: AlbumId; created: number; full: Blob; thumb: Blob }
 
@@ -29,9 +28,9 @@ async function local<T>(operation: (table: IDBObjectStore) => IDBRequest<T>, wri
   })
 }
 
-function storage() {
+function storage(album: AlbumId) {
   if (!supabase) throw Error('Gallery storage is unavailable.')
-  return supabase.storage.from(bucket)
+  return supabase.storage.from(galleryBucket(album))
 }
 
 export async function listPhotos(album: AlbumId, offset: number): Promise<GalleryPhoto[]> {
@@ -41,7 +40,7 @@ export async function listPhotos(album: AlbumId, offset: number): Promise<Galler
       id: row.id, url: URL.createObjectURL(row.full), thumb: URL.createObjectURL(row.thumb),
     }))
   }
-  return readFolder(storage(), album, offset)
+  return readFolder(storage(album), album, offset)
 }
 
 export function releasePhotos(photos: GalleryPhoto[]) {
@@ -83,7 +82,7 @@ export async function publishPhoto(album: AlbumId, file: File) {
     await local(table => table.add({ id, album, created: Date.now(), thumb, full }), true)
     return
   }
-  await savePhotoPair(storage(), album, id, full, thumb)
+  await savePhotoPair(storage(album), album, id, full, thumb)
 }
 
 export async function removePhoto(album: AlbumId, id: string) {
@@ -91,7 +90,7 @@ export async function removePhoto(album: AlbumId, id: string) {
     await local(table => table.delete(id), true)
     return
   }
-  await deletePhotoPair(storage(), album, id)
+  await deletePhotoPair(storage(album), album, id)
 }
 
 export async function downloadPhoto(photo: GalleryPhoto, name: string) {

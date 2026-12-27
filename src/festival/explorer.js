@@ -7,7 +7,8 @@ import './phone.css'
 import './titleMotion.css'
 import './gallery.css'
 import { folderIllustrations } from './folderArt.js'
-import { galleryGroups, galleryGroupById, groupForAlbum, albumById, albumName } from '@/lib/galleryFolders'
+import { galleryGroups, galleryGroupById, galleryComingSoon, isFinaleFolder, groupForAlbum, albumById, albumName } from '@/lib/galleryFolders'
+import { watchFinaleRelease } from '@/lib/galleryRelease'
 import { mountGalleryPhotos } from './gallery'
 import { attachDock, attachSearchDock, createPhoneBook, phone as phoneMode } from './phone.js'
 import { initialFestival, loadFestival, escapeText, candidateDetails } from './data'
@@ -1599,6 +1600,25 @@ function renderDownloads(root){
 }
 function renderGallery(root,page,id=''){
  if(page==='gallery')id=''
+ if(id&&!isFinaleFolder(id))return galleryView(root,id,false)
+ // Never mount a Finale album (or fetch its photos) before checking approval.
+ let opened=false, view
+ if(id)root.innerHTML='<div class="pagewrap galleryWrap" role="status">Checking gallery…</div>'
+ else view=galleryView(root,id,false)
+ const stop=watchFinaleRelease(approved=>{
+   if(id&&approved!==true){
+     history.replaceState(history.state,'','#gallery')
+     routePage()
+     return
+   }
+   if(opened===(approved===true))return
+   opened=approved===true
+   view?.()
+   view=galleryView(root,id,opened)
+ })
+ return Object.assign(()=>{stop();view?.()},{refresh:()=>view?.refresh?.()})
+}
+function galleryView(root,id,approved){
  const album=albumById(id), group=galleryGroupById(id)
  if(id&&!group&&!album)return mountPage(root,'album',id,cdic,portalHeading)
  const back=(path,title)=>'<a class="albumBack" href="#gallery'+path+'">'+portalIcon('arrow',17)+title+'</a>'
@@ -1610,13 +1630,21 @@ function renderGallery(root,page,id=''){
    return mountGalleryPhotos(root.querySelector('#folderPhotos'),album.id,albumName(album))
  }
  const folders=group?group.albums:galleryGroups
- const tiles=folders.map(({id,name,label,albums},i)=>
-   '<a href="#gallery/'+id+'" class="photoFolder folderTone'+i+'">'+
-    '<div class="folderTab" aria-hidden="true"><span></span></div>'+
-    '<div class="folderBase"><div class="folderPrint posterArt" aria-hidden="true">'+
-     '<i class="folderStar"></i>'+(group?.id==='pre-finale'?mast(i):folderIllustrations[id]())+'<i class="folderStar"></i></div>'+
-     '<div class="folderFront"><span><small>'+(albums?albums.length+' folders':name===label?'Photo album':label)+'</small><strong>'+name+'</strong></span>'+
-       '<span class="folderOpen">'+portalIcon('arrow',23)+'</span></div></div></a>').join('')
+ const tiles=folders.map(({id,name,label,albums},i)=>{
+   const comingSoon=galleryComingSoon(id,approved)
+   const art=group?.id==='pre-finale'?mast(i):folderIllustrations[id]()
+   const caption=albums?albums.length+' folders':name===label?'Photo album':label
+   const front=comingSoon
+     ? `<span><strong>${name}</strong><span class="folderSoon">Coming soon</span></span>`
+     : `<span><small>${caption}</small><strong>${name}</strong></span><span class="folderOpen">${portalIcon('arrow',23)}</span>`
+   const card=`<div class="folderTab" aria-hidden="true"><span></span></div>
+     <div class="folderBase"><div class="folderPrint posterArt" aria-hidden="true">
+       <i class="folderStar"></i>${art}<i class="folderStar"></i></div>
+       <div class="folderFront">${front}</div></div>`
+   return comingSoon
+     ? `<div class="photoFolder folderTone${i}">${card}</div>`
+     : `<a href="#gallery/${id}" class="photoFolder folderTone${i}">${card}</a>`
+ }).join('')
  root.innerHTML='<div class="pagewrap galleryWrap'+(folders.length===2?' galleryPair':'')+'">'+(group?back('','Gallery'):'')+
    portalHeading(group?'FESTIVAL GALLERY':'THANAFUS 7.0',group?group.name:'Festival Gallery',
     group?.id==='pre-finale'?'Choose a gateway to view its photos.':'Open a folder to view and download festival photos.','nav-gallery')+
@@ -1645,7 +1673,8 @@ function renderGallery(root,page,id=''){
    grid.querySelectorAll('[data-shot]').forEach(b=>b.onclick=()=>open(+b.dataset.shot))
  })
  function refresh(){
-   root.querySelector('#albumList').innerHTML=cdic.albums.length?'<div class="resultGrid">'+cdic.albums.map(album=>
+   const visible=cdic.albums.filter(album=>!galleryComingSoon(album.id,approved))
+   root.querySelector('#albumList').innerHTML=visible.length?'<div class="resultGrid">'+visible.map(album=>
      '<a class="portalTile" href="#gallery/'+encodeURIComponent(album.id)+'"><small>'+escapeText(album.date)+'</small><h3>'+escapeText(album.title)+' →</h3></a>').join('')+'</div>':''
  }
  refresh()

@@ -1,10 +1,20 @@
 import test from 'node:test'
-import { readFolder, savePhotoPair, deletePhotoPair } from '../src/lib/galleryStorage.ts'
+import { galleryBucket, readFolder, savePhotoPair, deletePhotoPair } from '../src/lib/galleryStorage.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { albumById, albums, gateways, galleryGroups, galleryGroupById, groupForAlbum, albumName, photoPaths, photoSize } from '../src/lib/galleryFolders.ts'
+import { albumById, albums, gateways, galleryGroups, galleryGroupById, galleryComingSoon, groupForAlbum, albumName, photoPaths, photoSize } from '../src/lib/galleryFolders.ts'
 
 const id = 'f4ad67e2-e3b9-439e-8b98-ce2640f05b06'
+
+test('Finale and both direct links require explicit approval while gateways stay open', () => {
+  for (const path of ['finale', 'hifz-finale', 'dawa-finale']) {
+    for (const state of [null, undefined, false, 'true', 1]) assert.equal(galleryComingSoon(path, state), true)
+    assert.equal(galleryComingSoon(path, true), false)
+  }
+  for (const path of ['pre-finale', 'gateways', 'gateway-1', 'gateway-2', 'gateway-3', 'legacy-album']) {
+    assert.equal(galleryComingSoon(path), false)
+  }
+})
 
 test('Public folders and media upload destinations match', () => {
   assert.deepEqual(gateways.map(albumName), ['Gateway 1 · Azhiyur', 'Gateway 2 · Athinhal', 'Gateway 3 · Alakkode'])
@@ -34,9 +44,14 @@ test('Thumbnails and downloads stay in their selected gallery folder', () => {
   })
   assert.equal(new Set(all).size, 10)
   const sql = readFileSync(new URL('../supabase/festival_gallery.sql', import.meta.url), 'utf8')
-  const pathRule = new RegExp(sql.match(/and name ~ '([^']+)'/)[1])
-  assert.ok(all.every(path => pathRule.test(path)))
-  for (const stage of galleryGroups) assert.equal(pathRule.test(stage.id + '/full/' + id + '.jpg'), false)
+  const rules = [...sql.split('create policy "Festival gallery publish"')[1]
+    .matchAll(/bucket_id = '([^']+)' and name ~ '([^']+)'/g)]
+  assert.equal(rules.length, 2)
+  for (const [_, bucketName, rule] of rules) {
+    const allowed = new RegExp(rule)
+    for (const path of all) assert.equal(allowed.test(path), bucketName === galleryBucket(path.split('/')[0]))
+    for (const stage of galleryGroups) assert.equal(allowed.test(stage.id + '/full/' + id + '.jpg'), false)
+  }
   assert.throws(() => photoPaths('gateway-4', id))
   assert.throws(() => photoPaths('hifz-finale', '../pre-finale'))
 })
@@ -62,6 +77,10 @@ function bucket() {
       return { data }
     },
     getPublicUrl(path) { return { data: { publicUrl: 'https://example.test/' + path } } },
+    async createSignedUrls(paths, expiresIn) {
+      assert.ok(expiresIn > 0 && expiresIn <= 1800)
+      return { data: paths.map(path => ({ path, signedUrl: 'https://example.test/' + path + '?signed=1' })).reverse() }
+    },
     async remove(paths) { return { data: paths.filter(path => files.delete(path)) } },
   }
 }
@@ -71,12 +90,23 @@ test('Publishing makes the preview and its matching download available in only t
   const image = new Blob(['full']), preview = new Blob(['thumbnail'])
   await savePhotoPair(store, 'hifz-finale', id, image, preview)
   const [photo] = await readFolder(store, 'hifz-finale', 0)
+  assert.equal(new URL(photo.url).search, '?signed=1')
+  assert.equal(new URL(photo.thumb).search, '?signed=1')
   assert.equal(store.files.get(new URL(photo.url).pathname.slice(1)), image)
   assert.equal(store.files.get(new URL(photo.thumb).pathname.slice(1)), preview)
   assert.deepEqual(await readFolder(store, 'gateway-1', 0), [])
   assert.deepEqual(await readFolder(store, 'dawa-finale', 0), [])
   await deletePhotoPair(store, 'hifz-finale', id)
   assert.equal(store.files.size, 0)
+})
+
+test('Finale cannot fall back to a public photo URL when access is denied', async () => {
+  const store = bucket()
+  store.createSignedUrls = async () => ({ error: new Error('Access denied') })
+  await savePhotoPair(store, 'dawa-finale', id, new Blob(), new Blob())
+  await assert.rejects(readFolder(store, 'dawa-finale', 0), /Access denied/)
+  await savePhotoPair(store, 'gateway-1', id, new Blob(), new Blob())
+  assert.equal((await readFolder(store, 'gateway-1', 0)).length, 1)
 })
 
 test('A failed thumbnail upload rolls back the full photo', async () => {

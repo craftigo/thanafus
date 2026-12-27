@@ -8,6 +8,19 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('festival-gallery', 'festival-gallery', true, 8388608, array['image/jpeg'])
 on conflict (id) do nothing;
 
+-- Finale uploads must not get permanent public URLs before approval.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('festival-finale', 'festival-finale', false, 8388608, array['image/jpeg'])
+on conflict (id) do update set public = false;
+
+create table if not exists public.gallery_release (
+  singleton boolean primary key default true check (singleton),
+  finale_open boolean not null default false
+);
+alter table public.gallery_release enable row level security;
+revoke all on public.gallery_release from public, anon, authenticated;
+insert into public.gallery_release (singleton) values (true) on conflict do nothing;
+
 create table if not exists public.gallery_team (
   singleton boolean primary key default true check (singleton),
   user_id uuid unique not null references auth.users(id) on delete cascade,
@@ -45,6 +58,27 @@ $$;
 revoke all on function public.gallery_can_publish() from public, anon;
 grant execute on function public.gallery_can_publish() to authenticated;
 
+create or replace function public.gallery_finale_open()
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select finale_open from public.gallery_release where singleton), false);
+$$;
+revoke all on function public.gallery_finale_open() from public;
+grant execute on function public.gallery_finale_open() to anon, authenticated;
+
+create or replace function public.set_gallery_finale_open(p_open boolean)
+returns boolean language plpgsql security definer set search_path = ''
+as $$
+begin
+  if public.gallery_can_publish() is not true then raise exception 'Gallery publisher required'; end if;
+  update public.gallery_release set finale_open = p_open where singleton;
+  if not found then raise exception 'Gallery not configured'; end if;
+  return p_open;
+end;
+$$;
+revoke all on function public.set_gallery_finale_open(boolean) from public, anon;
+grant execute on function public.set_gallery_finale_open(boolean) to authenticated;
+
 -- Same admin-only password update pattern as password_write_fixes.sql.
 -- No media password is stored in the shared festival snapshot.
 create or replace function public.admin_set_gallery_code(p_code text)
@@ -75,17 +109,23 @@ grant execute on function public.admin_set_gallery_code(text) to authenticated;
 
 drop policy if exists "Festival gallery read" on storage.objects;
 create policy "Festival gallery read" on storage.objects for select to anon, authenticated
-  using (bucket_id = 'festival-gallery');
+  using (
+    (bucket_id = 'festival-gallery' and name ~ '^gateway-[123]/')
+    or (bucket_id = 'festival-finale' and (select public.gallery_finale_open()))
+  );
+drop policy if exists "Festival finale staff read" on storage.objects;
+create policy "Festival finale staff read" on storage.objects for select to authenticated
+  using (bucket_id = 'festival-finale' and (select public.gallery_can_publish()));
 drop policy if exists "Festival gallery publish" on storage.objects;
 create policy "Festival gallery publish" on storage.objects for insert to authenticated
   with check (
-    bucket_id = 'festival-gallery'
-    and name ~ '^(gateway-[123]|hifz-finale|dawa-finale)/(full|thumb)/[a-f0-9-]{36}\.jpg$'
+    ((bucket_id = 'festival-gallery' and name ~ '^gateway-[123]/(full|thumb)/[a-f0-9-]{36}\.jpg$')
+      or (bucket_id = 'festival-finale' and name ~ '^(hifz-finale|dawa-finale)/(full|thumb)/[a-f0-9-]{36}\.jpg$'))
     and (select public.gallery_can_publish())
   );
 drop policy if exists "Festival gallery remove" on storage.objects;
 create policy "Festival gallery remove" on storage.objects for delete to authenticated
-  using (bucket_id = 'festival-gallery' and (select public.gallery_can_publish()));
+  using (bucket_id in ('festival-gallery', 'festival-finale') and (select public.gallery_can_publish()));
 
 notify pgrst, 'reload schema';
 commit;
