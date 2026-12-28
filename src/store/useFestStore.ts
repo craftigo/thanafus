@@ -14,7 +14,15 @@ import {
   type ScheduleSettings,
   type UnscheduledProgram,
 } from '@/lib/scheduleEngine'
-import { GATEWAYS, collegeGateway, gatewayShort, rankCollegesInGateways } from '@/utils/gateways'
+import {
+  GATEWAYS,
+  collegeGateway,
+  entryGateway,
+  gatewayClosedNotice,
+  gatewayRegistrationOpen,
+  gatewayShort,
+  rankCollegesInGateways,
+} from '@/utils/gateways'
 import { programPlaces, restorePublicationOrder } from '@/utils/resultPublication'
 import {
   buildFestWideCodeLetterPlan,
@@ -437,6 +445,34 @@ export interface ParticipationLimits {
   }
 }
 
+/** The gateway an entry belongs to: its own, or the one its college competes in. */
+const entryGatewayOf = (reg: { gateway?: string; collegeId: string }, colleges: College[]): string =>
+  entryGateway(reg, colleges)
+
+/**
+ * The college's gateway when that gateway's registration is closed, and null when it is
+ * open. Every leader action reads this, so the window is one answer, not three checks.
+ */
+const closedGatewayFor = (
+  state: {
+    registrationOpen: boolean
+    registrationGateways?: Record<string, boolean>
+    colleges: College[]
+  },
+  collegeId: string,
+): string | null => {
+  const college = state.colleges.find((c) => c.id === collegeId)
+  // A college this browser has never held is not evidence that its gateway is closed,
+  // so an unknown college is never locked out here; the database has the real row.
+  if (!college) return null
+  const gateway = collegeGateway(college)
+  return gatewayRegistrationOpen(state, gateway) ? null : gateway
+}
+
+/** A per-gateway map that came back from the database, or nothing at all. */
+const isGatewayMap = (value: unknown): value is Record<string, boolean> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
 const DEFAULT_PARTICIPATION_LIMITS: ParticipationLimits = {
   maxIndividualPerStudent: 4,
   maxGroupPerStudent: 3,
@@ -462,7 +498,13 @@ interface FestState {
   currentJudgeId: string
   currentParticipantId: string
   dashboardTheme: 'dark' | 'light'
+  /** The whole fest's registration switch. A gateway is open only when it is open and this is. */
   registrationOpen: boolean
+  /**
+   * Registration open/closed per gateway, because each gateway runs on its own day.
+   * A gateway missing from the map is open; see gatewayRegistrationOpen().
+   */
+  registrationGateways: Record<string, boolean>
   judgeScoringOpen: boolean
   registrationDeadline: string
   participationLimits: ParticipationLimits
@@ -526,6 +568,8 @@ interface FestState {
   deleteJudge: (id: string) => void
   setDashboardTheme: (theme: 'dark' | 'light') => void
   toggleRegistrationOpen: () => void
+  /** Open or close one gateway's registration window (Gateway 1 / 2 / 3). */
+  setGatewayRegistrationOpen: (gateway: string, open: boolean) => void
   toggleJudgeScoringOpen: () => void
   updateParticipationLimits: (patch: Partial<ParticipationLimits>) => void
   showToast: (msg: string) => void
@@ -822,6 +866,7 @@ const getInitialState = () => ({
   currentParticipantId: 'part-1',
   dashboardTheme: 'dark' as const,
   registrationOpen: true,
+  registrationGateways: {} as Record<string, boolean>,
   judgeScoringOpen: true,
   registrationDeadline: '2026-12-18',
   participationLimits: DEFAULT_PARTICIPATION_LIMITS,
@@ -1043,6 +1088,16 @@ export const useFestStore = create<FestState>()(
           set((state) => ({
             registrationOpen: !state.registrationOpen,
             toastMessage: !state.registrationOpen ? 'Registration window opened (Demo)' : 'Registration window closed (Demo)',
+          })),
+        /**
+         * One gateway's window. Opening a gateway also lifts the fest-wide switch, because
+         * "open Gateway 2" cannot mean anything while the whole fest is closed.
+         */
+        setGatewayRegistrationOpen: (gateway, open) =>
+          set((state) => ({
+            registrationGateways: { ...state.registrationGateways, [gateway]: open },
+            registrationOpen: open ? true : state.registrationOpen,
+            toastMessage: `${gatewayShort(gateway)} registration ${open ? 'open - colleges can add and change entries' : 'closed - entries are locked'}`,
           })),
         toggleJudgeScoringOpen: () =>
           set((state) => ({
@@ -1272,7 +1327,17 @@ export const useFestStore = create<FestState>()(
           const state = get()
           const event = state.events.find((e) => e.id === reg.eventId)
           if (!event) return { ok: false, error: 'Event not found.' }
-          if (!state.registrationOpen) return { ok: false, error: 'Registration window is currently closed by Super Admin.' }
+          // The gateway the entry belongs to, not the whole fest: each gateway closes on
+          // its own day, so a college in Gateway 2 can still register while Gateway 1 is done.
+          // A college this browser has never held is left to the database to judge.
+          const entryCollege = state.colleges.find((c) => c.id === reg.collegeId)
+          const entryGateway = entryCollege ? entryGatewayOf(reg, state.colleges) : ''
+          if (entryGateway && !gatewayRegistrationOpen(state, entryGateway)) {
+            return {
+              ok: false,
+              error: `${gatewayClosedNotice(entryGateway)} New entries cannot be added now. Ask the admin to open it.`,
+            }
+          }
 
           const limits = state.participationLimits || DEFAULT_PARTICIPATION_LIMITS
           const maxCollege = limits.maxEntriesPerCollegePerItem > 0 ? limits.maxEntriesPerCollegePerItem : event.maxEntriesPerCollege
@@ -2525,8 +2590,9 @@ export const useFestStore = create<FestState>()(
           if (reg.collegeId !== state.currentCollegeId) {
             return { ok: false, error: 'That entry belongs to another college.' }
           }
-          if (!state.registrationOpen) {
-            return { ok: false, error: 'Registration is closed, so entries are locked. Ask the admin to change this one.' }
+          const closedGateway = closedGatewayFor(state, reg.collegeId)
+          if (closedGateway) {
+            return { ok: false, error: `${gatewayClosedNotice(closedGateway)} Entries are locked - ask the admin to change this one.` }
           }
           if (patch.participantIds.length === 0) {
             return { ok: false, error: 'An entry needs at least one artist.' }
@@ -2579,8 +2645,9 @@ export const useFestStore = create<FestState>()(
           if (reg.collegeId !== state.currentCollegeId) {
             return { ok: false, error: 'That entry belongs to another college.' }
           }
-          if (!state.registrationOpen) {
-            return { ok: false, error: 'Registration is closed, so entries are locked. Ask the admin to remove this one.' }
+          const closedGateway = closedGatewayFor(state, reg.collegeId)
+          if (closedGateway) {
+            return { ok: false, error: `${gatewayClosedNotice(closedGateway)} Entries are locked - ask the admin to remove this one.` }
           }
 
           const removed = await deleteRegistrationRemote(regId)
@@ -2839,6 +2906,7 @@ export const useFestStore = create<FestState>()(
           currentJudgeId: state.currentJudgeId,
           dashboardTheme: state.dashboardTheme,
           registrationOpen: state.registrationOpen,
+          registrationGateways: state.registrationGateways,
           judgeScoringOpen: state.judgeScoringOpen,
           participationLimits: state.participationLimits,
           colleges: state.colleges,
@@ -2976,6 +3044,7 @@ function extractSyncPayload(state: FestState): SyncableFestData {
     incidents: state.incidents,
     participationLimits: state.participationLimits,
     registrationOpen: state.registrationOpen,
+    registrationGateways: state.registrationGateways,
     judgeScoringOpen: state.judgeScoringOpen,
     mediaAccessCode: state.mediaAccessCode,
   }
@@ -3258,6 +3327,7 @@ async function syncOnce(force: boolean): Promise<void> {
           ...(Array.isArray(snapshot.judges) && snapshot.judges.length > 0 ? { judges: snapshot.judges as Judge[] } : {}),
           ...(snapshot.participationLimits ? { participationLimits: snapshot.participationLimits as ParticipationLimits } : {}),
           ...(typeof snapshot.registrationOpen === 'boolean' ? { registrationOpen: snapshot.registrationOpen } : {}),
+          ...(isGatewayMap(snapshot.registrationGateways) ? { registrationGateways: snapshot.registrationGateways } : {}),
         }))
       } finally {
         isHydratingFromRemote = false
@@ -3480,6 +3550,7 @@ async function syncOnce(force: boolean): Promise<void> {
         ...(Array.isArray(remote.incidents) ? { incidents: remote.incidents as IncidentReport[] } : {}),
         ...(remote.participationLimits ? { participationLimits: remote.participationLimits as ParticipationLimits } : {}),
         ...(typeof remote.registrationOpen === 'boolean' ? { registrationOpen: remote.registrationOpen } : {}),
+        ...(isGatewayMap(remote.registrationGateways) ? { registrationGateways: remote.registrationGateways } : {}),
         ...(typeof remote.judgeScoringOpen === 'boolean' ? { judgeScoringOpen: remote.judgeScoringOpen } : {}),
       }
     })
@@ -3601,6 +3672,7 @@ useFestStore.subscribe((state, prevState) => {
     state.replacements !== prevState.replacements ||
     state.participationLimits !== prevState.participationLimits ||
     state.registrationOpen !== prevState.registrationOpen ||
+    state.registrationGateways !== prevState.registrationGateways ||
     state.judgeScoringOpen !== prevState.judgeScoringOpen
   if (!changed) return
   if (syncTimer) clearTimeout(syncTimer)
