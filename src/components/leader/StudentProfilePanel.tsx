@@ -4,6 +4,7 @@ import { useFestStore } from '@/store/useFestStore'
 import { EditEntryModal } from '@/components/leader/EditEntryModal'
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete'
 import { cn } from '@/utils/cn'
+import { collegeGateway, gatewayRegistrationOpen, gatewayShort } from '@/utils/gateways'
 import { codeLabel } from '@/utils/participantCodes'
 import type { AgeCategory } from '@/types'
 
@@ -81,6 +82,7 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
   const scores = useFestStore((s) => s.scores)
   const colleges = useFestStore((s) => s.colleges)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
+  const registrationGateways = useFestStore((s) => s.registrationGateways)
   const authenticatedRole = useFestStore((s) => s.authenticatedRole)
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
   const participationLimits = useFestStore((s) => s.participationLimits)
@@ -133,7 +135,12 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
   // The admin can change any entry at any time. A college leader can change its own
   // entries, and only while the registration window is open; after that they lock.
   const isAdmin = authenticatedRole === 'super_admin'
-  const canEdit = isAdmin || (authenticatedRole === 'college_leader' && registrationOpen && student.collegeId === currentCollegeId)
+  // The student's own gateway decides, not the whole fest: each gateway's registration
+  // closes on its own day.
+  const studentGateway = college ? collegeGateway(college) : ''
+  const studentEntriesOpen =
+    !studentGateway || gatewayRegistrationOpen({ registrationOpen, registrationGateways }, studentGateway)
+  const canEdit = isAdmin || (authenticatedRole === 'college_leader' && studentEntriesOpen && student.collegeId === currentCollegeId)
   const editingReg = editingId ? registrations.find((r) => r.id === editingId) : undefined
   const deletingReg = deletingId ? registrations.find((r) => r.id === deletingId) : undefined
   const confirmDelete = async () => {
@@ -299,9 +306,12 @@ export const StudentProfilePanel: React.FC<StudentProfilePanelProps> = ({
                         <Trash2 className="h-3 w-3" /> Delete
                       </button>
                     </>
-                  ) : authenticatedRole === 'college_leader' && !registrationOpen ? (
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-0.5 text-[10px] font-semibold opacity-65">
-                      <Lock className="h-3 w-3" /> Locked
+                  ) : authenticatedRole === 'college_leader' && !studentEntriesOpen ? (
+                    <span
+                      title={studentGateway ? `Registration is closed for ${gatewayShort(studentGateway)}` : 'Registration is closed'}
+                      className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-0.5 text-[10px] font-semibold opacity-65"
+                    >
+                      <Lock className="h-3 w-3" /> Locked{studentGateway ? ` · ${gatewayShort(studentGateway)} closed` : ''}
                     </span>
                   ) : null}
                 </div>
