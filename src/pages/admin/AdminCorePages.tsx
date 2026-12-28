@@ -59,7 +59,7 @@ import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/utils/cn'
-import { GATEWAYS, collegeGateway, gatewayOrder, gatewayShort } from '@/utils/gateways'
+import { GATEWAYS, collegeGateway, gatewayOrder, gatewayRegistrationOpen, gatewayShort } from '@/utils/gateways'
 import { downloadCsvFile } from '@/utils/export'
 import { buildTablePdf, downloadBlob, type PdfTableSection } from '@/utils/schedulePdf'
 import { buildPrintFormsPdf, type PrintFormSheet } from '@/utils/printFormsPdf'
@@ -1555,8 +1555,9 @@ export const AdminRegistrationsPage: React.FC = () => {
   const scheduleSettings = useFestStore((s) => s.scheduleSettings)
   const scores = useFestStore((s) => s.scores)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
+  const registrationGateways = useFestStore((s) => s.registrationGateways)
+  const setGatewayRegistrationOpen = useFestStore((s) => s.setGatewayRegistrationOpen)
   const participationLimits = useFestStore((s) => s.participationLimits)
-  const toggleRegistrationOpen = useFestStore((s) => s.toggleRegistrationOpen)
   // Students, entries and students-on-entries, the same three numbers the Overview
   // shows: an entry is never counted as a student and a student is never counted
   // as an entry.
@@ -2218,17 +2219,41 @@ export const AdminRegistrationsPage: React.FC = () => {
             <Hash className="w-3.5 h-3.5" />
             Code letters
           </button>
-          <button
-            type="button"
-            onClick={toggleRegistrationOpen}
+          {/* One window per gateway, because each gateway runs on its own day: Gateway 1's
+              entries close when Gateway 1 is over while Gateways 2 and 3 keep taking them.
+              A closed gateway is locked at the database too, not only drawn here. */}
+          <div
             className={cn(
-              'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold cursor-pointer',
-              registrationOpen ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+              'flex flex-wrap items-center gap-1.5 rounded-xl border px-1.5 py-1.5',
+              light ? 'border-[#0D0D0D]/10 bg-[#0D0D0D]/[0.03]' : 'border-white/10 bg-white/5',
             )}
           >
-            {registrationOpen ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-            {registrationOpen ? 'Registration Window: OPEN' : 'Registration Window: CLOSED'}
-          </button>
+            <span className="pl-1.5 pr-0.5 text-[10px] font-black uppercase tracking-[0.16em] opacity-60">
+              Registration
+            </span>
+            {GATEWAYS.map((gw) => {
+              const open = gatewayRegistrationOpen({ registrationOpen, registrationGateways }, gw)
+              return (
+                <button
+                  key={gw}
+                  type="button"
+                  aria-pressed={open}
+                  title={`${gw}: registration ${open ? 'open' : 'closed'}. Click to ${open ? 'close' : 'open'} it.`}
+                  onClick={() => setGatewayRegistrationOpen(gw, !open)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition',
+                    open
+                      ? 'border-emerald-500/30 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'
+                      : 'border-rose-500/30 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30',
+                  )}
+                >
+                  {open ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                  {gatewayShort(gw)}
+                  <span className="opacity-75">{open ? 'OPEN' : 'CLOSED'}</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       </div>
 
@@ -2275,6 +2300,9 @@ export const AdminRegistrationsPage: React.FC = () => {
                     : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
                 )}
               >
+                {gw !== 'all' && !gatewayRegistrationOpen({ registrationOpen, registrationGateways }, gw) ? (
+                  <Lock className="mr-1 inline h-3 w-3 align-[-2px]" />
+                ) : null}
                 {gw === 'all'
                   ? `All gateways (${counts.complete}/${counts.total} registered · ${counts.started} started)`
                   : `${gatewayShort(gw)} (${counts.complete}/${counts.total} registered · ${counts.started} started)`}
