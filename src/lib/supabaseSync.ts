@@ -27,6 +27,8 @@ export interface SyncableFestData {
   incidents?: unknown[]
   participationLimits?: unknown
   registrationOpen?: boolean
+  /** Registration open/closed per gateway: { "Gateway 1 · Azhiyur": false }. */
+  registrationGateways?: Record<string, boolean>
   judgeScoringOpen?: boolean
   mediaAccessCode?: string
   updatedAt?: number
