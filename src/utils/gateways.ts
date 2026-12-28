@@ -20,6 +20,24 @@ export const gatewayShort = (gateway: string): string => (gateway.split('·')[0]
 export const collegeGateway = (college: { district?: string }): string => college.district || DEFAULT_GATEWAY
 
 /**
+ * The registration window of one gateway.
+ *
+ * The admin opens and closes each gateway's registration on its own, because the three
+ * fest days are three separate days: Gateway 1's entries close when Gateway 1 runs, while
+ * Gateways 2 and 3 are still collecting. `registrationOpen` stays underneath as the whole
+ * fest's switch - a gateway is only open when it is open and the fest is - and a gateway
+ * the admin never touched counts as open, which is what a fresh fest is.
+ */
+export const gatewayRegistrationOpen = (
+  state: { registrationOpen: boolean; registrationGateways?: Record<string, boolean> },
+  gateway: string,
+): boolean => state.registrationOpen && (state.registrationGateways?.[gateway] ?? true)
+
+/** "Registration is closed for Gateway 1" - the one sentence a leader reads. */
+export const gatewayClosedNotice = (gateway: string): string =>
+  `Registration is closed for ${gatewayShort(gateway)}.`
+
+/**
  * The gateway an entry (registration) or score belongs to: its own gateway when
  * set, otherwise the gateway of its college.
  */
