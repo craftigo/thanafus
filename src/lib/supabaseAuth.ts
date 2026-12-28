@@ -257,6 +257,7 @@ export type RegistrationSyncFailure =
   | 'pre-clear'
   | 'timeout'
   | 'wrong-college'
+  | 'closed-gateway'
   | 'server'
 
 export type RegistrationSyncResult =
@@ -282,6 +283,8 @@ export function registrationFailureMessage(reason: RegistrationSyncFailure, serv
       return 'The shared database did not answer in time, so the entry is only on this device. It usually clears in a moment - retry.'
     case 'wrong-college':
       return `This browser is signed in to a different college, so the shared database refused the entry. ${SIGN_IN_AS_COLLEGE}`
+    case 'closed-gateway':
+      return 'Registration is closed for this gateway, so the entry was not saved. Ask the admin if it should be open.'
     default:
       return serverMessage
         ? `The shared database refused the entry: ${serverMessage}`
@@ -299,6 +302,7 @@ function registrationFailureReason(error: { message?: string; code?: string } | 
   if (error?.code === '57014' || /statement timeout|canceling statement/i.test(message)) return 'timeout'
   if (/before the last clear/i.test(message)) return 'pre-clear'
   if (/does not belong to your college/i.test(message)) return 'wrong-college'
+  if (/registration is closed/i.test(message)) return 'closed-gateway'
   if (/not a college account/i.test(message)) return 'not-college-account'
   return 'server'
 }
