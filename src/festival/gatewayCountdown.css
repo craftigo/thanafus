@@ -1,0 +1,182 @@
+/* The cabinet, aerial and dials share a 100-unit illustration grid. */
+.gatewayRadio {
+  font-size:clamp(3.9px,min(.54vw,.565svh),6.2px);
+  width:100em;
+  max-width:94vw;
+  position:relative;
+  flex:none;
+  margin:0 auto 4.6em;
+  isolation:isolate;
+  color:var(--ink);
+  --outline:max(1.65px,.47em) solid var(--ink);
+}
+.gatewayRadio::before,.gatewayRadio::after {
+  content:"";
+  position:absolute;
+  bottom:-1.15em;
+  width:8.2em;
+  height:2.2em;
+  background:var(--navy);
+  border:var(--outline);
+  border-radius:.9em;
+  z-index:-1;
+}
+.gatewayRadio::before { left:6em }
+.gatewayRadio::after { right:6em }
+.radioAntenna {
+  position:absolute;
+  bottom:calc(100% - 1.1em);
+  left:-3.8em;
+  width:18.4em;
+  height:auto;
+  overflow:visible;
+  z-index:-1;
+}
+.radioCabinet {
+  position:relative;
+  display:grid;
+  grid-template-columns:14em 23em 1fr 7em;
+  align-items:center;
+  gap:1.6em;
+  background:#ffc43d;
+  padding:1.35em 2.2em 1.95em;
+  border:var(--outline);
+  border-radius:4em;
+  box-shadow:inset 0 .76em #ffe895,inset 0 -1.15em #f58e25,0 .45em var(--ink),0 1.45em 0 #2b388e20;
+}
+.radioCabinet svg { width:100%; height:auto }
+.radioEvent {
+  line-height:1;
+  text-align:center;
+  display:grid;
+  justify-items:center;
+  gap:.7em;
+  white-space:nowrap;
+}
+.radioChannel {
+  display:flex;
+  align-items:center;
+  gap:.32em;
+  font:800 max(10px,2.83em)/1 var(--display);
+  text-transform:uppercase;
+  letter-spacing:.055em;
+}
+.radioNext {
+  color:white;
+  background:#223080;
+  padding:.19em .38em .16em;
+  border-radius:.28em;
+}
+.radioEvent strong { color:#1e2773; font:400 5.27em/1 var(--title); letter-spacing:-.025em }
+.radioEvent time { font:900 max(9.7px,2.82em)/1 var(--body); letter-spacing:-.025em }
+.radioDisplay {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  align-items:center;
+  background:#233080;
+  color:#fff;
+  height:14em;
+  padding:0 1em;
+  border:var(--outline);
+  border-radius:2.25em;
+  box-shadow:inset 0 .75em #151d54,0 .52em #ffeda5;
+}
+.radioDisplay span {
+  position:relative;
+  text-align:center;
+  color:#cceeff;
+  text-transform:uppercase;
+  font:900 max(8px,2.28em)/1.15 var(--body);
+  letter-spacing:.055em;
+}
+.radioDisplay span + span::before {
+  content:"";
+  width:.28em;
+  height:.28em;
+  background:#ffcf54;
+  border-radius:50%;
+  box-shadow:0 .86em #ffcf54;
+  position:absolute;
+  left:-.14em;
+  top:25%;
+}
+.radioDisplay b {
+  display:block;
+  color:white;
+  font:800 3em/1.09 var(--display);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.015em;
+  margin-bottom:.1em;
+}
+.radioDisplay .radioSeconds { color:#ff8585 }
+.radioDisplay .radioSeconds b { color:#ff5757 }
+.radioNeedle { transform-origin:20px 19px; transform:rotate(38deg) }
+@media (prefers-reduced-motion:no-preference) {
+  .radioWaves path { animation:radioWave 2.5s ease-in-out infinite }
+  .radioWaves path + path { animation-delay:.22s }
+  .radioNeedle { transition:transform .32s ease-out }
+  .gatewayRadio:hover .radioNeedle { transform:rotate(110deg) }
+  .radioDisplay b { animation:radioFlip .23s ease-out }
+  .radioDisplay b.ticked { animation-name:radioFlipNext }
+}
+@keyframes radioWave {
+  0%,80%,100% { opacity:.18 }
+  22%,38% { opacity:1 }
+}
+@keyframes radioFlip {
+  from { transform:translateY(-.09em) rotateX(58deg); opacity:.58 }
+}
+@keyframes radioFlipNext {
+  from { transform:translateY(-.09em) rotateX(58deg); opacity:.58 }
+}
+
+/* Keep the extra artwork between the logo and towers, clear of the phone dock. */
+@media (min-width:730px) {
+  #gateways:has(.gatewayRadio:not([hidden])) .intro { padding-top:10px }
+  #gateways:has(.gatewayRadio:not([hidden])) #heading { padding-block:calc(var(--mark-h) * .13) calc(var(--mark-h) * .16) }
+  #gateways:has(.gatewayRadio:not([hidden])) .cloud-s { left:10%; top:49% }
+  #gateways:has(.gatewayRadio:not([hidden])) .gateways {
+    width:min(92%,(var(--scene-height) - var(--bar)) * 1.68 - 195px,1980px);
+    margin-bottom:max(28px,calc(var(--scene-height) * .037));
+  }
+}
+@media (min-width:730px) and (max-height:739px) {
+  #gateways:has(.gatewayRadio:not([hidden])) { --scene-height:max(675px,100svh) }
+}
+@media (max-width:729px), (max-width:1000px) and (max-height:520px) {
+  .gatewayRadio { font-size:min(.90vw,max(3.32px,.47svh),4.15px); margin-block:1.5em 5.2em }
+  .radioCabinet { grid-template-columns:13em 25em 1fr 7em; gap:1.4em; padding:1.6em 1.8em 2.2em }
+  .radioDisplay { height:max(14em,51px) }
+  #gateways:has(.gatewayRadio:not([hidden])) .intro {
+    --mark-h:clamp(74px,min(30vw,13.4svh),148px);
+    margin:clamp(9px,1.8svh,20px) auto 0;
+  }
+  #gateways:has(.gatewayRadio:not([hidden])) #heading { padding-block:calc(var(--mark-h) * .11) }
+  #gateways:has(.gatewayRadio:not([hidden])) .gateways {
+    width:min(99%,max(240px,calc(75svh - 270px)),470px);
+    margin:auto;
+    gap:clamp(9px,1.7svh,18px) 0;
+  }
+  #gateways:has(.gatewayRadio:not([hidden])) .cloud-l { top:21% }
+  #gateways:has(.gatewayRadio:not([hidden])) .cloud-s { top:25% }
+  #gateways:has(.gatewayRadio:not([hidden])) .cloud-m { top:81%; left:0 }
+  #gateways:has(.gatewayRadio:not([hidden])) .cloud-r { top:84% }
+  #gateways:has(.gatewayRadio:not([hidden])) .goldbird { top:76% }
+  #gateways:has(.gatewayRadio:not([hidden])) .redbird { top:75%; left:5% }
+}
+@media (max-width:345px) {
+  .radioCabinet { grid-template-columns:13em 27em 1fr; gap:1.6em; padding-inline:2.1em 2.7em }
+  .radioDials { display:none }
+}
+@media (max-width:729px) and (max-height:690px), (max-width:1000px) and (max-height:520px) {
+  #gateways:has(.gatewayRadio:not([hidden])) .intro { --mark-h:min(30vw,16svh); margin-block:2.8svh 1.3svh }
+  #gateways:has(.gatewayRadio:not([hidden])) .gateways { flex-wrap:nowrap; width:min(98%,92svh) }
+  #gateways:has(.gatewayRadio:not([hidden])) .gate { width:32% }
+  #gateways:has(.gatewayRadio:not([hidden])) .gate .tag { font-size:clamp(12px,3.5vw,15px); padding-inline:.76em; gap:.38em }
+  #gateways:has(.gatewayRadio:not([hidden])) .cloud-m,
+  #gateways:has(.gatewayRadio:not([hidden])) .cloud-r { display:none }
+  #gateways:has(.gatewayRadio:not([hidden])) .bird { top:61%; width:min(11%,48px) }
+  #gateways:has(.gatewayRadio:not([hidden])) .goldbird { right:2% }
+  #gateways:has(.gatewayRadio:not([hidden])) .redbird { left:2% }
+  #gateways:has(.gatewayRadio:not([hidden])) .frequency { bottom:7% }
+}

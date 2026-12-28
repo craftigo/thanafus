@@ -5,6 +5,9 @@ import './theme.css'
 import './connected.css'
 import './phone.css'
 import './titleMotion.css'
+import './gatewayCountdown.css'
+import { mountGatewayCountdown } from './gatewayCountdown.js'
+import { dayWindow } from '@/lib/scheduleEngine'
 import './gallery.css'
 import { folderIllustrations } from './folderArt.js'
 import { galleryGroups, galleryGroupById, galleryComingSoon, isFinaleFolder, groupForAlbum, albumById, albumName } from '@/lib/galleryFolders'
@@ -27,6 +30,7 @@ document.getElementById('root').addEventListener('error',event=>{
  }
 },true)
 document.getElementById('root').innerHTML = shell
+const setGatewayCountdown = mountGatewayCountdown(document.querySelector('.gatewayRadio'))
 let cdic = initialFestival
 let loading = null
 function refreshFestival(){
@@ -128,6 +132,8 @@ function programIcon(p,fallback){
  return /\b(?:vaank|adhan|azaan|azan)\b/i.test(p.title)?'program-adhan':fallback
 }
 function updateHome(){
+const athinhal = gateways[1]
+setGatewayCountdown(athinhal.date, dayWindow(cdic.settings, athinhal.gateway).start)
 all('.gateways .gate').forEach((button,i)=>{
  const g=gateways[i]
  button.setAttribute('aria-label',g.name+' gateway, explore '+g.colleges.length+' colleges')
