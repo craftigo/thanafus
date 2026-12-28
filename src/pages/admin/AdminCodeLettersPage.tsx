@@ -16,6 +16,8 @@ import {
   Trophy,
 } from 'lucide-react'
 import { useFestStore } from '@/store/useFestStore'
+import type { Participant } from '@/types'
+import { codeText } from '@/utils/participantCodes'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { cn } from '@/utils/cn'
@@ -27,6 +29,32 @@ function indexToCodeLetter(idx: number): string {
   const first = LETTERS[Math.floor(idx / 26) - 1] || 'A'
   const second = LETTERS[idx % 26]
   return `${first}${second}`
+}
+
+/**
+ * What the Chest No column shows.
+ *
+ * The column keeps its name and its place, but the number in it is the student's own
+ * HFZ code (HFZ001), the one the ID card and the printed forms carry, not the chest
+ * number the college gave them: the roster keeps that number untouched, so this is a
+ * display-only swap and no stored row changes. A student with no code shows "No HFZ"
+ * instead of a number that would read as a code, and an entry with nobody on record
+ * (a team entry with no members attached) shows a dash.
+ */
+function chestColumnFor(
+  reg: { codeLetter?: string; participantIds: string[] },
+  participants: Participant[],
+): { text: string; missing: boolean } {
+  const roster = reg.participantIds
+    .map((pid) => participants.find((p) => p.id === pid))
+    .filter((person): person is Participant => Boolean(person))
+  const codes = roster.map((person) => codeText(person.codeLetter)).filter(Boolean)
+  if (codes.length > 0) return { text: codes.join(', '), missing: false }
+  // An entry saved before its students carried a code can still hold the captain's
+  // code in its own field; the judge sheet reads that field the same way.
+  const own = (reg.codeLetter ?? '').trim()
+  if (/^HFZ\d+$/i.test(own)) return { text: own.toUpperCase(), missing: false }
+  return { text: roster.length > 0 ? 'No HFZ' : '—', missing: true }
 }
 
 export const AdminCodeLettersPage: React.FC = () => {
@@ -1104,6 +1132,7 @@ export const AdminCodeLettersPage: React.FC = () => {
                       .map((pid) => participants.find((p) => p.id === pid))
                       .filter(Boolean)
                     const codeVal = draftCodes[reg.id] ?? reg.codeLetter ?? ''
+                    const chestColumn = chestColumnFor(reg, participants)
                     return (
                       <tr key={reg.id} className="hover:bg-white/[0.02]">
                         <td className="py-3 pr-4 font-mono text-slate-400">{idx + 1}</td>
@@ -1111,7 +1140,13 @@ export const AdminCodeLettersPage: React.FC = () => {
                           {memberList.map((m) => m?.fullName).join(', ') || reg.teamName || 'Team'}
                         </td>
                         <td className="py-3 pr-4 font-mono text-[#38BDF8]">
-                          {memberList.map((m) => m?.chestNumber).join(', ') || '—'}
+                          {chestColumn.missing ? (
+                            <span className="font-sans text-[10px] font-semibold text-slate-500">
+                              {chestColumn.text}
+                            </span>
+                          ) : (
+                            chestColumn.text
+                          )}
                         </td>
                         <td className="py-3 pr-4 text-slate-300">{col?.shortName || reg.collegeId}</td>
                         <td className="py-3 pr-4">
