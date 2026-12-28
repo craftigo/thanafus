@@ -47,7 +47,7 @@ import { Modal } from '@/components/ui/Modal'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { PhotoCropper } from '@/components/ui/PhotoCropper'
 import { AGE_CATEGORY_LABELS, ageRangeSummary, categoryFromDob } from '@/config/ageCategories'
-import { collegeGateway, gatewayShort } from '@/utils/gateways'
+import { collegeGateway, gatewayRegistrationOpen, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
 import { IdCardExport } from '@/components/admin/IdCardExport'
 import { codeLabel } from '@/utils/participantCodes'
@@ -1447,7 +1447,16 @@ export const LeaderRegisterEventPage: React.FC = () => {
   const participants = useFestStore((s) => s.participants)
   const registrations = useFestStore((s) => s.registrations)
   const currentCollegeId = useFestStore((s) => s.currentCollegeId)
+  const colleges = useFestStore((s) => s.colleges)
+  const registrationOpen = useFestStore((s) => s.registrationOpen)
+  const registrationGateways = useFestStore((s) => s.registrationGateways)
   const submitRegistration = useFestStore((s) => s.submitRegistration)
+  // The gateway this college registers in. Its window, not the whole fest's, decides
+  // whether a new entry can be filed today.
+  const myCollege = colleges.find((c) => c.id === currentCollegeId)
+  const myGateway = myCollege ? collegeGateway(myCollege) : ''
+  const entriesClosed =
+    Boolean(myGateway) && !gatewayRegistrationOpen({ registrationOpen, registrationGateways }, myGateway)
 
   const [step, setStep] = useState(1)
   const [catTab, setCatTab] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
@@ -1643,6 +1652,22 @@ export const LeaderRegisterEventPage: React.FC = () => {
       </ol>
 
       <div className={panel}>
+        {entriesClosed && !success ? (
+          <div
+            className={cn(
+              'mb-4 flex items-start gap-2.5 rounded-2xl border px-3.5 py-3',
+              light ? 'border-[#B45309]/35 bg-[#B45309]/[0.06]' : 'border-[#F4A629]/40 bg-[#F4A629]/10',
+            )}
+          >
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#F4A629]" />
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold">Registration is closed for {gatewayShort(myGateway)}</p>
+              <p className="text-[11px] opacity-70">
+                New entries are locked for your gateway. Ask the admin if it should be open.
+              </p>
+            </div>
+          </div>
+        ) : null}
         {sessionWarning && !success ? (
           <div className="mb-4 flex flex-wrap items-start justify-between gap-2 rounded-2xl border border-[#B45309]/40 bg-[#F4A629]/12 px-3.5 py-2.5 text-[11px] font-semibold text-[#FCE08B]">
             <span className="flex flex-wrap items-center gap-1.5">
@@ -2031,8 +2056,21 @@ export const LeaderRegisterEventPage: React.FC = () => {
                   <button type="button" onClick={() => setStep(2)} className={cn(secondaryButton, 'sm:w-40')}>
                     <ArrowLeft className="h-4 w-4" /> Back
                   </button>
-                  <button type="button" onClick={handleSubmit} className={cn(primaryButton, 'sm:flex-1')}>
-                    Submit registration <CheckCircle2 className="h-4 w-4" />
+                  <button
+                    type="button"
+                    disabled={entriesClosed}
+                    onClick={handleSubmit}
+                    className={cn(primaryButton, 'sm:flex-1', entriesClosed && 'cursor-not-allowed opacity-40')}
+                  >
+                    {entriesClosed ? (
+                      <>
+                        <Lock className="h-4 w-4" /> Registration closed
+                      </>
+                    ) : (
+                      <>
+                        Submit registration <CheckCircle2 className="h-4 w-4" />
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -2052,11 +2090,18 @@ export const LeaderEntriesPage: React.FC = () => {
   const participants = useFestStore((s) => s.participants)
   const colleges = useFestStore((s) => s.colleges)
   const registrationOpen = useFestStore((s) => s.registrationOpen)
+  const registrationGateways = useFestStore((s) => s.registrationGateways)
   const participationLimits = useFestStore((s) => s.participationLimits)
   const leaderUpdateEntry = useFestStore((s) => s.leaderUpdateEntry)
   const leaderDeleteEntry = useFestStore((s) => s.leaderDeleteEntry)
   const showToast = useFestStore((s) => s.showToast)
   const college = colleges.find((c) => c.id === currentCollegeId)
+  // This college's own gateway decides whether its entries can be changed, because each
+  // gateway's registration closes on its own day.
+  const myGateway = college ? collegeGateway(college) : ''
+  // Until this browser knows the college, the window is not read at all: a missing
+  // college must never lock a leader out of their own entries.
+  const entriesOpen = !myGateway || gatewayRegistrationOpen({ registrationOpen, registrationGateways }, myGateway)
   useCollegePhotos([currentCollegeId])
   const myRegs = registrations.filter((r) => r.collegeId === currentCollegeId)
   // An entry the shared database has not accepted yet. It stays on this page, with the
@@ -2226,7 +2271,7 @@ export const LeaderEntriesPage: React.FC = () => {
       <div
         className={cn(
           'flex items-start gap-2.5 rounded-2xl border px-3.5 py-3',
-          registrationOpen
+          entriesOpen
             ? light
               ? 'border-emerald-600/30 bg-emerald-600/5'
               : 'border-emerald-500/30 bg-emerald-500/10'
@@ -2235,20 +2280,20 @@ export const LeaderEntriesPage: React.FC = () => {
               : 'border-[#F4A629]/40 bg-[#F4A629]/10',
         )}
       >
-        {registrationOpen ? (
+        {entriesOpen ? (
           <Pencil className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
         ) : (
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#F4A629]" />
         )}
         <div className="space-y-0.5">
           <p className="text-xs font-semibold">
-            {registrationOpen
-              ? 'Registration is open — you can edit or delete your entries'
-              : 'Registration is closed — your entries are locked'}
+            {entriesOpen
+              ? `Registration is open for ${gatewayShort(myGateway)} — you can edit or delete your entries`
+              : `Registration is closed for ${gatewayShort(myGateway)} — your entries are locked`}
           </p>
           <p className="text-[11px] opacity-70">
-            {registrationOpen
-              ? 'A wrong artist or captain can be fixed right here, without asking the admin. When the window closes, entries lock.'
+            {entriesOpen
+              ? 'A wrong artist or captain can be fixed right here, without asking the admin. When this gateway’s window closes, entries lock.'
               : 'Only the admin can change an entry now. Tell them the event and what needs fixing.'}
           </p>
         </div>
@@ -2434,7 +2479,7 @@ export const LeaderEntriesPage: React.FC = () => {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-current/10 pt-2.5">
                     <p className="text-[11px] opacity-70">Files: {r.uploadedFiles.join(', ') || 'None uploaded'}</p>
-                    {registrationOpen ? (
+                    {entriesOpen ? (
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
