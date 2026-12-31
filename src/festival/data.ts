@@ -29,6 +29,12 @@ export function festivalData(snapshot: SyncableFestData & { albums?: unknown[] }
   const scores = rows<ScoreEntry>(snapshot.scores).filter(s => s.status === 'published' && published.has(s.eventId))
   const schedule = rows<FestProgram>(snapshot.programs).filter(p => p.status === 'Published' && p.placement)
   const times = timesForPrograms(schedule, settings)
+  // Senior, Junior and General are three separate competitions. Each category score
+  // adds only the published points from the items that carry that age category, so
+  // the three together are the same earned figure the Total is built from.
+  const eventAges = new Map<string, string[]>(events.map(e => [e.id, (e.ageCategories ?? []) as string[]]))
+  const categoryPoints = (list: ScoreEntry[], age: string) => list.reduce(
+    (sum, s) => (eventAges.get(s.eventId)?.includes(age) ? sum + number(s.pointsAwarded) : sum), 0)
   const gateways = GATEWAYS.map((gateway, index) => {
     const name = labels[index]
     const day = gatewayDay(settings, gateway)
@@ -46,6 +52,8 @@ export function festivalData(snapshot: SyncableFestData & { albums?: unknown[] }
           id: c.id, name: escapeText(c.name), shortName: escapeText(c.shortName || c.name),
           code: escapeText(c.code), town: escapeText(c.city || seed?.city), gateway,
           artists: participants.filter(p => p.collegeId === c.id).length, earned, total, medals,
+          seniorPoints: categoryPoints(points,'senior'), juniorPoints: categoryPoints(points,'junior'),
+          generalPoints: categoryPoints(points,'general'),
           rank: number(c.rank), previous: number(c.previousRank),
           penalty: number(c.penaltyPoints ?? Math.max(0, earned-total)),
         }
