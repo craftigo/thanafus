@@ -1153,13 +1153,14 @@ function renderStandings(root, page, gatewayIndex = -1, initialMode = 'table') {
   }
   function renderTable(rows) {
     return '<div class="st-table"><table aria-label="'+gatewayName(selected)+' standings"><thead><tr>'+
-      heading('rank','Rank')+'<th class="st-move" scope="col">Move</th>'+heading('name','College')+'<th class="st-region" scope="col">Gateway</th>'+
-      heading('medals','Medals','st-awards')+heading('earned','Earned','st-earned')+heading('penalty','Penalty','st-penalty')+heading('total','Total')+
+      heading('rank','Rank')+'<th class="st-move" scope="col">Move</th>'+heading('name','College')+
+      heading('medals','Medals','st-awards')+heading('seniorPoints','Senior','st-senior')+heading('juniorPoints','Junior','st-junior')+
+      heading('generalPoints','General','st-general')+heading('earned','Earned','st-earned')+heading('penalty','Penalty','st-penalty')+heading('total','Total')+
       '</tr></thead><tbody>'+rows.map(c=>
       '<tr><td><span aria-label="Rank '+c.rank+'">#'+c.rank+'</span></td><td class="st-move">'+(c.previous&&c.previous!==c.rank?(c.previous>c.rank?'↑ ':'↓ ')+Math.abs(c.previous-c.rank):'—')+'</td>'+
       '<td><a data-st-college="'+c.code+'" href="'+profile(c)+'">'+teamIcon(c)+'<span>'+c.name+'<small>'+c.code+'</small></span></a></td>'+
-      '<td class="st-region">'+groups[c.index].name+'</td>'+
       '<td class="st-awards"><div>'+c.medals.map((m,i)=>'<span aria-label="'+m+' '+['gold','silver','bronze'][i]+'">'+m+'</span>').join('')+'</div></td>'+
+      '<td class="st-senior">'+c.seniorPoints+'</td><td class="st-junior">'+c.juniorPoints+'</td><td class="st-general">'+c.generalPoints+'</td>'+
       '<td class="st-earned">'+c.earned+'</td><td class="st-penalty">'+c.penalty+'</td><td>'+c.total+'</td></tr>').join('')+'</tbody></table></div>';
   }
   function updateList() {
@@ -1173,8 +1174,8 @@ function renderStandings(root, page, gatewayIndex = -1, initialMode = 'table') {
   }
   function exportTable() {
     const strip = str => '"'+String(str??'').replaceAll('"','""')+'"';
-    const csv = [['Gateway','Code','College','Town','Rank','Gold','Silver','Bronze','Earned','Penalty','Total'], ...matching().map(c =>
-      [c.gateway,c.code,c.name,c.town,c.rank,...c.medals,c.earned,c.penalty,c.total])].map(row => row.map(strip).join(',')).join('\r\n');
+    const csv = [['Code','College','Town','Rank','Gold','Silver','Bronze','Senior','Junior','General','Earned','Penalty','Total'], ...matching().map(c =>
+      [c.code,c.name,c.town,c.rank,...c.medals,c.seniorPoints,c.juniorPoints,c.generalPoints,c.earned,c.penalty,c.total])].map(row => row.map(strip).join(',')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
     link.download = 'thanafus-'+groups[selected].name.toLowerCase()+'-standings.csv';
