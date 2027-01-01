@@ -100,6 +100,81 @@ export const PosterThumb: React.FC<{
           ) : null}
         </div>
 
+        {entry.members && entry.members.length > 1 ? (
+          /* A General entry with several students: the college on the line the team name
+             used to sit on, then every name, then every photo. */
+          <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+            <div
+              style={{
+                font: '800 15px/1.25 Manrope, Nunito, Arial, sans-serif',
+                color: INK,
+                overflowWrap: 'anywhere',
+              }}
+              title={entry.college}
+            >
+              {entry.college}
+            </div>
+            <ul
+              style={{
+                margin: 0,
+                padding: 0,
+                listStyle: 'none',
+                display: 'grid',
+                gap: 2,
+                font: '600 12px/1.35 Manrope, Nunito, Arial, sans-serif',
+                color: INK,
+                opacity: 0.85,
+              }}
+            >
+              {entry.members.map((person, index) => (
+                <li key={`${person.name}-${index}`} style={{ overflowWrap: 'anywhere' }}>
+                  {person.name}
+                </li>
+              ))}
+            </ul>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {entry.members.map((person, index) =>
+                person.photoUrl ? (
+                  <img
+                    key={`photo-${person.name}-${index}`}
+                    src={person.photoUrl}
+                    alt={person.name}
+                    title={person.name}
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 10,
+                      objectFit: 'cover',
+                      border: `1.75px solid ${INK}`,
+                      background: '#FAF6EE',
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : (
+                  <div
+                    key={`initials-${person.name}-${index}`}
+                    aria-hidden="true"
+                    title={person.name}
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 10,
+                      border: `1.75px solid ${INK}`,
+                      background: '#FAF6EE',
+                      display: 'grid',
+                      placeItems: 'center',
+                      font: '800 12px/1 Manrope, Nunito, Arial, sans-serif',
+                      color: INK,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {initialsOf(person.name)}
+                  </div>
+                ),
+              )}
+            </div>
+          </div>
+        ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
           {entry.photoUrl ? (
             <img
@@ -163,6 +238,7 @@ export const PosterThumb: React.FC<{
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {label ? (

@@ -30,6 +30,22 @@ export interface PosterEntry {
   photoUrl?: string
   /** A second line under the name, for a team entry ("10 members"). */
   caption?: string
+  /**
+   * Every student on a General program's entry, in entry order. Only a General entry
+   * that carries several students fills this, and only that card changes shape: the
+   * college takes the line the team name used to sit on, then every name, then every
+   * photo. Senior and Junior cards never read it.
+   */
+  members?: PosterMember[]
+}
+
+export interface PosterMember {
+  /** The student's id, so a card can hang that student's photo on the right name. */
+  id?: string
+  name: string
+  chest: string
+  /** A data URL or same-origin URL. Empty draws the initials instead. */
+  photoUrl?: string
 }
 
 type PosterFont = 'display' | 'body' | 'title'
@@ -419,11 +435,22 @@ export function posterEntryFrom(
     teamName?: string
     codeLetter?: string
     collegeName?: string
+    /** True for a General program, the one section whose entries carry a whole team. */
+    general?: boolean
   },
-  people: Array<{ fullName?: string; chestNumber?: string }>,
+  people: Array<{ id?: string; fullName?: string; chestNumber?: string }>,
   photoUrl?: string,
 ): PosterEntry {
   const named = people.map((person) => (person.fullName ?? '').trim()).filter(Boolean)
+  // A General entry with several students prints them all instead of a team name.
+  const members = (source.general ? people : [])
+    .map((person) => ({
+      id: person.id,
+      name: (person.fullName ?? '').trim(),
+      chest: (person.chestNumber ?? '').trim(),
+    }))
+    .filter((person) => person.name)
+  const teamCard = members.length > 1
   const chests = people.map((person) => (person.chestNumber ?? '').trim()).filter(Boolean)
   const team = (source.teamName ?? '').trim()
   const name =
@@ -445,5 +472,6 @@ export function posterEntryFrom(
     chest: chest ? `Chest no ${chest}` : '',
     college: source.collegeName ?? '',
     photoUrl,
+    ...(teamCard ? { members } : {}),
   }
 }
