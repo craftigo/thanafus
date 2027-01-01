@@ -143,6 +143,7 @@ export const AdminResultsPage: React.FC = () => {
               teamName: reg?.teamName,
               codeLetter: reg?.codeLetter || sc.codeLetter,
               collegeName: college?.name,
+              general: (inspectEvent.ageCategories ?? []).includes('general'),
             },
             people,
           ),

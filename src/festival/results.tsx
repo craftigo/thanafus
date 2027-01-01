@@ -20,6 +20,8 @@ interface Winner {
   score: ScoreEntry
   entry: PosterEntry
   participantId?: string
+  /** Every student on the entry, so a General card can show all of their photos. */
+  memberIds: string[]
 }
 
 interface ProgramGroup {
@@ -53,6 +55,7 @@ function groupResults(data: Festival): ProgramGroup[] {
       place,
       score,
       participantId: score.participantIds?.[0],
+      memberIds: people.map((person) => person.id),
       entry: posterEntryFrom(
         {
           place,
@@ -61,6 +64,7 @@ function groupResults(data: Festival): ProgramGroup[] {
           teamName: score.teamName,
           codeLetter: score.codeLetter,
           collegeName: college?.name,
+          general: (event.ageCategories ?? []).includes('general'),
         },
         people,
       ),
@@ -122,7 +126,9 @@ export const ResultsPostersPage: React.FC<{ data: Festival; initialGateway?: num
 
   const photos = useWinnerPhotos(
     matching.flatMap((group) =>
-      group.winners.map((winner) => winner.participantId).filter((id): id is string => Boolean(id)),
+      group.winners
+        .flatMap((winner) => [winner.participantId, ...winner.memberIds])
+        .filter((id): id is string => Boolean(id)),
     ),
   )
   const storedPhotos = useMemo(() => {
@@ -233,6 +239,11 @@ export const ResultsPostersPage: React.FC<{ data: Festival; initialGateway?: num
                           (winner.participantId &&
                             (photos[winner.participantId] || storedPhotos[winner.participantId])) ||
                           undefined,
+                        members: winner.entry.members?.map((person) => ({
+                          ...person,
+                          photoUrl:
+                            (person.id && (photos[person.id] || storedPhotos[person.id])) || undefined,
+                        })),
                       }}
                     />
                   ))}
