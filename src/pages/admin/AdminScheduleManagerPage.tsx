@@ -50,7 +50,7 @@ import {
   type SheetRow,
   type SheetStage,
 } from '@/utils/scheduleSheetPdf'
-import { contestantCounts, entriesByProgram } from '@/utils/contestants'
+import { contestantCounts, entriesByProgram, entryGroupsByProgram } from '@/utils/contestants'
 import { programIdentity } from '@/data/mock/schedulePrograms'
 import { GATEWAYS, gatewayShort } from '@/utils/gateways'
 import { cn } from '@/utils/cn'
@@ -184,6 +184,12 @@ export const AdminScheduleManagerPage: React.FC = () => {
     () => entriesByProgram(programs, registrations, colleges),
     [programs, registrations, colleges],
   )
+  // The teams behind each program, kept apart: a group item's teams take the stage one
+  // after another, so the clash check has to know which team is on when.
+  const entryGroups = useMemo(
+    () => entryGroupsByProgram(programs, registrations, colleges),
+    [programs, registrations, colleges],
+  )
   const gatewayPrograms = useMemo(
     () =>
       programs
@@ -201,9 +207,12 @@ export const AdminScheduleManagerPage: React.FC = () => {
   const personName = (id: string) =>
     participants.find((person) => person.id === id)?.fullName ?? id
   const conflicts = useMemo(
-    () => detectProgramConflicts(gatewayPrograms, settings, venueName, personName),
+    () =>
+      detectProgramConflicts(gatewayPrograms, settings, venueName, personName, (programId) =>
+        entryGroups.get(programId),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [gatewayPrograms, settings],
+    [gatewayPrograms, settings, entryGroups],
   )
 
   const collegeNames = useMemo(

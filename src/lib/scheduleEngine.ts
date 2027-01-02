@@ -407,14 +407,70 @@ export interface ProgramConflict {
 }
 
 /**
+ * True when a program runs as a group: its teams take the stage one after another
+ * inside the program's own block. Mirrors how programMinutes decides the same thing,
+ * so the length and the clash check never disagree about what a group item is.
+ */
+const runsAsGroup = (program: FestProgram): boolean =>
+  program.groupProgram === undefined
+    ? program.type === 'Group' || Boolean(program.fixedMinutes && program.fixedMinutes > 0)
+    : program.groupProgram
+
+/** A stretch of the day one student is actually needed for. */
+interface BusyWindow {
+  start: string
+  end: string
+}
+
+/**
+ * When each student is needed inside one program.
+ *
+ * A group item is a single block on the stage that holds every team's turn, one team
+ * after another. Treating the whole block as busy for every team's students is what
+ * made a group item look like a day-long clash: teams that run one after another were
+ * being compared as if they all ran at the same time. Each team gets its own slice of
+ * the block, in entry order, and a student is only busy in their own team's slice. An
+ * individual item is one contestant's own program, so its block stays whole.
+ */
+const busyWindowsFor = (
+  program: FestProgram,
+  time: ProgramTime | undefined,
+  entries: string[][] | undefined,
+): Map<string, BusyWindow[]> => {
+  const busy = new Map<string, BusyWindow[]>()
+  if (!time) return busy
+  const teams = entries && entries.length > 1 && runsAsGroup(program) ? entries : null
+  if (!teams) {
+    for (const id of program.registeredParticipants) busy.set(id, [{ start: time.start, end: time.end }])
+    return busy
+  }
+  const opens = minutesOf(time.start)
+  const closes = minutesOf(time.end)
+  const span = Math.max(0, closes - opens)
+  teams.forEach((team, index) => {
+    const from = opens + Math.round((span * index) / teams.length)
+    const to = index === teams.length - 1 ? closes : opens + Math.round((span * (index + 1)) / teams.length)
+    const window: BusyWindow = { start: clockOf(from), end: clockOf(Math.max(to, from)) }
+    for (const id of team) busy.set(id, [...(busy.get(id) ?? []), window])
+  })
+  return busy
+}
+
+/**
  * Real clashes only: two programs on the same stage whose times overlap, or one
- * college with two programs at the same time.
+ * student needed in two programs at once.
+ *
+ * A student's own turn is what counts. `entryGroupsOf` gives the entries behind each
+ * program (one group per team), so a group item's teams are compared turn by turn
+ * instead of block against block; without it every program is compared as one block,
+ * which is the older behaviour.
  */
 export function detectProgramConflicts(
   programs: FestProgram[],
   settings: ScheduleSettings,
   venueName: (id: string) => string = (id) => id,
   personName: (id: string) => string = (id) => id,
+  entryGroupsOf?: (programId: string) => string[][] | undefined,
 ): Map<string, ProgramConflict[]> {
   const found = new Map<string, ProgramConflict[]>()
   const add = (programId: string, severity: ProgramConflict['severity'], message: string) => {
@@ -428,9 +484,38 @@ export function detectProgramConflicts(
   const placed = programs.filter((program) => program.placement !== null)
   const times = timesForPrograms(placed, settings)
 
+  // When each student is needed, program by program.
+  const windows = new Map<string, Map<string, BusyWindow[]>>()
+  for (const program of placed) {
+    windows.set(program.id, busyWindowsFor(program, times.get(program.id), entryGroupsOf?.(program.id)))
+  }
+
   const overlaps = (a?: { start: string; end: string }, b?: { start: string; end: string }) => {
     if (!a || !b) return false
     return minutesOf(a.start) < minutesOf(b.end) && minutesOf(b.start) < minutesOf(a.end)
+  }
+
+  /** The students needed in both programs at once, and the first moment they collide. */
+  const sharedBusyAt = (
+    one: Map<string, BusyWindow[]> | undefined,
+    two: Map<string, BusyWindow[]> | undefined,
+  ): { id: string; start: string }[] => {
+    const hits: { id: string; start: string }[] = []
+    if (!one || !two) return hits
+    for (const [id, own] of one) {
+      const other = two.get(id)
+      if (!other) continue
+      let when: string | null = null
+      for (const windowA of own) {
+        for (const windowB of other) {
+          if (!overlaps(windowA, windowB)) continue
+          const at = minutesOf(windowA.start) >= minutesOf(windowB.start) ? windowA.start : windowB.start
+          if (!when || minutesOf(at) < minutesOf(when)) when = at
+        }
+      }
+      if (when) hits.push({ id, start: when })
+    }
+    return hits
   }
 
   for (let i = 0; i < placed.length; i += 1) {
@@ -442,6 +527,10 @@ export function detectProgramConflicts(
       const tb = times.get(b.id)
       if (!overlaps(ta, tb) || !ta || !tb) continue
 
+      // Two rows of the same item on one stage are that item's teams in running order,
+      // not two programs fighting for the same minutes.
+      if (a.eventId && a.eventId === b.eventId && a.placement.venueId === b.placement.venueId) continue
+
       if (a.placement.venueId === b.placement.venueId) {
         const message = `${venueName(a.placement.venueId)} is double-booked ${ta.start}–${ta.end}`
         add(a.id, 'clash', message)
@@ -452,18 +541,17 @@ export function detectProgramConflicts(
         add(a.id, 'clash', message)
         add(b.id, 'clash', message)
       }
-      // A student entered in both programs cannot be on two stages at once.
-      const shared = a.registeredParticipants.filter((person) =>
-        b.registeredParticipants.includes(person),
-      )
+      // A student cannot be in two places at once. In a group item that means their own
+      // team's turn, not the whole block: teams running one after another are fine.
+      const shared = sharedBusyAt(windows.get(a.id), windows.get(b.id))
       if (shared.length > 0) {
-        const named = personName(shared[0])
-        const known = named && named !== shared[0] ? named : ''
+        const named = personName(shared[0].id)
+        const known = named && named !== shared[0].id ? named : ''
         const who =
           shared.length > 1
             ? `${known || 'A student'} and ${shared.length - 1} more`
             : known || 'One student'
-        const message = `${who} is in both at ${ta.start} · ${a.title} + ${b.title}`
+        const message = `${who} is in both at ${shared[0].start} · ${a.title} + ${b.title}`
         add(a.id, 'clash', message)
         add(b.id, 'clash', message)
       }
