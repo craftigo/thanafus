@@ -27,6 +27,7 @@ import { programPlaces, restorePublicationOrder } from '@/utils/resultPublicatio
 import {
   buildFestWideCodeLetterPlan,
   buildCodeLetterRenumber,
+  buildGatewayCodeLetterRenumber,
   normalizeParticipantCodes,
   type GatewayCodeBlock,
 } from '@/utils/participantCodes'
@@ -602,6 +603,21 @@ interface FestState {
     /** Students whose old letter was cleared before the new one was handed out. */
     cleared: number
     replaced: number
+  }
+  /**
+   * Renumber one gateway on its own: only that gateway's students, numbered after the
+   * highest number in use anywhere at that moment. Gateway 1 is never touched, and a
+   * new number can never land on one that is already held.
+   */
+  renumberGatewayCodeLetters: (gateway: string) => {
+    gateway: string
+    blocks: GatewayCodeBlock[]
+    total: number
+    /** Students of this gateway whose old letter was cleared before the new one came. */
+    cleared: number
+    replaced: number
+    firstNumber: string
+    lastNumber: string
   }
   /** Put students that exist only on this device (or only on old entries) into the roster. */
   adoptRoster: (rows: Participant[]) => number
@@ -1235,6 +1251,69 @@ export const useFestStore = create<FestState>()(
           set({ participants: participantsNext, registrations: registrationsNext, scores: scoresNext })
           saveRosterBackup(state.currentCollegeId, participantsNext)
           return { blocks: run.blocks, total: run.total, cleared, replaced: run.replaced }
+        },
+
+        // One gateway on its own: Gateway 2 or Gateway 3 numbered after every number in
+        // use anywhere, so Gateway 1's printed codes can never move. Only that gateway's
+        // students, their entries and their scores are rewritten.
+        renumberGatewayCodeLetters: (gateway) => {
+          const state = get()
+          const run = buildGatewayCodeLetterRenumber(state.participants, state.colleges, gateway)
+          const inScope = new Set(run.entries.map((row) => row.participantId))
+          const letterByParticipant = new Map(run.entries.map((row) => [row.participantId, row.newLetter]))
+          const captainOf = (reg: { captainId?: string; participantIds: string[] }) =>
+            reg.captainId ?? reg.participantIds[0]
+          const captainByRegistration = new Map(state.registrations.map((reg) => [reg.id, captainOf(reg)]))
+
+          // Step one, clear: a stale letter on one of these students, on their entries or
+          // on their scores goes first, so an old letter cannot survive anywhere.
+          const clearedParticipants = state.participants.map((person) =>
+            inScope.has(person.id) && (person.codeLetter ?? '').trim() ? { ...person, codeLetter: '' } : person,
+          )
+          const clearedRegistrations = state.registrations.map((reg) => {
+            const captain = captainOf(reg)
+            return captain && inScope.has(captain) && (reg.codeLetter ?? '').trim()
+              ? { ...reg, codeLetter: '' }
+              : reg
+          })
+          const clearedScores = state.scores.map((score) => {
+            const captain = captainByRegistration.get(score.registrationId)
+            return captain && inScope.has(captain) && (score.codeLetter ?? '').trim()
+              ? { ...score, codeLetter: '' }
+              : score
+          })
+          const cleared = state.participants.filter(
+            (person) => inScope.has(person.id) && (person.codeLetter ?? '').trim(),
+          ).length
+
+          // Step two, assign: the plan was built before anything changed, so the whole
+          // series is known first and the row is never left half-numbered.
+          const participantsNext = clearedParticipants.map((person) => {
+            const letter = letterByParticipant.get(person.id)
+            return letter ? { ...person, codeLetter: letter } : person
+          })
+          const registrationsNext = clearedRegistrations.map((reg) => {
+            const captain = captainOf(reg)
+            const letter = captain ? letterByParticipant.get(captain) : undefined
+            return letter ? { ...reg, codeLetter: letter } : reg
+          })
+          const letterByRegistration = new Map(registrationsNext.map((reg) => [reg.id, reg.codeLetter]))
+          const scoresNext = clearedScores.map((score) => {
+            const letter = letterByRegistration.get(score.registrationId)
+            return letter ? { ...score, codeLetter: letter } : score
+          })
+
+          set({ participants: participantsNext, registrations: registrationsNext, scores: scoresNext })
+          saveRosterBackup(state.currentCollegeId, participantsNext)
+          return {
+            gateway,
+            blocks: run.blocks,
+            total: run.total,
+            cleared,
+            replaced: run.replaced,
+            firstNumber: run.firstNumber,
+            lastNumber: run.lastNumber,
+          }
         },
 
         addParticipant: (input) => {
