@@ -249,6 +249,130 @@ export const buildCodeLetterRenumber = (
   }
 }
 
+/**
+ * The order a series is handed out in: gateway first, then college code, then chest
+ * number, then name. The whole-fest run and the one-gateway run share it, so the two
+ * buttons can never disagree about which student comes first.
+ */
+const sortForNumbering = (participants: Participant[], colleges: College[]): Participant[] => {
+  const collegeOrder = collegeOrderMap(colleges)
+  const collegeById = new Map(colleges.map((college) => [college.id, college]))
+  const gatewayOf = (person: Participant): string => {
+    const college = collegeById.get(person.collegeId)
+    return college ? collegeGateway(college) : NO_COLLEGE
+  }
+
+  return [...participants].sort((a, b) => {
+    const gatewayA = gatewayOf(a)
+    const gatewayB = gatewayOf(b)
+    const orderA = gatewayOrder(gatewayA)
+    const orderB = gatewayOrder(gatewayB)
+    if (orderA !== orderB) return orderA - orderB
+    if (gatewayA !== gatewayB) return gatewayA.localeCompare(gatewayB, undefined, { sensitivity: 'base' })
+    const collegeA = collegeOrder.get(a.collegeId) ?? Number.MAX_SAFE_INTEGER
+    const collegeB = collegeOrder.get(b.collegeId) ?? Number.MAX_SAFE_INTEGER
+    if (collegeA !== collegeB) return collegeA - collegeB
+    const chest = (a.chestNumber || '').localeCompare(b.chestNumber || '', undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    })
+    if (chest !== 0) return chest
+    return (a.fullName || '').localeCompare(b.fullName || '', undefined, { sensitivity: 'base' })
+  })
+}
+
+/** The highest number any student holds, or 0 when nobody holds one yet. */
+export const highestCodeNumberInUse = (participants: Participant[]): number =>
+  participants.reduce((highest, person) => {
+    const match = /^HFZ(\d+)$/i.exec((person.codeLetter ?? '').trim())
+    return match ? Math.max(highest, Number(match[1])) : highest
+  }, 0)
+
+export interface GatewayRenumber extends CodeLetterRenumber {
+  /** The gateway this run covers. */
+  gateway: string
+  /** The highest number in use anywhere when the plan was built. */
+  highestInUse: number
+  /** The first and last number this run hands out; '' when there is nobody to number. */
+  firstNumber: string
+  lastNumber: string
+  /** Students in this gateway who get a number for the first time. */
+  firstTime: number
+}
+
+/**
+ * One gateway's students, numbered on their own, starting after every number already
+ * in use anywhere.
+ *
+ * Gateway 1's codes are printed on ID cards and tabulation sheets, so no run may ever
+ * move them. A run for Gateway 2 or Gateway 3 therefore reads the whole fest only to
+ * find the highest number in use, then hands out fresh numbers to its own gateway's
+ * students, college by college and chest number by chest number. Pressing Gateway 2 and
+ * later Gateway 3 gives each a clean run, and a new number can never collide with one
+ * that is already held.
+ */
+export const buildGatewayCodeLetterRenumber = (
+  participants: Participant[],
+  colleges: College[],
+  gateway: string,
+): GatewayRenumber => {
+  const collegeById = new Map(colleges.map((college) => [college.id, college]))
+  const gatewayOf = (person: Participant): string => {
+    const college = collegeById.get(person.collegeId)
+    return college ? collegeGateway(college) : NO_COLLEGE
+  }
+
+  const highestInUse = highestCodeNumberInUse(participants)
+  const sorted = sortForNumbering(
+    participants.filter((person) => gatewayOf(person) === gateway),
+    colleges,
+  )
+
+  const entries: CodeLetterPlanEntry[] = sorted.map((person, index) => ({
+    participantId: person.id,
+    collegeId: person.collegeId,
+    oldLetter: (person.codeLetter ?? '').trim().toUpperCase(),
+    newLetter: `HFZ${String(highestInUse + index + 1).padStart(3, '0')}`,
+  }))
+
+  const blocks: GatewayCodeBlock[] = []
+  entries.forEach((entry) => {
+    const college = collegeById.get(entry.collegeId)
+    const collegeLabel = college ? `${college.code} ${college.name}` : entry.collegeId
+    const replaced = entry.oldLetter && entry.oldLetter !== entry.newLetter ? 1 : 0
+    const last = blocks[blocks.length - 1]
+    if (last) {
+      last.to = entry.newLetter
+      last.count += 1
+      last.lastCollege = collegeLabel
+      last.replaced += replaced
+      return
+    }
+    blocks.push({
+      gateway,
+      from: entry.newLetter,
+      to: entry.newLetter,
+      count: 1,
+      firstCollege: collegeLabel,
+      lastCollege: collegeLabel,
+      replaced,
+    })
+  })
+
+  return {
+    entries,
+    blocks,
+    total: entries.length,
+    existing: entries.filter((entry) => entry.oldLetter !== '').length,
+    replaced: entries.filter((entry) => entry.oldLetter && entry.oldLetter !== entry.newLetter).length,
+    firstTime: entries.filter((entry) => entry.oldLetter === '').length,
+    gateway,
+    highestInUse,
+    firstNumber: entries[0]?.newLetter ?? '',
+    lastNumber: entries[entries.length - 1]?.newLetter ?? '',
+  }
+}
+
 /** The code letter itself, trimmed, or '' when the student has none yet. */
 export const codeText = (letter?: string | null): string => (letter ?? '').trim()
 
