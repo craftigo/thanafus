@@ -40,7 +40,7 @@ import { syncFestStateFromSupabase, useFestStore } from '@/store/useFestStore'
 import { useCollegePhotos } from '@/lib/useCollegePhotos'
 import { EditEntryModal } from '@/components/leader/EditEntryModal'
 import { AGE_CATEGORY_LABELS } from '@/config/ageCategories'
-import { buildCodeLetterRenumber, codeLabel, codeSuffix, codeText } from '@/utils/participantCodes'
+import { buildCodeLetterRenumber, buildGatewayCodeLetterRenumber, codeLabel, codeSuffix, codeText } from '@/utils/participantCodes'
 import { festCounts } from '@/utils/festCounts'
 import {
   REGISTRATION_STATE_LABELS,
@@ -1579,7 +1579,10 @@ export const AdminRegistrationsPage: React.FC = () => {
   // One program row of the open student is edited at a time.
   const [editingRegId, setEditingRegId] = useState<string | null>(null)
   const renumberCodeLetters = useFestStore((s) => s.renumberCodeLetters)
+  const renumberGatewayCodeLetters = useFestStore((s) => s.renumberGatewayCodeLetters)
   const [assignLettersOpen, setAssignLettersOpen] = useState(false)
+  // Which gateway's own renumber is being confirmed, if any. Gateway 1 never appears here.
+  const [renumberGatewayOpen, setRenumberGatewayOpen] = useState<string | null>(null)
   // Inside a college: Senior / Junior / General, by the program's own category.
   const [collegeCategoryFilter, setCollegeCategoryFilter] = useState<'all' | 'junior' | 'senior' | 'general'>('all')
   const [printOpen, setPrintOpen] = useState(false)
@@ -1791,6 +1794,10 @@ export const AdminRegistrationsPage: React.FC = () => {
   const registeredCount = colleges.filter((c) => progressOf(c.id).state === 'complete').length
   const startedCount = colleges.filter((c) => progressOf(c.id).state === 'started').length
   const codeRenumber = useMemo(() => buildCodeLetterRenumber(participants, colleges), [participants, colleges])
+  const gatewayRenumber = useMemo(
+    () => (renumberGatewayOpen ? buildGatewayCodeLetterRenumber(participants, colleges, renumberGatewayOpen) : null),
+    [participants, colleges, renumberGatewayOpen],
+  )
   const pendingCount = colleges.length - registeredCount - startedCount
 
   const formatSubmitTime = (time: number) =>
@@ -2273,6 +2280,17 @@ export const AdminRegistrationsPage: React.FC = () => {
           <span className="text-[11px] font-semibold opacity-70">
             {gatewayFilter} · {scopedCollegeIds.size} colleges
           </span>
+          {gatewayFilter === GATEWAYS[1] || gatewayFilter === GATEWAYS[2] ? (
+            <button
+              type="button"
+              onClick={() => setRenumberGatewayOpen(gatewayFilter)}
+              title={`Number only the students of ${gatewayShort(gatewayFilter)}, starting after the highest number in use. Gateway 1 is never touched.`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#F4A629]/45 bg-[#F4A629]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#F4A629] cursor-pointer hover:bg-[#F4A629]/20"
+            >
+              <Hash className="w-3.5 h-3.5" />
+              Renumber {gatewayShort(gatewayFilter)}
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -3173,6 +3191,80 @@ export const AdminRegistrationsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {renumberGatewayOpen && gatewayRenumber ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true">
+          <div
+            className={cn(
+              'w-full max-w-md space-y-3 rounded-2xl border p-5',
+              light ? 'border-[#0D0D0D]/12 bg-white' : 'border-white/10 bg-[#131216]',
+            )}
+          >
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-60">Renumber one gateway</p>
+            <p className="font-heading text-base font-extrabold">
+              Renumber {gatewayShort(gatewayRenumber.gateway)}
+            </p>
+            <p className="text-xs leading-relaxed opacity-75">
+              Only the students of {gatewayShort(gatewayRenumber.gateway)} are numbered, college by college and chest
+              number by chest number. They start at HFZ{String(gatewayRenumber.highestInUse + 1).padStart(3, '0')},
+              the number after the highest one in use anywhere today, so a number someone already holds can never be
+              taken. Gateway 1 is not touched.
+            </p>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {[
+                { label: 'Students', value: gatewayRenumber.total },
+                { label: 'From', value: gatewayRenumber.firstNumber || '-' },
+                { label: 'To', value: gatewayRenumber.lastNumber || '-' },
+              ].map((box) => (
+                <div
+                  key={box.label}
+                  className={cn('rounded-xl border p-2', light ? 'border-[#0D0D0D]/10' : 'border-white/10')}
+                >
+                  <p className="text-[9px] font-black uppercase tracking-[0.14em] opacity-55">{box.label}</p>
+                  <p className="mt-0.5 font-heading text-lg font-extrabold">{box.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <p className="rounded-xl border border-[#F4A629]/45 bg-[#F4A629]/10 px-3 py-2 text-[11px] leading-relaxed text-[#F4A629]">
+              {gatewayRenumber.total === 0
+                ? 'There are no students in this gateway yet. Nothing will change.'
+                : `${gatewayRenumber.firstTime} student${gatewayRenumber.firstTime === 1 ? '' : 's'} get a number for the first time, and ${gatewayRenumber.replaced} number${gatewayRenumber.replaced === 1 ? '' : 's'} already held will change. Their entries and scores follow their student, and the whole fest is saved in one write.`}
+            </p>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setRenumberGatewayOpen(null)}
+                className={cn(
+                  'rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer',
+                  light ? 'border-[#0D0D0D]/15 hover:bg-[#0D0D0D]/5' : 'border-white/15 hover:bg-white/5',
+                )}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={gatewayRenumber.total === 0}
+                onClick={() => {
+                  const gateway = gatewayRenumber.gateway
+                  const result = renumberGatewayCodeLetters(gateway)
+                  setRenumberGatewayOpen(null)
+                  showToast(
+                    result.total === 0
+                      ? `No students in ${gatewayShort(gateway)} to number yet`
+                      : `${gatewayShort(gateway)} renumbered: ${result.firstNumber}-${result.lastNumber} for ${result.total} students${result.cleared > 0 ? ` · ${result.cleared} old number${result.cleared === 1 ? '' : 's'} replaced` : ''}`,
+                  )
+                }}
+                className="rounded-xl bg-[#F4A629] px-3.5 py-2 text-xs font-extrabold text-[#0D0D0D] cursor-pointer hover:brightness-105 disabled:opacity-40"
+              >
+                Renumber {gatewayShort(gatewayRenumber.gateway)}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {(() => {
         const editingReg = editingRegId ? registrations.find((r) => r.id === editingRegId) : undefined
